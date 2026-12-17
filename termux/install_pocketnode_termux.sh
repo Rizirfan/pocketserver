@@ -17,7 +17,7 @@ if [ ! -d "${HOME}/storage/shared" ]; then
   termux-setup-storage || true
 fi
 
-mkdir -p "${POCKETNODE_HOME}/bin" "${POCKETNODE_HOME}/run" "${STORAGE_ROOT}"
+mkdir -p "${POCKETNODE_HOME}/bin" "${POCKETNODE_HOME}/run" "${POCKETNODE_HOME}/config" "${STORAGE_ROOT}"
 cp -r "${REPO_DIR}/backend" "${POCKETNODE_HOME}/"
 cp "${REPO_DIR}/termux/bin/"*.sh "${POCKETNODE_HOME}/bin/"
 chmod 700 "${POCKETNODE_HOME}/bin/"*.sh
@@ -38,6 +38,7 @@ POCKETNODE_ENV=production
 POCKETNODE_HOST=0.0.0.0
 POCKETNODE_PORT=8443
 POCKETNODE_ROOT=${STORAGE_ROOT}
+POCKETNODE_DATABASE_URL=sqlite:///${POCKETNODE_HOME}/config/pocketnode.db
 POCKETNODE_SD_ROOT=
 POCKETNODE_CORS_ORIGINS=*
 EOF

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1 import admin, auth, devices, files, folders, shares, transfers, users
 from app.core.config import get_settings
@@ -50,6 +52,19 @@ def create_app() -> FastAPI:
     app.include_router(transfers.router, prefix=api_prefix)
     app.include_router(shares.router, prefix=api_prefix)
     app.include_router(admin.router, prefix=api_prefix)
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(_request: Request, exc: Exception):
+        logging.getLogger("pocketnode").exception("Unhandled server exception")
+        return JSONResponse(
+            status_code=500,
+            content={
+                "detail": {
+                    "code": "INTERNAL_ERROR",
+                    "message": f"{type(exc).__name__}: {exc}",
+                }
+            },
+        )
 
     # Top-level health convenience endpoint
     @app.get("/health", tags=["health"])

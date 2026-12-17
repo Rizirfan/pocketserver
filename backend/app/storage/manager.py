@@ -353,7 +353,11 @@ class StorageManager:
     def create_backup(self, include_files: bool = False) -> dict[str, str | int]:
         self.settings.ensure_directories()
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        db_file = self.settings.config_dir / "pocketnode.db"
+        db_url = self.settings.effective_database_url
+        if db_url.startswith("sqlite:///"):
+            db_file = Path(db_url[len("sqlite:///"):])
+        else:
+            db_file = self.settings.config_dir / "pocketnode.db"
         backup_db_tmp = self.settings.backups_dir / f".pocketnode_{stamp}.db.tmp"
         backup_zip = self.settings.backups_dir / f"pocketnode_backup_{stamp}.zip"
 
