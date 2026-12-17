@@ -10,7 +10,7 @@ STORAGE_ROOT="/storage/emulated/0/PocketNode"
 
 echo "[1/6] Updating Termux packages..."
 pkg update -y
-pkg install -y python sqlite openssl curl
+pkg install -y python sqlite openssl curl rust build-essential pkg-config
 
 echo "[2/6] Setting up Android shared storage access..."
 if [ ! -d "${HOME}/storage/shared" ]; then
@@ -23,6 +23,9 @@ cp "${REPO_DIR}/termux/bin/"*.sh "${POCKETNODE_HOME}/bin/"
 chmod 700 "${POCKETNODE_HOME}/bin/"*.sh
 
 echo "[3/6] Creating Python virtual environment and installing dependencies..."
+export ANDROID_API_LEVEL=24
+export CC=clang
+export CXX=clang++
 python -m venv "${POCKETNODE_HOME}/backend/.venv"
 "${POCKETNODE_HOME}/backend/.venv/bin/pip" install --upgrade pip
 "${POCKETNODE_HOME}/backend/.venv/bin/pip" install -r "${POCKETNODE_HOME}/backend/requirements.txt"
