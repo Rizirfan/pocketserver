@@ -31,39 +31,44 @@ def get_uptime_seconds() -> float:
 
 def _read_linux_cpu_percent() -> float | None:
     global _PREV_CPU_TIMES
-    stat_path = Path("/proc/stat")
-    if not stat_path.exists():
-        return None
+    # Don't gate on Path.exists(): on Android/Termux stat("/proc/stat") can
+    # raise PermissionError (Python 3.13 exists() only suppresses
+    # FileNotFoundError). Just try to read and fall through on any OSError.
     try:
-        line = stat_path.read_text(encoding="utf-8").splitlines()[0]
+        line = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0]
         parts = [int(x) for x in line.split()[1:8]]
         idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
         total = sum(parts)
-        if _PREV_CPU_TIMES is None:
+        if _PREV_CPU_TIMES is not None:
+            prev_idle, prev_total = _PREV_CPU_TIMES
             _PREV_CPU_TIMES = (idle, total)
-            if hasattr(os, "getloadavg"):
-                load1 = os.getloadavg()[0]
-                cores = os.cpu_count() or 1
-                return round(min(100.0, (load1 / cores) * 100.0), 1)
+            delta_total = total - prev_total
+            delta_idle = idle - prev_idle
+            if delta_total > 0:
+                return round(((delta_total - delta_idle) / delta_total) * 100.0, 1)
             return None
-        prev_idle, prev_total = _PREV_CPU_TIMES
         _PREV_CPU_TIMES = (idle, total)
-        delta_total = total - prev_total
-        delta_idle = idle - prev_idle
-        if delta_total <= 0:
-            return None
-        return round(((delta_total - delta_idle) / delta_total) * 100.0, 1)
     except Exception:
+        # /proc/stat unavailable (e.g. Android): report "unknown" instead of
+        # a loadavg estimate, which saturates at 100% under Termux/Android.
         return None
+
+    # First successful sample only: no delta yet, estimate from load average.
+    try:
+        if hasattr(os, "getloadavg"):
+            load1 = os.getloadavg()[0]
+            cores = os.cpu_count() or 1
+            return round(min(100.0, (load1 / cores) * 100.0), 1)
+    except Exception:
+        pass
+    return None
 
 
 def _read_linux_meminfo() -> tuple[int | None, int | None, float | None]:
-    mem_path = Path("/proc/meminfo")
-    if not mem_path.exists():
-        return None, None, None
+    # Same as /proc/stat above: read directly, don't call exists() first.
     try:
         values: dict[str, int] = {}
-        for line in mem_path.read_text(encoding="utf-8").splitlines():
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
             if ":" not in line:
                 continue
             k, v = line.split(":", 1)
@@ -110,7 +115,7 @@ def get_health(db: Session, settings: Settings, storage_mgr: StorageManager) -> 
     return HealthOut(
         status=overall,
         app_name=settings.app_name,
-        version="0.1.0",
+        version="0.1.3",
         uptime_seconds=get_uptime_seconds(),
         database_ok=db_ok,
         internal_storage_ok=internal_status.mounted and internal_status.writable,

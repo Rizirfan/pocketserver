@@ -69,7 +69,11 @@ class StorageManager:
             sd = self.settings.sd_root_path
             if sd is None:
                 raise StorageOfflineError("SD card storage path is not configured", code="SD_NOT_CONFIGURED")
-            if not sd.exists() or not os.access(sd, os.R_OK | os.W_OK):
+            try:
+                accessible = sd.exists() and os.access(sd, os.R_OK | os.W_OK)
+            except OSError as exc:
+                raise StorageOfflineError("SD card is disconnected or not writable", code="SD_OFFLINE") from exc
+            if not accessible:
                 raise StorageOfflineError("SD card is disconnected or not writable", code="SD_OFFLINE")
             for sub in ("data/users", "data/shared", "data/.tmp", "trash"):
                 (sd / sub).mkdir(parents=True, exist_ok=True)

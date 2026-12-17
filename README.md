@@ -31,8 +31,8 @@ All applications share a single FastAPI + SQLite + physical filesystem backend:
 ## Releases (Pre-Built Android APKs)
 
 Download the signed installable APKs from the **[GitHub Releases](https://github.com/Rizirfan/pocketserver/releases)** page:
-- `pocketnode-agent-v0.1.0.apk` — Install on the host NAS phone (Owner/Admin).
-- `pocketnode-client-v0.1.0.apk` — Install on client Android phones.
+- `pocketnode-agent-v0.1.3.apk` — Install on the host NAS phone (Owner/Admin).
+- `pocketnode-client-v0.1.3.apk` — Install on client Android phones.
 
 ---
 

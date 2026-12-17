@@ -29,7 +29,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="PocketNode API",
-        version="0.1.0",
+        version="0.1.3",
         description="Self-hosted personal NAS and private cloud storage platform",
         lifespan=lifespan,
     )

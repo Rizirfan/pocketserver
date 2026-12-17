@@ -218,3 +218,38 @@ def test_backup_sqlite_integrity_and_audit_logs(test_env: tuple[TestClient, Sett
     actions = [row["action"] for row in logs.json()]
     assert "auth.bootstrap" in actions
     assert "backup.create" in actions
+
+
+def test_admin_monitor_survives_proc_permission_error(test_env: tuple[TestClient, Settings], monkeypatch):
+    client, _ = test_env
+    owner = _setup_owner(client)
+    oh = _auth(owner["access_token"])
+
+    orig_exists = Path.exists
+    orig_read_text = Path.read_text
+
+    def _is_proc_file(p: Path) -> bool:
+        return str(p).replace("\\", "/") in ("/proc/stat", "/proc/meminfo")
+
+    # Python 3.13 Path.exists() takes follow_symlinks; accept *args/**kwargs.
+    def fake_exists(self: Path, *args, **kwargs) -> bool:
+        if _is_proc_file(self):
+            raise PermissionError(13, "Permission denied", str(self))
+        return orig_exists(self, *args, **kwargs)
+
+    def fake_read_text(self: Path, *args, **kwargs) -> str:
+        if _is_proc_file(self):
+            raise PermissionError(13, "Permission denied", str(self))
+        return orig_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "exists", fake_exists)
+    monkeypatch.setattr(Path, "read_text", fake_read_text)
+    mon = client.get("/api/v1/admin/monitor", headers=oh)
+    assert mon.status_code == 200
+    body = mon.json()
+    assert body["server_status"] == "running"
+    # Denied /proc/meminfo degrades to "unknown", not a 500.
+    assert body["metrics"]["ram_total_bytes"] is None
+    assert body["metrics"]["ram_used_percent"] is None
+    # Denied /proc/stat also degrades to "unknown" -- no bogus loadavg 100%.
+    assert body["metrics"]["cpu_load_percent"] is None
