@@ -32,9 +32,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
+    fun requestTermuxPermission() {
         val perms = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
@@ -42,10 +40,15 @@ class MainActivity : ComponentActivity() {
             add("com.termux.permission.RUN_COMMAND")
         }.toTypedArray()
         permissionLauncher.launch(perms)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestTermuxPermission()
 
         setContent {
             PocketNodeTheme {
-                PocketNodeAgentApp()
+                PocketNodeAgentApp(onRequestPermissions = ::requestTermuxPermission)
             }
         }
     }
@@ -53,7 +56,10 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PocketNodeAgentApp(vm: AgentViewModel = viewModel()) {
+fun PocketNodeAgentApp(
+    onRequestPermissions: () -> Unit = {},
+    vm: AgentViewModel = viewModel(),
+) {
     val state by vm.ui.collectAsState()
     val supervisor by AgentSupervisorService.state.collectAsState()
     var currentTab by remember { mutableStateOf(AgentTab.DASHBOARD) }
@@ -72,6 +78,11 @@ fun PocketNodeAgentApp(vm: AgentViewModel = viewModel()) {
             state = state,
             onServerUrlChange = vm::updateServerUrl,
             onCheckServer = vm::checkServerSetup,
+            onServerAction = vm::controlServerBeforeLogin,
+            onRequestTermuxPermission = {
+                onRequestPermissions()
+                vm.refreshLocalState()
+            },
             onBootstrap = vm::bootstrapOwner,
             onSignIn = vm::signIn,
         )

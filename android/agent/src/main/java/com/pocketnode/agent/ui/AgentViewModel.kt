@@ -34,7 +34,9 @@ data class DiagnosticReport(
 data class AgentUiState(
     val isSignedIn: Boolean = false,
     val needsBootstrap: Boolean = false,
+    val serverReachable: Boolean = false,
     val checkingServer: Boolean = false,
+    val startingServer: Boolean = false,
     val busy: Boolean = false,
     val serverUrl: String = "http://127.0.0.1:8443",
     val configuredPort: Int = 8443,
@@ -60,6 +62,7 @@ data class AgentUiState(
     val localTelemetry: LocalDeviceTelemetry? = null,
     val networkSnapshot: NetworkSnapshot? = null,
     val termuxInstalled: Boolean = false,
+    val termuxPermissionGranted: Boolean = false,
     val qrBitmap: Bitmap? = null,
     val qrResponse: QRCreateResponseDto? = null,
     val diagnostics: DiagnosticReport? = null,
@@ -107,10 +110,12 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             val telemetry = withContext(Dispatchers.IO) { DeviceTelemetry.collect(ctx) }
             val net = withContext(Dispatchers.IO) { NetworkInspector.inspect() }
             val termux = TermuxBridge.isTermuxInstalled(ctx)
+            val termuxPerm = TermuxBridge.hasRunCommandPermission(ctx)
             _ui.value = _ui.value.copy(
                 localTelemetry = telemetry,
                 networkSnapshot = net,
                 termuxInstalled = termux,
+                termuxPermissionGranted = termuxPerm,
                 agentLogs = AgentLogBuffer.snapshot(),
             )
         }
@@ -128,14 +133,72 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 val status = withContext(Dispatchers.IO) { factory.createApi().setupStatus() }
                 _ui.value = _ui.value.copy(
                     checkingServer = false,
+                    serverReachable = true,
                     needsBootstrap = status.needsBootstrap,
                 )
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(
                     checkingServer = false,
+                    serverReachable = false,
                     errorMessage = "Backend unreachable at ${store.serverUrl}: ${ex.message}",
                 )
             }
+        }
+    }
+
+    fun controlServerBeforeLogin(action: TermuxBridge.AllowedAction) {
+        val ctx = getApplication<Application>()
+        refreshLocalState()
+        val res = TermuxBridge.executeAllowedAction(ctx, action, store.configuredPort)
+        if (!res.dispatched) {
+            _ui.value = _ui.value.copy(
+                startingServer = false,
+                errorMessage = res.message,
+                agentLogs = AgentLogBuffer.snapshot(),
+            )
+            return
+        }
+
+        if (action == TermuxBridge.AllowedAction.STOP) {
+            _ui.value = _ui.value.copy(
+                startingServer = false,
+                serverReachable = false,
+                feedbackMessage = res.message,
+                agentLogs = AgentLogBuffer.snapshot(),
+            )
+            return
+        }
+
+        // Start or Restart: start supervisor and poll /setup-status until backend comes up
+        AgentSupervisorService.start(ctx)
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(
+                startingServer = true,
+                errorMessage = null,
+                feedbackMessage = "Starting PocketNode backend via Termux...",
+                agentLogs = AgentLogBuffer.snapshot(),
+            )
+            repeat(12) {
+                kotlinx.coroutines.delay(1500L)
+                val status = runCatching {
+                    withContext(Dispatchers.IO) { factory.createApi().setupStatus() }
+                }.getOrNull()
+                if (status != null) {
+                    _ui.value = _ui.value.copy(
+                        startingServer = false,
+                        serverReachable = true,
+                        needsBootstrap = status.needsBootstrap,
+                        feedbackMessage = "NAS backend is online.",
+                        errorMessage = null,
+                    )
+                    return@launch
+                }
+            }
+            _ui.value = _ui.value.copy(
+                startingServer = false,
+                serverReachable = false,
+                errorMessage = "Start signal sent to Termux, but backend did not respond yet. Ensure Termux setup is complete and 'allow-external-apps=true' is enabled.",
+            )
         }
     }
 
