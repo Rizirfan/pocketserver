@@ -143,6 +143,8 @@ def bootstrap_owner(
     )
     db.add(user)
     db.flush()
+    settings.ensure_directories()
+    (settings.users_data_dir / user.id).mkdir(parents=True, exist_ok=True)
 
     device = _upsert_device(
         db,

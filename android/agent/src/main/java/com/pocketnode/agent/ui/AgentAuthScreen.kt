@@ -40,7 +40,12 @@ fun AgentAuthScreen(
 ) {
     val context = LocalContext.current
     var serverInput by remember(state.serverUrl) { mutableStateOf(state.serverUrl) }
-    var username by remember { mutableStateOf(if (state.needsBootstrap) "owner" else "") }
+    var username by remember { mutableStateOf("") }
+    LaunchedEffect(state.needsBootstrap) {
+        if (state.needsBootstrap && username.isBlank()) {
+            username = "owner"
+        }
+    }
     var displayName by remember { mutableStateOf("NAS Owner") }
     var password by remember { mutableStateOf("") }
     var showSetupHelp by remember { mutableStateOf(false) }

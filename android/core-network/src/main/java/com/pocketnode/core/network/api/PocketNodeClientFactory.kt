@@ -106,9 +106,11 @@ class PocketNodeClientFactory(
 
                 return try {
                     refreshClient.newCall(refreshReq).execute().use { res ->
-                        if (!res.isSuccessful) {
+                        if (res.code == 401 || res.code == 403) {
                             sessionStore.clearSession()
                             onSessionInvalidated?.invoke()
+                            null
+                        } else if (!res.isSuccessful) {
                             null
                         } else {
                             val bodyStr = res.body?.string() ?: return null

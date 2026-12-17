@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.database.session import get_db
 from app.models.entities import Permission, SessionRecord, User
@@ -37,6 +38,7 @@ def create_user(
     req: UserCreate,
     auth: AuthContext = Depends(require_roles("owner", "admin")),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> UserOut:
     if req.role == "owner" and auth.user.role != "owner":
         raise ForbiddenError("Only an owner can create another owner account")
@@ -57,6 +59,8 @@ def create_user(
     )
     db.add(user)
     db.flush()
+    settings.ensure_directories()
+    (settings.users_data_dir / user.id).mkdir(parents=True, exist_ok=True)
     log_event(
         db,
         action="user.create",

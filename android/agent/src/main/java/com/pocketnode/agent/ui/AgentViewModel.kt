@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import retrofit2.HttpException
 import java.net.URI
 
 data class DiagnosticReport(
@@ -98,6 +100,22 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             AgentSupervisorService.start(application)
             refreshAll()
         }
+    }
+
+    private fun formatError(ex: Exception): String {
+        if (ex is HttpException) {
+            val raw = runCatching { ex.response()?.errorBody()?.string() }.getOrNull()
+            if (!raw.isNullOrBlank()) {
+                val parsed = runCatching {
+                    val obj = JSONObject(raw)
+                    val detail = obj.opt("detail")
+                    if (detail is JSONObject) detail.optString("message") else detail?.toString()
+                }.getOrNull()
+                if (!parsed.isNullOrBlank()) return "HTTP ${ex.code()}: $parsed"
+            }
+            return "HTTP ${ex.code()}: ${ex.message()}"
+        }
+        return ex.message ?: "Unknown error"
     }
 
     fun clearMessages() {
@@ -230,7 +248,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 refreshAll()
             } catch (ex: Exception) {
-                _ui.value = _ui.value.copy(busy = false, errorMessage = "Bootstrap failed: ${ex.message}")
+                _ui.value = _ui.value.copy(busy = false, errorMessage = "Bootstrap failed: ${formatError(ex)}")
             }
         }
     }
@@ -267,7 +285,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 refreshAll()
             } catch (ex: Exception) {
-                _ui.value = _ui.value.copy(busy = false, errorMessage = "Sign in failed: ${ex.message}")
+                _ui.value = _ui.value.copy(busy = false, errorMessage = "Sign in failed: ${formatError(ex)}")
             }
         }
     }
