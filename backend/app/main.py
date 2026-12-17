@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1 import admin, auth, devices, files, folders, shares, transfers, users
+from app.core.config import get_settings
+from app.core.logging_config import configure_logging
+from app.database.init_db import init_db_schema
+from app.database.session import engine
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    settings.ensure_directories()
+    logger = configure_logging(settings.logs_dir)
+    init_db_schema(engine)
+    logger.info("PocketNode backend started (root=%s, env=%s)", settings.root_path, settings.env)
+    yield
+    logger.info("PocketNode backend shutting down")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="PocketNode API",
+        version="0.1.0",
+        description="Self-hosted personal NAS and private cloud storage platform",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Content-Disposition", "Content-Range", "Accept-Ranges", "ETag"],
+    )
+
+    api_prefix = "/api/v1"
+    app.include_router(auth.router, prefix=api_prefix)
+    app.include_router(users.router, prefix=api_prefix)
+    app.include_router(devices.router, prefix=api_prefix)
+    app.include_router(folders.router, prefix=api_prefix)
+    app.include_router(files.router, prefix=api_prefix)
+    app.include_router(transfers.router, prefix=api_prefix)
+    app.include_router(shares.router, prefix=api_prefix)
+    app.include_router(admin.router, prefix=api_prefix)
+
+    # Top-level health convenience endpoint
+    @app.get("/health", tags=["health"])
+    def root_health():
+        return {"status": "ok", "service": settings.app_name, "api": "/api/v1/health"}
+
+    return app
+
+
+app = create_app()

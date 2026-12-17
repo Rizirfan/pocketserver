@@ -1,0 +1,233 @@
+package com.pocketnode.client.ui
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
+import coil.compose.AsyncImage
+import com.pocketnode.core.network.models.FileDto
+import com.pocketnode.core.ui.components.FlatPanel
+import com.pocketnode.core.ui.components.HairlineDivider
+import com.pocketnode.core.ui.components.MetricRow
+import com.pocketnode.core.ui.components.formatBytes
+import com.pocketnode.core.ui.theme.PocketColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FilePreviewDialog(
+    file: FileDto,
+    localFile: File?,
+    loading: Boolean,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var showInfo by remember { mutableStateOf(false) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Scaffold(
+            containerColor = PocketColors.BackgroundGrey,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PocketColors.SurfaceWhite),
+                    title = { Text(file.name, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Close")
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = { showInfo = !showInfo }) {
+                            Text(if (showInfo) "Preview" else "Info")
+                        }
+                        IconButton(onClick = onDownload) {
+                            Icon(Icons.Outlined.Download, contentDescription = "Download")
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp),
+            ) {
+                if (showInfo) {
+                    FlatPanel {
+                        Text("File Information", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        MetricRow("Name", file.name)
+                        HairlineDivider()
+                        MetricRow("Size", formatBytes(file.sizeBytes))
+                        HairlineDivider()
+                        MetricRow("Type", file.mimeType)
+                        HairlineDivider()
+                        MetricRow("Storage", file.storageRoot)
+                        HairlineDivider()
+                        MetricRow("SHA-256", file.sha256.take(24) + "...")
+                        HairlineDivider()
+                        MetricRow("Updated", file.updatedAt)
+                    }
+                    return@Box
+                }
+
+                if (loading || localFile == null) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(10.dp))
+                        Text("Loading preview...", style = MaterialTheme.typography.bodySmall)
+                    }
+                    return@Box
+                }
+
+                val mime = file.mimeType.lowercase()
+                val lowerName = file.name.lowercase()
+                when {
+                    mime.startsWith("image/") -> {
+                        AsyncImage(
+                            model = localFile,
+                            contentDescription = file.name,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    mime == "application/pdf" || lowerName.endsWith(".pdf") -> {
+                        PdfPagesView(localFile)
+                    }
+                    mime.startsWith("text/") || lowerName.endsWith(".json") || lowerName.endsWith(".md") ||
+                        lowerName.endsWith(".csv") || lowerName.endsWith(".log") || lowerName.endsWith(".xml") -> {
+                        var textContent by remember(localFile.absolutePath) { mutableStateOf("") }
+                        LaunchedEffect(localFile.absolutePath) {
+                            textContent = withContext(Dispatchers.IO) {
+                                val bytes = localFile.readBytes().take(128 * 1024).toByteArray()
+                                bytes.decodeToString()
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(PocketColors.SurfaceWhite)
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                text = textContent,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                            )
+                        }
+                    }
+                    else -> {
+                        FlatPanel(modifier = Modifier.align(Alignment.Center)) {
+                            Text("No built-in preview for ${file.mimeType}", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Open this file with an external Android application or download it locally.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        localFile,
+                                    )
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, file.mimeType)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching { context.startActivity(Intent.createChooser(intent, "Open with")) }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.Outlined.OpenInNew, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Open With...")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfPagesView(file: File) {
+    var pages by remember(file.absolutePath) { mutableStateOf<List<Bitmap>>(emptyList()) }
+    LaunchedEffect(file.absolutePath) {
+        pages = withContext(Dispatchers.IO) {
+            val result = mutableListOf<Bitmap>()
+            runCatching {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    PdfRenderer(pfd).use { renderer ->
+                        val count = renderer.pageCount.coerceAtMost(15)
+                        for (i in 0 until count) {
+                            renderer.openPage(i).use { page ->
+                                val bmp = Bitmap.createBitmap(
+                                    (page.width * 2).coerceAtMost(1600),
+                                    (page.height * 2).coerceAtMost(2200),
+                                    Bitmap.Config.ARGB_8888,
+                                )
+                                bmp.eraseColor(android.graphics.Color.WHITE)
+                                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                result.add(bmp)
+                            }
+                        }
+                    }
+                }
+            }
+            result
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        pages.forEachIndexed { index, bmp ->
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = "Page ${index + 1}",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PocketColors.SurfaceWhite),
+            )
+        }
+    }
+}

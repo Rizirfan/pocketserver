@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class HealthOut(BaseModel):
+    status: str
+    app_name: str
+    version: str
+    uptime_seconds: float
+    database_ok: bool
+    internal_storage_ok: bool
+    sd_card_mounted: bool
+
+
+class VolumeStatusOut(BaseModel):
+    id: str
+    label: str
+    path: str | None
+    configured: bool
+    mounted: bool
+    writable: bool
+    total_bytes: int
+    used_bytes: int
+    free_bytes: int
+    used_percent: float
+    low_storage: bool
+    error: str | None = None
+
+
+class UserStorageUsageOut(BaseModel):
+    user_id: str
+    username: str
+    display_name: str
+    role: str
+    quota_bytes: int
+    used_bytes: int
+    file_count: int
+
+
+class StorageStatsOut(BaseModel):
+    volumes: list[VolumeStatusOut]
+    users: list[UserStorageUsageOut]
+    total_tracked_bytes: int
+    trash_bytes: int
+
+
+class SystemMetricsOut(BaseModel):
+    uptime_seconds: float
+    cpu_load_percent: float | None
+    ram_total_bytes: int | None
+    ram_used_bytes: int | None
+    ram_used_percent: float | None
+    platform: str
+    python_version: str
+
+
+class AdminMonitorOut(BaseModel):
+    server_status: str
+    metrics: SystemMetricsOut
+    volumes: list[VolumeStatusOut]
+    active_users_count: int
+    total_users_count: int
+    authorized_devices_count: int
+    active_transfers_count: int
+    recent_warnings: list[str]
+    recent_activity: list[AuditLogOut]
+
+
+class AuditLogOut(BaseModel):
+    id: str
+    user_id: str | None
+    device_id: str | None
+    action: str
+    target_type: str | None
+    target_id: str | None
+    status: str
+    detail: str | None
+    ip_address: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class SettingUpdateRequest(BaseModel):
+    value: str = Field(max_length=4096)
+
+
+class SettingOut(BaseModel):
+    key: str
+    value: str
+    updated_at: datetime
+    updated_by: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class BackupOut(BaseModel):
+    filename: str
+    path: str
+    size_bytes: int
+    sha256: str
+    created_at: str

@@ -1,0 +1,9 @@
+[project]
+name = "pocketnode-backend"
+version = "0.1.0"
+description = "PocketNode personal NAS & private cloud storage backend"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

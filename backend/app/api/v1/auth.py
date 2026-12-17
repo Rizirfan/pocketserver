@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings, get_settings
+from app.core.exceptions import AuthError, NotFoundError
+from app.core.rate_limit import rate_limiter
+from app.database.session import get_db
+from app.models.entities import SessionRecord
+from app.schemas.auth import (
+    BootstrapRequest,
+    LoginRequest,
+    PasswordChangeRequest,
+    QRCreateRequest,
+    QRCreateResponse,
+    QRExchangeRequest,
+    RefreshRequest,
+    SessionOut,
+    SetupStatusOut,
+    TokenResponse,
+    UserSummary,
+)
+from app.security.dependencies import AuthContext, get_client_ip, get_current_auth
+from app.security.passwords import hash_password, verify_password
+from app.services.audit_service import log_event
+from app.services.auth_service import (
+    bootstrap_owner,
+    create_qr_pairing,
+    exchange_qr_pairing,
+    login_user,
+    needs_bootstrap,
+    rotate_refresh_token,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.get("/setup-status", response_model=SetupStatusOut)
+def get_setup_status(
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SetupStatusOut:
+    return SetupStatusOut(
+        needs_bootstrap=needs_bootstrap(db),
+        app_name=settings.app_name,
+    )
+
+
+@router.post("/bootstrap", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def bootstrap(
+    req: BootstrapRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    ip = get_client_ip(request)
+    rate_limiter.check(f"bootstrap:{ip}", max_requests=5, window_seconds=60)
+    return bootstrap_owner(
+        db,
+        req=req,
+        settings=settings,
+        ip_address=ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(
+    req: LoginRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    ip = get_client_ip(request)
+    rate_limiter.check(f"login:{ip}:{req.username.strip().lower()}", max_requests=10, window_seconds=60)
+    return login_user(
+        db,
+        req=req,
+        settings=settings,
+        ip_address=ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(
+    req: RefreshRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    ip = get_client_ip(request)
+    rate_limiter.check(f"refresh:{ip}", max_requests=30, window_seconds=60)
+    return rotate_refresh_token(
+        db,
+        raw_refresh_token=req.refresh_token,
+        settings=settings,
+        ip_address=ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> None:
+    auth.session.revoked_at = datetime.now(timezone.utc)
+    log_event(
+        db,
+        action="auth.logout",
+        user_id=auth.user.id,
+        device_id=auth.device.id,
+        target_type="session",
+        target_id=auth.session.id,
+        ip_address=auth.client_ip,
+    )
+    db.commit()
+
+
+@router.get("/me", response_model=UserSummary)
+def get_me(auth: AuthContext = Depends(get_current_auth)) -> UserSummary:
+    return UserSummary.model_validate(auth.user)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    req: PasswordChangeRequest,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> None:
+    if not verify_password(req.current_password, auth.user.password_hash):
+        raise AuthError("Current password is incorrect", code="INVALID_PASSWORD")
+    auth.user.password_hash = hash_password(req.new_password)
+    # Revoke all other active sessions for security
+    now = datetime.now(timezone.utc)
+    other_sessions = db.scalars(
+        select(SessionRecord).where(
+            SessionRecord.user_id == auth.user.id,
+            SessionRecord.id != auth.session.id,
+            SessionRecord.revoked_at.is_(None),
+        )
+    ).all()
+    for sess in other_sessions:
+        sess.revoked_at = now
+
+    log_event(
+        db,
+        action="auth.password_change",
+        user_id=auth.user.id,
+        device_id=auth.device.id,
+        detail="User changed password and revoked other sessions",
+        ip_address=auth.client_ip,
+    )
+    db.commit()
+
+
+@router.get("/sessions", response_model=list[SessionOut])
+def list_my_sessions(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> list[SessionOut]:
+    rows = db.scalars(
+        select(SessionRecord)
+        .where(SessionRecord.user_id == auth.user.id)
+        .order_by(SessionRecord.created_at.desc())
+        .limit(50)
+    ).all()
+    return [SessionOut.model_validate(r) for r in rows]
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_session(
+    session_id: str,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> None:
+    sess = db.get(SessionRecord, session_id)
+    if sess is None or (sess.user_id != auth.user.id and auth.user.role not in ("owner", "admin")):
+        raise NotFoundError("Session not found", code="SESSION_NOT_FOUND")
+    if sess.revoked_at is None:
+        sess.revoked_at = datetime.now(timezone.utc)
+        log_event(
+            db,
+            action="auth.session_revoke",
+            user_id=auth.user.id,
+            target_type="session",
+            target_id=sess.id,
+            ip_address=auth.client_ip,
+        )
+        db.commit()
+
+
+@router.post("/qr-pairing", response_model=QRCreateResponse)
+def create_pairing_qr(
+    req: QRCreateRequest,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> QRCreateResponse:
+    raw_code, target_user, expires_at = create_qr_pairing(
+        db,
+        actor=auth.user,
+        req=req,
+        settings=settings,
+        ip_address=auth.client_ip,
+    )
+    return QRCreateResponse(
+        pairing_code=raw_code,
+        server_url=req.server_url.rstrip("/"),
+        expires_at=expires_at,
+        target_username=target_user.username,
+    )
+
+
+@router.post("/qr-exchange", response_model=TokenResponse)
+def redeem_pairing_qr(
+    req: QRExchangeRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    ip = get_client_ip(request)
+    rate_limiter.check(f"qr_exchange:{ip}", max_requests=10, window_seconds=60)
+    return exchange_qr_pairing(
+        db,
+        req=req,
+        settings=settings,
+        ip_address=ip,
+        user_agent=request.headers.get("User-Agent"),
+    )

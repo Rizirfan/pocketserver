@@ -1,0 +1,26 @@
+# Python
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+backend/PocketNode_Storage/
+PocketNode_Storage/
+
+# Node / Web
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+dist_apks/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Env
+.env
