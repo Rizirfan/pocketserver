@@ -201,7 +201,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ClientTab.entries.forEach { tab ->

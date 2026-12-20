@@ -88,6 +88,21 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             refreshAll()
         }
         recomputeCacheSize()
+        observeCompletedUploads()
+    }
+
+    private fun observeCompletedUploads() {
+        viewModelScope.launch {
+            var seen = setOf<String>()
+            transfers.collect { list ->
+                val completedUploads = list.filter { it.direction == "upload" && it.status == "completed" }.map { it.localId }.toSet()
+                val newlyDone = completedUploads - seen
+                if (seen.isNotEmpty() && newlyDone.isNotEmpty()) {
+                    loadDirectory(_ui.value.currentFolderId)
+                }
+                seen = completedUploads
+            }
+        }
     }
 
     fun clearMessages() {

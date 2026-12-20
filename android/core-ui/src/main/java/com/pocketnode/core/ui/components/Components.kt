@@ -141,14 +141,15 @@ fun SectionHeader(
     }
 }
 
-/** Enterprise snackbar: deep navy, rounded, flat — used by both apps' scaffolds. */
+/** Neutral snackbar: light surface, clear text — used by both apps' scaffolds. */
 @Composable
 fun PocketSnackbarHost(hostState: SnackbarHostState) {
     SnackbarHost(hostState = hostState) { data ->
         Snackbar(
             snackbarData = data,
-            containerColor = PocketColors.InkBlack,
-            contentColor = PocketColors.SurfaceWhite,
+            containerColor = Color(0xFFF1F5F9),
+            contentColor = PocketColors.InkBlack,
+            actionColor = PocketColors.PrimaryBlue,
             shape = RoundedCornerShape(14.dp),
         )
     }

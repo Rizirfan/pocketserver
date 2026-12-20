@@ -107,7 +107,7 @@ fun FilePreviewDialog(
                     return@Box
                 }
 
-                if (loading || localFile == null) {
+                if (loading) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.Center,
@@ -116,6 +116,14 @@ fun FilePreviewDialog(
                         CircularProgressIndicator()
                         Spacer(Modifier.height(10.dp))
                         Text("Loading preview...", style = MaterialTheme.typography.bodySmall)
+                    }
+                    return@Box
+                }
+                if (localFile == null) {
+                    FlatPanel(modifier = Modifier.align(Alignment.Center)) {
+                        Text("Preview unavailable", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Could not load this file preview. Try download or open with an external app.", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextSecondary)
                     }
                     return@Box
                 }

@@ -110,7 +110,7 @@ fun HomeScreen(
                     shape = ClientControlShape,
                     colors = clientPrimaryButtonColors(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
                     Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
@@ -130,7 +130,7 @@ fun HomeScreen(
                     colors = clientOutlinedButtonColors(),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
                     Icon(Icons.Outlined.SwapVert, contentDescription = null, tint = ClientColors.Ink, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
@@ -154,7 +154,7 @@ fun HomeScreen(
                     contentColor = ClientColors.Ink,
                 ),
                 border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text("+ Add Device", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold)
             }
@@ -266,7 +266,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(ClientControlShape)
                     .background(ClientColors.Background)
                     .border(1.dp, ClientColors.Border, ClientControlShape)
@@ -318,7 +318,7 @@ fun FilesScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
@@ -473,7 +473,7 @@ fun FilesScreen(
 
         state.user?.let { u ->
             if (!state.trashMode) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     ClientPanel {
                         ClientStorageBar("Storage & Folders", u.usedBytes, u.quotaBytes)
                     }
@@ -487,7 +487,7 @@ fun FilesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(ClientColors.ActionSoft)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -501,13 +501,13 @@ fun FilesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedButton(
                     onClick = { showCreateFolder = true },
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = ClientControlShape,
                     colors = clientOutlinedButtonColors(),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
@@ -519,7 +519,7 @@ fun FilesScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     Button(
                         onClick = { showUploadMenu = true },
-                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = ClientControlShape,
                         colors = clientPrimaryButtonColors(),
                     ) {
@@ -606,7 +606,7 @@ fun FilesScreen(
                             .background(ClientColors.Card)
                             .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
                             .clickable { onOpenFolder(folder.id) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ClientIconTile(icon = Icons.Outlined.Folder)
@@ -784,37 +784,41 @@ fun SharedScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ClientPageTitle("Shared Access")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
-                .clip(ClientChipShape)
-                .background(ClientColors.Border)
+                .clip(RoundedCornerShape(12.dp))
+                .background(ClientColors.Background)
                 .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf("Shared With Me (${state.sharedWithMe.size})", "Shared By Me (${state.sharedByMe.size})").forEachIndexed { idx, label ->
+            listOf(
+                "With me" to state.sharedWithMe.size,
+                "By me" to state.sharedByMe.size,
+            ).forEachIndexed { idx, (label, count) ->
                 val selected = tabIndex == idx
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
-                        .clip(ClientChipShape)
-                        .background(if (selected) ClientColors.Card else Color.Transparent)
-                        .then(if (selected) Modifier.border(1.dp, ClientColors.Border, ClientChipShape) else Modifier)
-                        .clickable { tabIndex = idx },
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) ClientColors.Action else Color.Transparent)
+                        .clickable { tabIndex = idx }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        label,
-                        style = MaterialTheme.typography.bodyMedium,
+                        "$label ($count)",
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) ClientColors.Ink else ClientColors.TextSecondary,
+                        color = if (selected) Color.White else ClientColors.TextSecondary,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -1062,48 +1066,69 @@ fun ProfileScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Avatar lives in the top app bar on this tab (see MainActivity actions).
         ClientPageTitle("Account & Settings")
 
-        ClientPanel {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Transfer Queue", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    Text("Active, paused and failed transfers", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = onOpenTransfers,
-                    shape = ClientControlShape,
-                    colors = clientOutlinedButtonColors(),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
-                    modifier = Modifier.wrapContentWidth().height(40.dp),
-                ) { Text("Open Queue", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
-            }
-            HairlineDivider()
+        ClientPanel(modifier = Modifier.fillMaxWidth()) {
+            Text("Account", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
             Spacer(Modifier.height(8.dp))
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Preview & Offline Cache", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    Text("Cached size: ${formatBytes(state.cacheSizeBytes)}", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ClientColors.ActionSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.SwapVert, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(20.dp))
                 }
-                OutlinedButton(
-                    onClick = onClearCache,
-                    shape = ClientControlShape,
-                    colors = clientOutlinedButtonColors(),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
-                    modifier = Modifier.wrapContentWidth().height(40.dp),
-                ) { Text("Clear Cache", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Transfer Queue", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(2.dp))
+                    Text("Active, paused and failed transfers", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = onOpenTransfers, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Open", color = ClientColors.Action, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(18.dp))
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = ClientColors.Border)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ClientColors.AccentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Cached, contentDescription = null, tint = ClientColors.Accent, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Offline Cache", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(2.dp))
+                    Text("Cached size: ${formatBytes(state.cacheSizeBytes)}", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Clear", color = ClientColors.Action, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.height(8.dp))
             val cacheTotal = state.user?.quotaBytes?.takeIf { it > 0 } ?: 1_000_000_000L
@@ -1145,7 +1170,7 @@ fun ProfileScreen(
                 enabled = currentPwd.isNotBlank() && newPwd.length >= 8,
                 shape = ClientControlShape,
                 colors = clientPrimaryButtonColors(),
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 // No explicit color: inherits white when enabled, slate when disabled.
                 Text("Update Password", fontWeight = FontWeight.SemiBold)
@@ -1163,7 +1188,7 @@ fun ProfileScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1232,7 +1257,7 @@ fun ProfileScreen(
                 contentColor = ClientColors.Danger,
             ),
             border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.DangerBorder),
-            modifier = Modifier.fillMaxWidth().height(40.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text("Sign Out", color = ClientColors.Danger, fontWeight = FontWeight.SemiBold)
         }

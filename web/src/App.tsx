@@ -749,7 +749,7 @@ export function App() {
                             )}
                           </div>
                           <div className="progress-track" style={{ marginTop: 8 }}>
-                            <div className="progress-fill" style={{ width: `${pct}%` }} />
+                            <div className={`progress-fill ${t.status === "in_progress" ? "active" : ""}`} style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                       );

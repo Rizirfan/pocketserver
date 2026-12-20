@@ -210,7 +210,7 @@ fun ServerScreen(
                     onClick = { onServerAction(NasServerAction.START) },
                     shape = AgentControlShape,
                     colors = agentPrimaryButtonColors(),
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
                     Text("Start", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
                 }
@@ -240,7 +240,7 @@ fun ServerScreen(
             OutlinedButton(
                 onClick = onHealthCheck,
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text("Run API Health Check")
             }
@@ -285,7 +285,7 @@ fun ServerScreen(
                         }
                     },
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text("Allow PocketNode Files Access")
                 }
@@ -338,7 +338,7 @@ fun ServerScreen(
                     },
                     shape = AgentControlShape,
                     colors = agentPrimaryButtonColors(),
-                    modifier = Modifier.height(40.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text("Apply", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
                 }
@@ -523,7 +523,7 @@ fun NetworkScreen(
                 enabled = !state.busy,
                 shape = AgentControlShape,
                 colors = agentPrimaryButtonColors(),
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text("Generate Pairing QR Code")
             }
@@ -669,7 +669,7 @@ fun StorageScreen(
             OutlinedButton(
                 onClick = { onSaveSetting("sd_card_path", sdPathInput.trim()) },
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text("Save SD Card Path")
             }
