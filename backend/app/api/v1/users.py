@@ -17,7 +17,7 @@ from app.schemas.users import (
     UserOut,
     UserUpdate,
 )
-from app.security.dependencies import AuthContext, require_roles
+from app.security.dependencies import AuthContext, get_current_auth, require_roles
 from app.security.passwords import hash_password
 from app.services.audit_service import log_event
 
@@ -31,6 +31,11 @@ def list_users(
 ) -> list[UserOut]:
     users = db.scalars(select(User).order_by(User.created_at.asc())).all()
     return [UserOut.model_validate(u) for u in users]
+
+
+@router.get("/me", response_model=UserOut)
+def get_me(auth: AuthContext = Depends(get_current_auth)) -> UserOut:
+    return UserOut.model_validate(auth.user)
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)

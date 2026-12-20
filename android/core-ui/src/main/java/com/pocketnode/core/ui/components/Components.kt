@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,10 +40,47 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pocketnode.core.ui.theme.PocketColors
+import com.pocketnode.core.ui.theme.PocketGradients
+import com.pocketnode.core.ui.theme.PocketRadius
 import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class BadgeTone { NEUTRAL, SUCCESS, WARNING, DANGER, INFO }
+
+/** Flat soft-gradient canvas used behind every screen in both apps. */
+@Composable
+fun PocketScreenBackground(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(PocketGradients.AppBackground),
+        content = content,
+    )
+}
+
+/** Small tinted icon tile (Drive/Apple file-row look) — flat, no shadow. */
+@Composable
+fun IconTile(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    tint: Color = PocketColors.IconBlue,
+    backgroundColor: Color = PocketColors.IconBlueSoft,
+    size: androidx.compose.ui.unit.Dp = 36.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 18.dp,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(PocketRadius.Tile)
+            .background(backgroundColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
 
 @Composable
 fun StatusBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
@@ -51,7 +93,7 @@ fun StatusBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -65,7 +107,7 @@ fun StatusBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = fg,
             maxLines = 1,
         )
@@ -87,8 +129,11 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = PocketColors.InkBlack,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         if (trailing != null) {
             trailing()
@@ -96,6 +141,20 @@ fun SectionHeader(
     }
 }
 
+/** Enterprise snackbar: deep navy, rounded, flat — used by both apps' scaffolds. */
+@Composable
+fun PocketSnackbarHost(hostState: SnackbarHostState) {
+    SnackbarHost(hostState = hostState) { data ->
+        Snackbar(
+            snackbarData = data,
+            containerColor = PocketColors.InkBlack,
+            contentColor = PocketColors.SurfaceWhite,
+            shape = RoundedCornerShape(14.dp),
+        )
+    }
+}
+
+/** Flat white grouped panel: hairline border, generous radius, no shadow. */
 @Composable
 fun FlatPanel(
     modifier: Modifier = Modifier,
@@ -104,9 +163,9 @@ fun FlatPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(PocketRadius.Panel)
             .background(PocketColors.SurfaceWhite)
-            .border(1.dp, PocketColors.BorderGrey, RoundedCornerShape(8.dp))
+            .border(1.dp, PocketColors.BorderGrey, PocketRadius.Panel)
             .padding(14.dp),
         content = content,
     )
@@ -172,13 +231,13 @@ fun StorageBar(
                 color = PocketColors.TextSecondary,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         LinearProgressIndicator(
             progress = { ratio },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
+                .clip(RoundedCornerShape(999.dp)),
             color = barColor,
             trackColor = PocketColors.SurfaceMuted,
         )
@@ -200,11 +259,10 @@ fun EmptyStateView(
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = PocketColors.TextMuted,
-            modifier = Modifier.size(36.dp),
+        IconTile(
+            icon = icon,
+            size = 44.dp,
+            iconSize = 22.dp,
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(text = title, style = MaterialTheme.typography.titleMedium)
@@ -238,6 +296,7 @@ fun ConfirmActionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(16.dp),
         containerColor = PocketColors.SurfaceWhite,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = { Text(message, style = MaterialTheme.typography.bodyMedium) },

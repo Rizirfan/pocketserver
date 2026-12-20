@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
-  Copy,
   Download,
   Folder,
   FolderPlus,
   Users,
   Grid,
+  Menu,
+  X,
+  MoreVertical,
   Home,
   LayoutList,
   LogOut,
-  RotateCcw,
   Search,
-  Share2,
   Star,
   Trash2,
   Upload,
@@ -39,6 +39,67 @@ import type {
 
 type NavTab = "dashboard" | "files" | "shared" | "transfers" | "profile";
 
+function QrScanBox({ onResult, onError }: { onResult: (text: string) => void; onError: (msg: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let timer: number | null = null;
+    let stopped = false;
+
+    async function start() {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          onError("Camera not available in this browser.");
+          return;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        if (stopped) return;
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play();
+
+        const BD = (window as any).BarcodeDetector;
+        if (!BD) {
+          onError("QR scanning is not supported in this browser. Paste the pairing JSON instead.");
+          return;
+        }
+        const detector = new BD({ formats: ["qr_code"] });
+        const scan = async () => {
+          if (stopped || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes && codes[0]?.rawValue) {
+              onResult(String(codes[0].rawValue));
+              return;
+            }
+          } catch {
+            // ignore frame errors
+          }
+          timer = window.setTimeout(scan, 250);
+        };
+        void scan();
+      } catch (err) {
+        onError(err instanceof Error ? err.message : "Could not start camera.");
+      }
+    }
+
+    void start();
+    return () => {
+      stopped = true;
+      if (timer) window.clearTimeout(timer);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [onError, onResult]);
+
+  return (
+    <div style={{ border: "1px solid var(--border)", borderRadius: 12, overflow: "hidden", background: "#000" }}>
+      <video ref={videoRef} style={{ width: "100%", maxHeight: 280, display: "block" }} muted playsInline />
+    </div>
+  );
+}
+
 export function App() {
   const [session, setSession] = useState<StoredSession | null>(() => loadSession());
   const client = useMemo(
@@ -55,6 +116,8 @@ export function App() {
   const [password, setPassword] = useState("");
   const [qrPayload, setQrPayload] = useState("");
   const [qrMode, setQrMode] = useState(false);
+  const [qrScanning, setQrScanning] = useState(false);
+  const [qrScanError, setQrScanError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -77,12 +140,15 @@ export function App() {
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cardMenuId, setCardMenuId] = useState<string | null>(null);
 
   const [currentPwd, setCurrentPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [pwdMessage, setPwdMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadAbortRef = useRef<Record<string, AbortController>>({});
 
   const refreshDirectory = useCallback(
     async (targetFolderId = folderId, mode = viewMode) => {
@@ -161,12 +227,20 @@ export function App() {
     }
   }
 
+  function cancelTransfer(localId: string) {
+    const ctrl = uploadAbortRef.current[localId];
+    if (ctrl) ctrl.abort();
+    setTransfers((prev) => prev.map((t) => (t.id === localId ? { ...t, status: "failed", error: "Cancelled" } : t)));
+  }
+
   async function handleUploadFiles(fileList: FileList | File[]) {
     const items = Array.from(fileList);
     if (items.length === 0) return;
 
     for (const file of items) {
-      const localId = crypto.randomUUID();
+      const localId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `t-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const ctrl = new AbortController();
+      uploadAbortRef.current[localId] = ctrl;
       setTransfers((prev) => [
         {
           id: localId,
@@ -183,27 +257,30 @@ export function App() {
           setTransfers((prev) =>
             prev.map((t) => (t.id === localId ? { ...t, transferredBytes: uploaded, totalBytes: total } : t)),
           );
-        });
+        }, ctrl.signal);
         setTransfers((prev) =>
           prev.map((t) =>
             t.id === localId ? { ...t, transferredBytes: t.totalBytes, status: "completed" } : t,
           ),
         );
       } catch (err) {
+        const cancelled = ctrl.signal.aborted;
         setTransfers((prev) =>
           prev.map((t) =>
             t.id === localId
-              ? { ...t, status: "failed", error: err instanceof Error ? err.message : "Upload failed" }
+              ? { ...t, status: "failed", error: cancelled ? "Cancelled" : (err instanceof Error ? err.message : "Upload failed") }
               : t,
           ),
         );
+      } finally {
+        delete uploadAbortRef.current[localId];
       }
     }
     await refreshAll();
   }
 
   async function handleDownload(file: FileItem) {
-    const localId = crypto.randomUUID();
+    const localId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `t-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     setTransfers((prev) => [
       {
         id: localId,
@@ -294,10 +371,15 @@ export function App() {
     return (
       <div className="auth-wrap">
         <div className="panel auth-box">
-          <h1 style={{ margin: "0 0 4px", fontSize: 20 }}>PocketNode</h1>
-          <p className="muted" style={{ margin: "0 0 16px" }}>
-            Private Cloud Storage over Tailscale
-          </p>
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--blue)", letterSpacing: "0.04em", textTransform: "uppercase", marginBottom: 8 }}>
+              PocketNode Web
+            </div>
+            <h1 style={{ margin: "0 0 6px 0", fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }}>Welcome back</h1>
+            <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+              Sign in to your private cloud to access files, photos, and documents from your server phone.
+            </p>
+          </div>
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
             <button type="button" className={`btn ${!qrMode ? "btn-primary" : ""}`} onClick={() => setQrMode(false)}>
               Password
@@ -338,14 +420,36 @@ export function App() {
                 />
               </>
             ) : (
-              <textarea
-                className="input"
-                rows={4}
-                value={qrPayload}
-                onChange={(e) => setQrPayload(e.target.value)}
-                placeholder='{"server_url": "...", "pairing_code": "..."}'
-                required
-              />
+              <>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="btn" onClick={() => { setQrScanError(null); setQrScanning((v) => !v); }}>
+                    {qrScanning ? "Stop Scan" : "Scan QR"}
+                  </button>
+                  <span className="muted" style={{ alignSelf: "center" }}>Scan with camera or paste pairing JSON.</span>
+                </div>
+                {qrScanError && <div className="badge badge-err" style={{ width: "100%" }}>{qrScanError}</div>}
+                {qrScanning && (
+                  <QrScanBox
+                    onResult={(text) => {
+                      setQrPayload(text);
+                      setQrScanning(false);
+                      setQrScanError(null);
+                    }}
+                    onError={(msg) => {
+                      setQrScanError(msg);
+                      setQrScanning(false);
+                    }}
+                  />
+                )}
+                <textarea
+                  className="input"
+                  rows={4}
+                  value={qrPayload}
+                  onChange={(e) => setQrPayload(e.target.value)}
+                  placeholder='{"server_url": "...", "pairing_code": "..."}'
+                  required
+                />
+              </>
             )}
             <button className="btn btn-primary" type="submit" disabled={authBusy}>
               {authBusy ? "Connecting..." : qrMode ? "Pair Device" : "Sign In"}
@@ -417,7 +521,7 @@ export function App() {
               placeholder="Search files and folders..."
             />
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input
               ref={fileInputRef}
               type="file"
@@ -438,7 +542,7 @@ export function App() {
               <Upload size={15} /> Upload
             </button>
             <button
-              className="btn"
+              className="btn mobile-hide"
               onClick={async () => {
                 await client.logout();
                 setSession(null);
@@ -446,7 +550,20 @@ export function App() {
             >
               <LogOut size={15} /> Sign Out
             </button>
+            <button className="btn mobile-menu-toggle" onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Menu">
+              {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+            </button>
           </div>
+          {mobileMenuOpen && (
+            <div className="mobile-menu">
+              <button className="nav-btn" onClick={() => { setTab("dashboard"); setMobileMenuOpen(false); }}><Home size={16} /> Home</button>
+              <button className="nav-btn" onClick={() => { setTab("files"); setMobileMenuOpen(false); }}><Folder size={16} /> Files</button>
+              <button className="nav-btn" onClick={() => { setTab("shared"); setMobileMenuOpen(false); }}><Users size={16} /> Shared</button>
+              <button className="nav-btn" onClick={() => { setTab("transfers"); setMobileMenuOpen(false); }}><ArrowLeftRight size={16} /> Transfers</button>
+              <button className="nav-btn" onClick={() => { setTab("profile"); setMobileMenuOpen(false); }}><User size={16} /> Profile</button>
+              <button className="nav-btn" onClick={async () => { await client.logout(); setSession(null); }}><LogOut size={16} /> Sign Out</button>
+            </div>
+          )}
         </header>
 
         <main className="content">
@@ -609,6 +726,37 @@ export function App() {
                 </div>
               </div>
 
+              {transfers.some((t) => t.direction === "upload" && (t.status === "in_progress" || t.status === "failed")) && (
+                <div style={{ marginBottom: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                  {transfers
+                    .filter((t) => t.direction === "upload" && (t.status === "in_progress" || t.status === "failed"))
+                    .slice(0, 3)
+                    .map((t) => {
+                      const pct = t.totalBytes > 0 ? Math.min(100, (t.transferredBytes / t.totalBytes) * 100) : 0;
+                      return (
+                        <div key={t.id} style={{ padding: "10px 0", margin: 0, borderBottom: "1px solid var(--border)" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {t.filename}
+                              </div>
+                              <div className="muted">
+                                {t.status === "failed" ? (t.error || "Failed") : `${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)} (${Math.round(pct)}%)`}
+                              </div>
+                            </div>
+                            {t.status === "in_progress" && (
+                              <button className="btn" onClick={() => cancelTransfer(t.id)}>Cancel</button>
+                            )}
+                          </div>
+                          <div className="progress-track" style={{ marginTop: 8 }}>
+                            <div className="progress-fill" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+
               {viewMode === "all" && (
                 <div className="breadcrumbs" style={{ marginBottom: 12 }}>
                   {breadcrumbs.map((c, idx) => (
@@ -636,16 +784,45 @@ export function App() {
               ) : gridView ? (
                 <div className="grid-files">
                   {folders.map((fd) => (
-                    <div key={fd.id} className="file-tile" onClick={() => setFolderId(fd.id)}>
-                      <Folder size={20} color="var(--blue)" />
-                      <strong>{fd.name}</strong>
+                    <div key={fd.id} className="file-tile" onClick={() => setFolderId(fd.id)} style={{ position: "relative" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <Folder size={20} color="var(--blue)" />
+                        <button
+                          className="icon-btn"
+                          aria-label="Folder menu"
+                          onClick={(e) => { e.stopPropagation(); setCardMenuId(cardMenuId === `folder-${fd.id}` ? null : `folder-${fd.id}`); }}
+                        >
+                          <MoreVertical size={16} />
+                        </button>
+                      </div>
+                      <strong style={{ wordBreak: "break-word", paddingRight: 8 }}>{fd.name}</strong>
+                      {cardMenuId === `folder-${fd.id}` && (
+                        <div className="card-menu" onClick={(e) => e.stopPropagation()}>
+                          <button className="card-menu-item danger" onClick={async () => { setCardMenuId(null); await client.deleteFolder(fd.id); await refreshDirectory(); }}>Delete</button>
+                        </div>
+                      )}
                     </div>
                   ))}
                   {files.map((f) => (
-                    <div key={f.id} className="file-tile" onClick={() => setPreviewFile(f)}>
-                      <FileIcon size={20} color="var(--text-2)" />
-                      <strong style={{ wordBreak: "break-word" }}>{f.name}</strong>
+                    <div key={f.id} className="file-tile" onClick={() => setPreviewFile(f)} style={{ position: "relative" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <FileIcon size={20} color="var(--text-2)" />
+                        <button
+                          className="icon-btn"
+                          aria-label="File menu"
+                          onClick={(e) => { e.stopPropagation(); setCardMenuId(cardMenuId === `file-${f.id}` ? null : `file-${f.id}`); }}
+                        >
+                          <MoreVertical size={16} />
+                        </button>
+                      </div>
+                      <strong style={{ wordBreak: "break-word", paddingRight: 8 }}>{f.name}</strong>
                       <span className="muted">{formatBytes(f.size_bytes)}</span>
+                      {cardMenuId === `file-${f.id}` && (
+                        <div className="card-menu" onClick={(e) => e.stopPropagation()}>
+                          <button className="card-menu-item" onClick={async () => { setCardMenuId(null); await handleRename(f); }}>Edit</button>
+                          <button className="card-menu-item danger" onClick={async () => { setCardMenuId(null); await client.deleteFile(f.id, false); await refreshAll(); }}>Delete</button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -673,19 +850,16 @@ export function App() {
                         </td>
                         <td className="muted">Folder</td>
                         <td className="muted">{new Date(fd.updated_at).toLocaleDateString()}</td>
-                        <td style={{ textAlign: "right", display: "flex", justifyContent: "flex-end", gap: 6 }}>
-                          <button className="btn" onClick={() => void handleSharePrompt("folder", fd.id)}>
-                            <Share2 size={14} />
+                        <td style={{ textAlign: "right", position: "relative" }}>
+                          <button className="icon-btn" aria-label="Folder actions" onClick={(e) => { e.stopPropagation(); setCardMenuId(cardMenuId === `tfolder-${fd.id}` ? null : `tfolder-${fd.id}`); }}>
+                            <MoreVertical size={16} />
                           </button>
-                          <button
-                            className="btn btn-danger"
-                            onClick={async () => {
-                              await client.deleteFolder(fd.id);
-                              await refreshDirectory();
-                            }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {cardMenuId === `tfolder-${fd.id}` && (
+                            <div className="card-menu" style={{ right: 0, top: 34 }} onClick={(e) => e.stopPropagation()}>
+                              <button className="card-menu-item" onClick={() => { setCardMenuId(null); void handleSharePrompt("folder", fd.id); }}>Share</button>
+                              <button className="card-menu-item danger" onClick={async () => { setCardMenuId(null); await client.deleteFolder(fd.id); await refreshDirectory(); }}>Delete</button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -698,70 +872,28 @@ export function App() {
                         </td>
                         <td>{formatBytes(f.size_bytes)}</td>
                         <td className="muted">{new Date(f.updated_at).toLocaleString()}</td>
-                        <td style={{ textAlign: "right", display: "flex", justifyContent: "flex-end", gap: 6 }}>
-                          {viewMode === "trash" ? (
-                            <>
-                              <button
-                                className="btn"
-                                onClick={async () => {
-                                  await client.restoreFile(f.id);
-                                  await refreshDirectory();
-                                }}
-                              >
-                                <RotateCcw size={14} /> Restore
-                              </button>
-                              <button
-                                className="btn btn-danger"
-                                onClick={async () => {
-                                  await client.deleteFile(f.id, true);
-                                  await refreshAll();
-                                }}
-                              >
-                                Delete Forever
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                className="btn"
-                                title="Star"
-                                onClick={async () => {
-                                  await client.updateFile(f.id, { is_starred: !f.is_starred });
-                                  await refreshDirectory();
-                                }}
-                              >
-                                <Star size={14} fill={f.is_starred ? "var(--blue)" : "none"} color="var(--blue)" />
-                              </button>
-                              <button className="btn" title="Download" onClick={() => void handleDownload(f)}>
-                                <Download size={14} />
-                              </button>
-                              <button className="btn" title="Rename" onClick={() => void handleRename(f)}>
-                                Rename
-                              </button>
-                              <button
-                                className="btn"
-                                title="Duplicate"
-                                onClick={async () => {
-                                  await client.copyFile(f.id, folderId);
-                                  await refreshAll();
-                                }}
-                              >
-                                <Copy size={14} />
-                              </button>
-                              <button className="btn" title="Share" onClick={() => void handleSharePrompt("file", f.id)}>
-                                <Share2 size={14} />
-                              </button>
-                              <button
-                                className="btn btn-danger"
-                                title="Move to Trash"
-                                onClick={async () => {
-                                  await client.deleteFile(f.id, false);
-                                  await refreshDirectory();
-                                }}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </>
+                        <td style={{ textAlign: "right", position: "relative" }}>
+                          <button className="icon-btn" aria-label="File actions" onClick={(e) => { e.stopPropagation(); setCardMenuId(cardMenuId === `tfile-${f.id}` ? null : `tfile-${f.id}`); }}>
+                            <MoreVertical size={16} />
+                          </button>
+                          {cardMenuId === `tfile-${f.id}` && (
+                            <div className="card-menu" style={{ right: 0, top: 34 }} onClick={(e) => e.stopPropagation()}>
+                              {viewMode === "trash" ? (
+                                <>
+                                  <button className="card-menu-item" onClick={async () => { setCardMenuId(null); await client.restoreFile(f.id); await refreshDirectory(); }}>Restore</button>
+                                  <button className="card-menu-item danger" onClick={async () => { setCardMenuId(null); await client.deleteFile(f.id, true); await refreshAll(); }}>Delete forever</button>
+                                </>
+                              ) : (
+                                <>
+                                  <button className="card-menu-item" onClick={() => { setCardMenuId(null); void handleDownload(f); }}>Download</button>
+                                  <button className="card-menu-item" onClick={async () => { setCardMenuId(null); await handleRename(f); }}>Edit</button>
+                                  <button className="card-menu-item" onClick={async () => { setCardMenuId(null); await client.copyFile(f.id, folderId); await refreshAll(); }}>Duplicate</button>
+                                  <button className="card-menu-item" onClick={() => { setCardMenuId(null); void handleSharePrompt("file", f.id); }}>Share</button>
+                                  <button className="card-menu-item" onClick={async () => { setCardMenuId(null); await client.updateFile(f.id, { is_starred: !f.is_starred }); await refreshDirectory(); }}>{f.is_starred ? "Unstar" : "Star"}</button>
+                                  <button className="card-menu-item danger" onClick={async () => { setCardMenuId(null); await client.deleteFile(f.id, false); await refreshDirectory(); }}>Delete</button>
+                                </>
+                              )}
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -1031,6 +1163,29 @@ export function App() {
           )}
         </main>
       </div>
+
+      <nav className="bottom-nav" aria-label="Main navigation">
+        <button className={`bottom-nav-btn ${tab === "dashboard" ? "active" : ""}`} onClick={() => setTab("dashboard")}>
+          <Home size={18} />
+          <span>Home</span>
+        </button>
+        <button className={`bottom-nav-btn ${tab === "files" ? "active" : ""}`} onClick={() => setTab("files")}>
+          <Folder size={18} />
+          <span>Files</span>
+        </button>
+        <button className={`bottom-nav-btn ${tab === "shared" ? "active" : ""}`} onClick={() => setTab("shared")}>
+          <Users size={18} />
+          <span>Shared</span>
+        </button>
+        <button className={`bottom-nav-btn ${tab === "transfers" ? "active" : ""}`} onClick={() => setTab("transfers")}>
+          <ArrowLeftRight size={18} />
+          <span>Transfers</span>
+        </button>
+        <button className={`bottom-nav-btn ${tab === "profile" ? "active" : ""}`} onClick={() => setTab("profile")}>
+          <User size={18} />
+          <span>Profile</span>
+        </button>
+      </nav>
 
       {previewFile && (
         <FilePreviewModal

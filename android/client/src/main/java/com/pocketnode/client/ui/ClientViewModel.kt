@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.pocketnode.client.transfers.TransferWorker
+import com.pocketnode.core.network.api.ApiErrors
 import com.pocketnode.core.network.api.PocketNodeClientFactory
 import com.pocketnode.core.network.auth.SecureSessionStore
 import com.pocketnode.core.network.cache.CachedFileEntity
@@ -28,7 +29,9 @@ import java.io.FileOutputStream
 data class ClientUiState(
     val isSignedIn: Boolean = false,
     val busy: Boolean = false,
-    val serverUrl: String = "http://100.64.0.10:8443",
+    val serverUrl: String = "",
+    /** True after a plain server URL was scanned/pasted: UI switches to the credentials form. */
+    val plainUrlConnected: Boolean = false,
     val serverOnline: Boolean = false,
     val user: UserSummaryDto? = null,
     val errorMessage: String? = null,
@@ -97,9 +100,18 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun signIn(username: String, password: String) {
+        if (store.serverUrl.isBlank()) {
+            _ui.value = _ui.value.copy(
+                errorMessage = "Enter the server URL from PocketNode Agent (Network tab), e.g. http://192.168.1.50:8443 — or scan its QR."
+            )
+            return
+        }
         viewModelScope.launch {
             _ui.value = _ui.value.copy(busy = true, errorMessage = null)
             try {
+                // Preflight: distinguish "server unreachable" from "wrong password"
+                // so the user sees an actionable message instead of a raw failure.
+                withContext(Dispatchers.IO) { factory.createApi().health() }
                 val tokens = withContext(Dispatchers.IO) {
                     factory.createApi().login(
                         LoginRequestDto(
@@ -120,15 +132,47 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 refreshAll()
             } catch (ex: Exception) {
-                _ui.value = _ui.value.copy(busy = false, errorMessage = "Sign in failed: ${ex.message}")
+                _ui.value = _ui.value.copy(
+                    busy = false,
+                    errorMessage = "Sign in failed — ${ApiErrors.userMessage(ex, store.serverUrl)}",
+                )
             }
         }
     }
 
+    /**
+     * Handles everything a user can scan/paste from the Agent app:
+     *  - a pairing QR (JSON with a one-time code) → signs in immediately, or
+     *  - a plain server URL like http://192.168.1.50:8443 → connects to that
+     *    server (same Wi-Fi, no Tailscale) and asks for username/password.
+     */
     fun signInWithQrPayload(rawQr: String) {
         val parsed = QrPairingCodec.decode(rawQr)
         if (parsed == null) {
-            _ui.value = _ui.value.copy(errorMessage = "Invalid QR pairing payload.")
+            _ui.value = _ui.value.copy(
+                errorMessage = "Invalid QR/URL. Paste the server URL from PocketNode Agent, e.g. http://192.168.1.50:8443"
+            )
+            return
+        }
+        if (!QrPairingCodec.hasPairingCode(parsed)) {
+            store.serverUrl = parsed.serverUrl
+            viewModelScope.launch {
+                _ui.value = _ui.value.copy(busy = true, serverUrl = store.serverUrl, errorMessage = null)
+                try {
+                    withContext(Dispatchers.IO) { factory.createApi(parsed.serverUrl).setupStatus() }
+                    _ui.value = _ui.value.copy(
+                        busy = false,
+                        plainUrlConnected = true,
+                        feedbackMessage = "Connected to ${parsed.serverUrl}. Sign in with your username and password.",
+                    )
+                } catch (ex: Exception) {
+                    _ui.value = _ui.value.copy(
+                        busy = false,
+                        plainUrlConnected = true,
+                        errorMessage = "Saved ${parsed.serverUrl} but could not connect — ${ApiErrors.userMessage(ex, parsed.serverUrl)}",
+                    )
+                }
+            }
             return
         }
         store.serverUrl = parsed.serverUrl
@@ -155,7 +199,10 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 refreshAll()
             } catch (ex: Exception) {
-                _ui.value = _ui.value.copy(busy = false, errorMessage = "QR pairing failed: ${ex.message}")
+                _ui.value = _ui.value.copy(
+                    busy = false,
+                    errorMessage = "QR pairing failed — ${ApiErrors.userMessage(ex, parsed.serverUrl)}",
+                )
             }
         }
     }
@@ -382,6 +429,13 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             TransferWorker.enqueueDownload(getApplication(), file.id, file.name, file.sizeBytes)
             _ui.value = _ui.value.copy(feedbackMessage = "Download queued: ${file.name}")
+        }
+    }
+
+    fun cancelTransfer(localId: String) {
+        viewModelScope.launch {
+            db.localTransferDao().deleteById(localId)
+            WorkManager.getInstance(getApplication()).cancelUniqueWork("transfer_$localId")
         }
     }
 

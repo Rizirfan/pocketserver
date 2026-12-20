@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,7 +21,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pocketnode.core.network.models.UserDto
 import com.pocketnode.core.ui.components.*
-import com.pocketnode.core.ui.theme.PocketColors
 
 private enum class MoreSection { MENU, USERS, DEVICES_AUDIT, SETTINGS }
 
@@ -76,18 +76,18 @@ private fun MoreMenu(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SectionHeader("Administration")
+        AgentPageHeader("Administration")
 
-        FlatPanel {
+        AgentPanel {
             MetricRow("Signed In", "${state.currentUsername} (${state.currentRole})")
             HairlineDivider()
             MetricRow("Endpoint", state.serverUrl)
         }
 
-        FlatPanel {
+        AgentPanel {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -95,7 +95,7 @@ private fun MoreMenu(
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Group, contentDescription = null, tint = PocketColors.PrimaryBlue)
+                AgentIconTile(icon = Icons.Outlined.Group)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Users & Quotas", style = MaterialTheme.typography.titleMedium)
@@ -111,7 +111,7 @@ private fun MoreMenu(
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Security, contentDescription = null, tint = PocketColors.PrimaryBlue)
+                AgentIconTile(icon = Icons.Outlined.Security)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Devices & Audit Logs", style = MaterialTheme.typography.titleMedium)
@@ -127,7 +127,7 @@ private fun MoreMenu(
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Settings, contentDescription = null, tint = PocketColors.PrimaryBlue)
+                AgentIconTile(icon = Icons.Outlined.Settings)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("NAS Settings", style = MaterialTheme.typography.titleMedium)
@@ -139,9 +139,10 @@ private fun MoreMenu(
 
         OutlinedButton(
             onClick = onSignOut,
-            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
         ) {
-            Text("Sign Out of Agent", color = PocketColors.StatusDanger)
+            Text("Sign Out of Agent", color = AgentColors.Danger)
         }
     }
 }
@@ -163,8 +164,8 @@ private fun UsersManagementScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -175,7 +176,7 @@ private fun UsersManagementScreen(
         }
 
         state.users.forEach { user ->
-            FlatPanel {
+            AgentPanel {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -188,7 +189,7 @@ private fun UsersManagementScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    StatusBadge(
+                    AgentBadge(
                         label = if (user.isActive) "Active" else "Disabled",
                         tone = if (user.isActive) BadgeTone.SUCCESS else BadgeTone.DANGER,
                     )
@@ -202,7 +203,7 @@ private fun UsersManagementScreen(
                         }
                         if (state.currentRole == "owner") {
                             TextButton(onClick = { deletingUser = user }) {
-                                Text("Delete", color = PocketColors.StatusDanger)
+                                Text("Delete", color = AgentColors.Danger)
                             }
                         }
                     }
@@ -220,7 +221,8 @@ private fun UsersManagementScreen(
 
         AlertDialog(
             onDismissRequest = { showCreate = false },
-            containerColor = PocketColors.SurfaceWhite,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = AgentColors.Card,
             title = { Text("Create User Account") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -267,7 +269,8 @@ private fun UsersManagementScreen(
         }
         AlertDialog(
             onDismissRequest = { editingUser = null },
-            containerColor = PocketColors.SurfaceWhite,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = AgentColors.Card,
             title = { Text("Edit ${target.username}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,15 +324,15 @@ private fun DevicesAndAuditScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") }
             Text("Devices & Security Audit", style = MaterialTheme.typography.titleMedium)
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Registered Devices", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             state.devices.forEachIndexed { idx, dev ->
@@ -347,18 +350,18 @@ private fun DevicesAndAuditScreen(
                     }
                     if (dev.isAuthorized) {
                         TextButton(onClick = { onRevokeDevice(dev.id) }) {
-                            Text("Revoke", color = PocketColors.StatusDanger)
+                            Text("Revoke", color = AgentColors.Danger)
                         }
                     } else {
                         TextButton(onClick = { onAuthorizeDevice(dev.id) }) {
-                            Text("Authorize", color = PocketColors.PrimaryBlue)
+                            Text("Authorize", color = AgentColors.Action)
                         }
                     }
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Audit & Security Log", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             state.auditLogs.take(40).forEachIndexed { idx, log ->
@@ -366,7 +369,7 @@ private fun DevicesAndAuditScreen(
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(log.action, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        StatusBadge(
+                        AgentBadge(
                             label = log.status,
                             tone = when (log.status) {
                                 "success" -> BadgeTone.SUCCESS
@@ -378,7 +381,7 @@ private fun DevicesAndAuditScreen(
                     if (!log.detail.isNullOrBlank()) {
                         Text(log.detail!!, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("${log.ipAddress ?: "local"} • ${log.createdAt}", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                    Text("${log.ipAddress ?: "local"} • ${log.createdAt}", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
                 }
             }
         }
@@ -402,21 +405,21 @@ private fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") }
             Text("NAS Settings", style = MaterialTheme.typography.titleMedium)
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Oppo Android 11 Power & Background", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             MetricRow(
                 "Battery Optimization",
                 if (ignoringBattery) "Exempt (Recommended)" else "Restricted",
-                valueColor = if (ignoringBattery) PocketColors.StatusSuccess else PocketColors.StatusWarning,
+                valueColor = if (ignoringBattery) AgentColors.Success else AgentColors.Warning,
             )
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
@@ -426,13 +429,14 @@ private fun SettingsScreen(
                     }
                     runCatching { context.startActivity(intent) }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Request Battery Exemption")
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Alerts & Quotas", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -445,7 +449,9 @@ private fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { onSaveSetting("low_storage_threshold_percent", lowStorageThresh) },
-                modifier = Modifier.fillMaxWidth(),
+                shape = AgentControlShape,
+                colors = agentPrimaryButtonColors(),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Save Threshold")
             }

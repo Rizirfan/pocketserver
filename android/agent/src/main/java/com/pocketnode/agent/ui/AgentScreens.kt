@@ -3,6 +3,7 @@ package com.pocketnode.agent.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -11,15 +12,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.agent.service.SupervisorState
 import com.pocketnode.agent.service.TermuxBridge
 import com.pocketnode.core.ui.components.*
-import com.pocketnode.core.ui.theme.PocketColors
 
 @Composable
 fun DashboardScreen(
@@ -31,16 +33,16 @@ fun DashboardScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("System Status") {
+        AgentPageHeader("System Status") {
             IconButton(onClick = onRefresh) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -48,7 +50,7 @@ fun DashboardScreen(
             ) {
                 Text("NAS Backend", style = MaterialTheme.typography.titleMedium)
                 val up = state.health?.status == "healthy" || supervisor.backendReachable
-                StatusBadge(
+                AgentBadge(
                     label = if (up) "Running" else "Offline",
                     tone = if (up) BadgeTone.SUCCESS else BadgeTone.DANGER,
                 )
@@ -57,7 +59,7 @@ fun DashboardScreen(
             MetricRow(
                 "Agent Supervisor",
                 if (supervisor.agentRunning) "Active (Independent)" else "Stopped",
-                valueColor = if (supervisor.agentRunning) PocketColors.StatusSuccess else PocketColors.StatusDanger,
+                valueColor = if (supervisor.agentRunning) AgentColors.Success else AgentColors.Danger,
             )
             HairlineDivider()
             MetricRow(
@@ -81,7 +83,7 @@ fun DashboardScreen(
             MetricRow("Memory (RAM)", ramText)
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Storage Overview", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             val volumes = state.storageStats?.volumes
@@ -89,24 +91,24 @@ fun DashboardScreen(
                 volumes.forEachIndexed { idx, vol ->
                     if (idx > 0) Spacer(Modifier.height(10.dp))
                     if (vol.mounted) {
-                        StorageBar(vol.label, vol.usedBytes, vol.totalBytes)
+                        AgentStorageBar(vol.label, vol.usedBytes, vol.totalBytes)
                     } else {
-                        MetricRow(vol.label, vol.error ?: "Not mounted", valueColor = PocketColors.TextMuted)
+                        MetricRow(vol.label, vol.error ?: "Not mounted", valueColor = AgentColors.TextMuted)
                     }
                 }
             } else {
                 state.localTelemetry?.volumes?.forEachIndexed { idx, vol ->
                     if (idx > 0) Spacer(Modifier.height(10.dp))
                     if (vol.mounted) {
-                        StorageBar(vol.label, vol.usedBytes, vol.totalBytes)
+                        AgentStorageBar(vol.label, vol.usedBytes, vol.totalBytes)
                     } else {
-                        MetricRow(vol.label, "Not mounted", valueColor = PocketColors.TextMuted)
+                        MetricRow(vol.label, "Not mounted", valueColor = AgentColors.TextMuted)
                     }
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Activity & Connections", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             MetricRow("Active Users", "${state.monitor?.activeUsersCount ?: 0} / ${state.monitor?.totalUsersCount ?: 0}")
@@ -116,29 +118,40 @@ fun DashboardScreen(
             MetricRow("Active Transfers", "${state.monitor?.activeTransfersCount ?: 0}")
             HairlineDivider()
             MetricRow(
-                "Tailscale IP",
-                state.networkSnapshot?.tailscaleIp ?: "Disconnected",
-                valueColor = if (state.networkSnapshot?.tailscaleActive == true) PocketColors.StatusSuccess else PocketColors.StatusWarning,
+                "Wi-Fi / LAN IP",
+                state.networkSnapshot?.lanIp ?: "Not on Wi-Fi",
+                valueColor = if (!state.networkSnapshot?.lanIp.isNullOrBlank()) AgentColors.Success else AgentColors.Warning,
+            )
+            HairlineDivider()
+            MetricRow(
+                "Connect URL (User app)",
+                state.connectUrl ?: "Start server to get URL",
+            )
+            HairlineDivider()
+            MetricRow(
+                "Tailscale IP (optional)",
+                state.networkSnapshot?.tailscaleIp ?: "Not needed on Wi-Fi",
+                valueColor = if (state.networkSnapshot?.tailscaleActive == true) AgentColors.Success else AgentColors.TextMuted,
             )
         }
 
         val warnings = state.monitor?.recentWarnings.orEmpty()
         if (warnings.isNotEmpty()) {
-            FlatPanel {
-                Text("Warnings", style = MaterialTheme.typography.titleMedium, color = PocketColors.StatusWarning)
+            AgentPanel {
+                Text("Warnings", style = MaterialTheme.typography.titleMedium, color = AgentColors.Warning)
                 Spacer(Modifier.height(6.dp))
                 warnings.forEach { warn ->
-                    Text("• $warn", style = MaterialTheme.typography.bodySmall, color = PocketColors.StatusDanger)
+                    Text("• $warn", style = MaterialTheme.typography.bodySmall, color = AgentColors.Danger)
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Recent Activity", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             val logs = state.monitor?.recentActivity.orEmpty().take(8)
             if (logs.isEmpty()) {
-                Text("No recorded activity yet.", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                Text("No recorded activity yet.", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
             } else {
                 logs.forEachIndexed { idx, item ->
                     if (idx > 0) HairlineDivider()
@@ -148,7 +161,7 @@ fun DashboardScreen(
                             Text(item.status, style = MaterialTheme.typography.bodySmall)
                         }
                         if (!item.detail.isNullOrBlank()) {
-                            Text(item.detail!!, style = MaterialTheme.typography.bodySmall, color = PocketColors.TextSecondary)
+                            Text(item.detail!!, style = MaterialTheme.typography.bodySmall, color = AgentColors.TextSecondary)
                         }
                     }
                 }
@@ -161,7 +174,7 @@ fun DashboardScreen(
 fun ServerScreen(
     state: AgentUiState,
     supervisor: SupervisorState,
-    onTermuxAction: (TermuxBridge.AllowedAction) -> Unit,
+    onServerAction: (NasServerAction) -> Unit,
     onHealthCheck: () -> Unit,
     onToggleAutoRestart: (Boolean) -> Unit,
     onToggleBootStart: (Boolean) -> Unit,
@@ -174,47 +187,60 @@ fun ServerScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Backend Process Control") {
-            StatusBadge(
+        AgentPageHeader("Backend Process Control") {
+            AgentBadge(
                 label = if (supervisor.backendReachable) "Online" else "Offline",
                 tone = if (supervisor.backendReachable) BadgeTone.SUCCESS else BadgeTone.DANGER,
             )
         }
 
-        FlatPanel {
+        AgentPanel {
             Text(
-                text = "Restricted Termux Bridge (${if (state.termuxInstalled) "Termux detected" else "Termux missing"})",
+                text = "Built-in NAS server inside PocketNode Agent — no Termux, no Tailscale needed. " +
+                    "Connect this phone to Wi-Fi, press Start, then scan the QR in the Network tab from the User app.",
                 style = MaterialTheme.typography.bodySmall,
-                color = PocketColors.TextSecondary,
+                color = AgentColors.TextSecondary,
             )
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { onTermuxAction(TermuxBridge.AllowedAction.START) },
-                    modifier = Modifier.weight(1f),
+                    onClick = { onServerAction(NasServerAction.START) },
+                    shape = AgentControlShape,
+                    colors = agentPrimaryButtonColors(),
+                    modifier = Modifier.weight(1f).height(40.dp),
                 ) {
-                    Text("Start")
+                    Text("Start", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
-                    onClick = { onTermuxAction(TermuxBridge.AllowedAction.RESTART) },
+                    onClick = { onServerAction(NasServerAction.RESTART) },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("Restart")
                 }
                 OutlinedButton(
-                    onClick = { onTermuxAction(TermuxBridge.AllowedAction.STOP) },
+                    onClick = { onServerAction(NasServerAction.STOP) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Stop", color = PocketColors.StatusDanger)
+                    Text("Stop", color = AgentColors.Danger)
                 }
+            }
+            state.connectUrl?.let { url ->
+                Spacer(Modifier.height(8.dp))
+                MetricRow("User app connect URL", url)
+                Text(
+                    "Paste this URL into the User app (or scan the pairing QR). Both phones must be on the same Wi-Fi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AgentColors.TextMuted,
+                )
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onHealthCheck,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Run API Health Check")
             }
@@ -222,11 +248,51 @@ fun ServerScreen(
             Text(
                 text = "Supervisor: ${supervisor.lastStatusMessage} (restarts: ${supervisor.restartAttempts})",
                 style = MaterialTheme.typography.bodySmall,
-                color = PocketColors.TextMuted,
+                color = AgentColors.TextMuted,
             )
         }
 
-        FlatPanel {
+        AgentPanel {
+            Text("File Storage Location", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Uploaded files are stored by type in:\n" +
+                    "PocketNode/Images · PocketNode/Videos · PocketNode/Audio · PocketNode/Documents · PocketNode/Others\n\n" +
+                    "Current folder: ${state.storageRootPath ?: "—"}\n" +
+                    if (state.allFilesAccess) {
+                        "All files access is ON — files are visible in your phone's Files app under PocketNode."
+                    } else {
+                        "All files access is OFF — files are kept inside the app's Android/data folder (never in cache). Grant access to use the visible PocketNode folder in phone storage, then Restart the server."
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = AgentColors.TextSecondary,
+            )
+            if (!state.allFilesAccess) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        val intent = android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            android.net.Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                )
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                ) {
+                    Text("Allow PocketNode Files Access")
+                }
+            }
+        }
+
+        AgentPanel {
             Text("Recovery & Startup", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Row(
@@ -235,8 +301,8 @@ fun ServerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Auto-recover crashed backend", style = MaterialTheme.typography.bodyMedium)
-                    Text("Relaunch via Termux if unreachable", style = MaterialTheme.typography.bodySmall)
+                    Text("Auto-recover crashed server", style = MaterialTheme.typography.bodyMedium)
+                    Text("Restart the embedded server in-process if unreachable", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = state.autoRestartEnabled, onCheckedChange = onToggleAutoRestart)
             }
@@ -270,13 +336,16 @@ fun ServerScreen(
                     onClick = {
                         portInput.toIntOrNull()?.takeIf { it in 1024..65535 }?.let(onSavePort)
                     },
+                    shape = AgentControlShape,
+                    colors = agentPrimaryButtonColors(),
+                    modifier = Modifier.height(40.dp),
                 ) {
-                    Text("Apply")
+                    Text("Apply", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -301,8 +370,9 @@ fun ServerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(PocketColors.SurfaceMuted)
-                    .padding(10.dp),
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(AgentColors.SurfaceMuted)
+                    .padding(12.dp),
             ) {
                 if (lines.isEmpty()) {
                     Text("No log lines available.", style = MaterialTheme.typography.bodySmall)
@@ -313,7 +383,7 @@ fun ServerScreen(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
-                            color = PocketColors.InkBlack,
+                            color = AgentColors.Ink,
                         )
                     }
                 }
@@ -338,32 +408,67 @@ fun NetworkScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Tailscale & Network") {
+        AgentPageHeader("Wi-Fi & Pairing") {
             IconButton(onClick = onRefreshNetwork) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Network")
             }
         }
 
         val net = state.networkSnapshot
-        FlatPanel {
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        AgentPanel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Private Overlay", style = MaterialTheme.typography.titleMedium)
-                StatusBadge(
-                    label = if (net?.tailscaleActive == true) "Tailscale Connected" else "Tailscale Offline",
-                    tone = if (net?.tailscaleActive == true) BadgeTone.SUCCESS else BadgeTone.WARNING,
+                Text("Same-Wi-Fi Access (recommended)", style = MaterialTheme.typography.titleMedium)
+                AgentBadge(
+                    label = when {
+                        !net?.lanIp.isNullOrBlank() -> "Wi-Fi Connected"
+                        net?.tailscaleActive == true -> "Tailscale Only"
+                        else -> "No Wi-Fi"
+                    },
+                    tone = when {
+                        !net?.lanIp.isNullOrBlank() -> BadgeTone.SUCCESS
+                        net?.tailscaleActive == true -> BadgeTone.INFO
+                        else -> BadgeTone.WARNING
+                    },
                 )
             }
             Spacer(Modifier.height(6.dp))
-            MetricRow("Tailscale IP", net?.tailscaleIp ?: "Not assigned")
+            Text(
+                "Connect this server phone and the user phone to the same Wi-Fi. No Tailscale account is needed.",
+                style = MaterialTheme.typography.bodySmall,
+                color = AgentColors.TextSecondary,
+            )
+            Spacer(Modifier.height(6.dp))
+            MetricRow("Wi-Fi / LAN IP", net?.lanIp ?: "Not connected")
             HairlineDivider()
-            MetricRow("LAN IP", net?.lanIp ?: "Not connected")
+            MetricRow("Tailscale IP (optional)", net?.tailscaleIp ?: "Not assigned — not needed on Wi-Fi")
             HairlineDivider()
-            MetricRow("Backend URL", state.serverUrl)
+            MetricRow("Backend URL (this phone)", state.serverUrl)
             HairlineDivider()
             MetricRow("Port", state.configuredPort.toString())
+            Spacer(Modifier.height(8.dp))
+            Text("Connect URL (User app or Web browser) — open in browser for Web UI, or paste/scan in the User app:",
+                style = MaterialTheme.typography.bodySmall, color = AgentColors.TextSecondary)
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    state.connectUrl ?: "Start the server to get your URL",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledTonalButton(
+                    onClick = { state.connectUrl?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) } },
+                    enabled = !state.connectUrl.isNullOrBlank(),
+                ) { Text("Copy") }
+            }
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -383,13 +488,13 @@ fun NetworkScreen(
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("QR Device Pairing", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Generates a 120-second single-use pairing code over Tailscale. No passwords are stored in the QR code.",
+                "Generates a 120-second single-use pairing code for your Wi-Fi network. The user scans it with the User app (or pastes the connect URL above). No passwords are stored in the QR code, and no Tailscale is needed on the same Wi-Fi.",
                 style = MaterialTheme.typography.bodySmall,
-                color = PocketColors.TextSecondary,
+                color = AgentColors.TextSecondary,
             )
             Spacer(Modifier.height(10.dp))
             if (state.users.isNotEmpty()) {
@@ -416,7 +521,9 @@ fun NetworkScreen(
             Button(
                 onClick = { onGenerateQr(selectedUserId) },
                 enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
+                shape = AgentControlShape,
+                colors = agentPrimaryButtonColors(),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Generate Pairing QR Code")
             }
@@ -441,7 +548,7 @@ fun NetworkScreen(
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Connection Diagnostics", style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onRunDiagnostics) { Text("Run Test") }
@@ -450,19 +557,19 @@ fun NetworkScreen(
                 MetricRow(
                     "TCP Reachability",
                     if (diag.tcpOk) "OK (${diag.tcpLatencyMs} ms)" else "Failed",
-                    valueColor = if (diag.tcpOk) PocketColors.StatusSuccess else PocketColors.StatusDanger,
+                    valueColor = if (diag.tcpOk) AgentColors.Success else AgentColors.Danger,
                 )
                 HairlineDivider()
                 MetricRow(
                     "API Health Probe",
                     if (diag.healthOk) "Healthy" else "Failed",
-                    valueColor = if (diag.healthOk) PocketColors.StatusSuccess else PocketColors.StatusDanger,
+                    valueColor = if (diag.healthOk) AgentColors.Success else AgentColors.Danger,
                 )
-                Text(diag.healthDetail, style = MaterialTheme.typography.bodySmall, color = PocketColors.TextSecondary)
+                Text(diag.healthDetail, style = MaterialTheme.typography.bodySmall, color = AgentColors.TextSecondary)
             } ?: Text("Tap 'Run Test' to probe socket and API health.", style = MaterialTheme.typography.bodySmall)
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Connected Devices (${state.devices.size})", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             if (state.devices.isEmpty()) {
@@ -486,10 +593,10 @@ fun NetworkScreen(
                         }
                         if (dev.isAuthorized) {
                             TextButton(onClick = { onRevokeDevice(dev.id) }) {
-                                Text("Revoke", color = PocketColors.StatusDanger)
+                                Text("Revoke", color = AgentColors.Danger)
                             }
                         } else {
-                            StatusBadge("Revoked", BadgeTone.DANGER)
+                            AgentBadge("Revoked", BadgeTone.DANGER)
                         }
                     }
                 }
@@ -512,10 +619,10 @@ fun StorageScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Physical Storage Volumes") {
+        AgentPageHeader("Physical Storage Volumes") {
             IconButton(onClick = onRefresh) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Storage")
             }
@@ -524,10 +631,10 @@ fun StorageScreen(
         val volumes = state.storageStats?.volumes.orEmpty()
         if (volumes.isNotEmpty()) {
             volumes.forEach { vol ->
-                FlatPanel {
+                AgentPanel {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(vol.label, style = MaterialTheme.typography.titleMedium)
-                        StatusBadge(
+                        AgentBadge(
                             label = if (!vol.configured) "Unconfigured" else if (vol.mounted) "Mounted" else "Offline",
                             tone = if (vol.mounted && !vol.lowStorage) BadgeTone.SUCCESS
                             else if (vol.lowStorage) BadgeTone.DANGER else BadgeTone.WARNING,
@@ -535,20 +642,20 @@ fun StorageScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     if (vol.mounted) {
-                        StorageBar("Usage", vol.usedBytes, vol.totalBytes)
+                        AgentStorageBar("Usage", vol.usedBytes, vol.totalBytes)
                         Spacer(Modifier.height(6.dp))
                         MetricRow("Free Space", formatBytes(vol.freeBytes))
                     } else {
-                        Text(vol.error ?: "Volume unavailable", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                        Text(vol.error ?: "Volume unavailable", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
                     }
                     if (!vol.path.isNullOrBlank()) {
-                        Text("Path: ${vol.path}", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                        Text("Path: ${vol.path}", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
                     }
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Directory Configuration", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -561,13 +668,14 @@ fun StorageScreen(
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { onSaveSetting("sd_card_path", sdPathInput.trim()) },
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Save SD Card Path")
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Per-User Storage Usage", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             val userRows = state.storageStats?.users.orEmpty()
@@ -576,12 +684,12 @@ fun StorageScreen(
             } else {
                 userRows.forEachIndexed { idx, u ->
                     if (idx > 0) Spacer(Modifier.height(10.dp))
-                    StorageBar("${u.username} (${u.fileCount} files)", u.usedBytes, u.quotaBytes)
+                    AgentStorageBar("${u.username} (${u.fileCount} files)", u.usedBytes, u.quotaBytes)
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Text("Backups & Recovery", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -602,7 +710,7 @@ fun StorageScreen(
             }
             Spacer(Modifier.height(10.dp))
             if (state.backups.isEmpty()) {
-                Text("No backups created yet.", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                Text("No backups created yet.", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
             } else {
                 state.backups.take(6).forEachIndexed { idx, b ->
                     if (idx > 0) HairlineDivider()

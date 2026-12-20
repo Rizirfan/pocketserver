@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import mimetypes
+import shutil
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -8,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.database.session import get_db
 from app.models.entities import ActivityLog, SystemSetting
 from app.schemas.admin import (
@@ -16,6 +19,11 @@ from app.schemas.admin import (
     AuditLogOut,
     BackupOut,
     HealthOut,
+    RootBrowseOut,
+    RootDeleteRequest,
+    RootEntryOut,
+    RootMkdirRequest,
+    RootRenameRequest,
     SettingOut,
     SettingUpdateRequest,
     StorageStatsOut,
@@ -27,6 +35,174 @@ from app.services.audit_service import log_event
 from app.storage.manager import StorageManager, sanitize_filename
 
 router = APIRouter(tags=["admin"])
+
+
+# ---------- Agent-only root filesystem browsing (owner/admin) ----------
+# Lets the Agent (owner) app browse the whole phone storage like a file
+# manager. Regular User roles never reach these endpoints (403) and only
+# ever see NAS-managed data through the files/folders APIs.
+
+def _root_candidates(settings: Settings) -> list[Path]:
+    candidates: list[Path] = []
+    for raw in ("/storage/emulated/0", "/storage"):
+        p = Path(raw)
+        if p.exists():
+            candidates.append(p.resolve())
+    candidates.append(settings.root_path.resolve())
+    return candidates
+
+
+def _resolve_root_path(path: str | None, settings: Settings) -> Path:
+    candidates = _root_candidates(settings)
+    default = candidates[0]
+    target = Path(path).expanduser() if path else default
+    resolved = target.resolve(strict=False)
+    if not any(resolved == c or c in resolved.parents for c in candidates):
+        raise ForbiddenError("Path is outside phone storage")
+    return resolved
+
+
+def _root_entry(p: Path) -> RootEntryOut:
+    is_dir = p.is_dir()
+    stat = p.stat()
+    mime = None if is_dir else mimetypes.guess_type(p.name)[0]
+    return RootEntryOut(
+        name=p.name or str(p),
+        path=str(p),
+        is_dir=is_dir,
+        size_bytes=0 if is_dir else stat.st_size,
+        modified_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+        mime_type=mime,
+    )
+
+
+@router.get("/admin/root/browse", response_model=RootBrowseOut)
+def browse_root(
+    path: str | None = Query(default=None),
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    settings: Settings = Depends(get_settings),
+) -> RootBrowseOut:
+    target = _resolve_root_path(path, settings)
+    if not target.exists():
+        raise NotFoundError("Folder not found")
+    if not target.is_dir():
+        raise ValidationError("Path is not a folder")
+    try:
+        children = list(target.iterdir())
+    except PermissionError:
+        raise ForbiddenError("Cannot read this folder (permission denied)")
+    children.sort(key=lambda p: (not p.is_dir(), p.name.lower()))
+    parent = target.parent if target.parent != target else None
+    return RootBrowseOut(
+        path=str(target),
+        parent_path=str(parent) if parent else None,
+        entries=[_root_entry(p) for p in children[:1000]],
+    )
+
+
+@router.get("/admin/root/download")
+def download_root_file(
+    path: str = Query(...),
+    inline: bool = Query(default=False),
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    settings: Settings = Depends(get_settings),
+):
+    target = _resolve_root_path(path, settings)
+    if not target.is_file():
+        raise NotFoundError("File not found")
+    mime = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+    return FileResponse(
+        path=target,
+        media_type=mime,
+        filename=target.name,
+        content_disposition_type="inline" if inline else "attachment",
+    )
+
+
+@router.post("/admin/root/mkdir", response_model=RootEntryOut, status_code=201)
+def mkdir_root(
+    req: RootMkdirRequest,
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RootEntryOut:
+    parent = _resolve_root_path(req.parent_path, settings)
+    if not parent.is_dir():
+        raise NotFoundError("Parent folder not found")
+    name = sanitize_filename(req.name)
+    if not name:
+        raise ValidationError("Folder name is required")
+    dest = parent / name
+    if dest.exists():
+        raise ConflictError("Folder already exists")
+    try:
+        dest.mkdir(parents=False, exist_ok=False)
+    except PermissionError:
+        raise ForbiddenError("Cannot create folder here (permission denied)")
+    log_event(
+        db, action="root.mkdir", user_id=auth.user.id, device_id=auth.device.id,
+        target_type="folder", target_id=str(dest), detail=str(dest),
+        ip_address=auth.client_ip, commit=True,
+    )
+    return _root_entry(dest)
+
+
+@router.post("/admin/root/rename", response_model=RootEntryOut)
+def rename_root(
+    req: RootRenameRequest,
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RootEntryOut:
+    target = _resolve_root_path(req.path, settings)
+    if not target.exists():
+        raise NotFoundError("Not found")
+    new_name = sanitize_filename(req.new_name)
+    if not new_name:
+        raise ValidationError("New name is required")
+    dest = target.parent / new_name
+    if dest.exists():
+        raise ConflictError("A file or folder with that name already exists")
+    try:
+        target.rename(dest)
+    except PermissionError:
+        raise ForbiddenError("Cannot rename here (permission denied)")
+    log_event(
+        db, action="root.rename", user_id=auth.user.id, device_id=auth.device.id,
+        target_type="file", target_id=str(dest), detail=f"{target} -> {dest}",
+        ip_address=auth.client_ip, commit=True,
+    )
+    return _root_entry(dest)
+
+
+@router.post("/admin/root/delete", status_code=204)
+def delete_root(
+    req: RootDeleteRequest,
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    target = _resolve_root_path(req.path, settings)
+    if not target.exists():
+        raise NotFoundError("Not found")
+    protected = {str(c) for c in _root_candidates(settings)} | {"/storage"}
+    if str(target) in protected:
+        raise ValidationError("Refusing to delete the storage root")
+    if target.is_dir() and not req.recursive:
+        raise ConflictError("Folder is not empty — confirm recursive delete")
+    try:
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
+    except PermissionError:
+        raise ForbiddenError("Cannot delete here (permission denied)")
+    log_event(
+        db, action="root.delete", user_id=auth.user.id, device_id=auth.device.id,
+        target_type="file", target_id=str(target), detail=str(target),
+        ip_address=auth.client_ip, commit=True,
+    )
+    return None
 
 
 @router.get("/health", response_model=HealthOut)
@@ -43,6 +219,16 @@ def admin_monitor(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AdminMonitorOut:
+    return get_admin_monitor(db, StorageManager(settings))
+
+
+@router.get("/admin/status", response_model=AdminMonitorOut)
+def admin_status(
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AdminMonitorOut:
+    """Alias for /admin/monitor for compatibility."""
     return get_admin_monitor(db, StorageManager(settings))
 
 

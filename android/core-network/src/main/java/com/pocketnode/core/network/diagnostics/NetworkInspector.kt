@@ -18,6 +18,7 @@ object NetworkInspector {
         var tailscaleIp: String? = null
         var tailscaleTunUp = false
         var lanIp: String? = null
+        var lanScore = -1
         val activeIfaces = mutableListOf<String>()
 
         try {
@@ -37,8 +38,21 @@ object NetworkInspector {
                             tailscaleTunUp = true
                         } else if (nif.name.startsWith("tun") && tailscaleIp == null) {
                             tailscaleTunUp = true
-                        } else if (lanIp == null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
-                            lanIp = ip
+                        } else if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
+                            // LAN-first pairing: prefer a real Wi-Fi/wlan address over
+                            // hotspot/ethernet/etc. so the QR works phone-to-phone on
+                            // the same Wi-Fi without Tailscale.
+                            val score = when {
+                                nif.name.startsWith("wlan") -> 100
+                                nif.name.contains("wifi", true) -> 90
+                                nif.name.startsWith("ap") -> 70 // hotspot
+                                nif.name.startsWith("eth") -> 50
+                                else -> 10
+                            }
+                            if (score > lanScore) {
+                                lanScore = score
+                                lanIp = ip
+                            }
                         }
                     }
                 }
@@ -52,6 +66,17 @@ object NetworkInspector {
             lanIp = lanIp,
             activeInterfaces = activeIfaces,
         )
+    }
+
+    /**
+     * Best URL for pairing another device: Wi-Fi/LAN first (no Tailscale needed
+     * when both phones share a Wi-Fi), then Tailscale, then the given fallback.
+     * Never returns a loopback URL for pairing unless nothing else is available.
+     */
+    fun preferredPairingUrl(snapshot: NetworkSnapshot, port: Int, fallback: String): String {
+        snapshot.lanIp?.let { return "http://$it:$port" }
+        snapshot.tailscaleIp?.let { return "http://$it:$port" }
+        return fallback
     }
 
     /** Tailscale assigns CGNAT addresses in 100.64.0.0/10 (100.64.x.x - 100.127.x.x). */

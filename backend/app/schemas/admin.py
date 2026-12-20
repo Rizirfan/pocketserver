@@ -103,3 +103,33 @@ class BackupOut(BaseModel):
     size_bytes: int
     sha256: str
     created_at: str
+
+
+class RootEntryOut(BaseModel):
+    name: str
+    path: str
+    is_dir: bool
+    size_bytes: int
+    modified_at: str | None = None
+    mime_type: str | None = None
+
+
+class RootBrowseOut(BaseModel):
+    path: str
+    parent_path: str | None = None
+    entries: list[RootEntryOut]
+
+
+class RootMkdirRequest(BaseModel):
+    parent_path: str
+    name: str = Field(max_length=255)
+
+
+class RootRenameRequest(BaseModel):
+    path: str
+    new_name: str = Field(max_length=255)
+
+
+class RootDeleteRequest(BaseModel):
+    path: str
+    recursive: bool = False

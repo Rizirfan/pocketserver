@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,16 +21,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pocketnode.client.transfers.TransferSpeedTracker
 import com.pocketnode.core.network.cache.LocalTransferEntity
 import com.pocketnode.core.network.models.FileDto
 import com.pocketnode.core.network.models.FolderDto
 import com.pocketnode.core.ui.components.*
-import com.pocketnode.core.ui.theme.PocketColors
 
 @Composable
 fun HomeScreen(
@@ -40,55 +42,151 @@ fun HomeScreen(
     onOpenFile: (FileDto) -> Unit,
     onOpenTransfers: () -> Unit,
     onRefresh: () -> Unit,
+    onAddDevice: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Overview") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusBadge(
-                    label = if (state.serverOnline) "Connected" else "Offline",
-                    tone = if (state.serverOnline) BadgeTone.SUCCESS else BadgeTone.DANGER,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ClientCardShape)
+                .background(Color(0xFFEFF6FF))
+                .border(1.dp, ClientColors.Border, ClientCardShape)
+                .padding(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ClientIconTile(
+                    icon = Icons.Outlined.Cloud,
+                    tint = Color(0xFFD97706),
+                    backgroundColor = Color(0xFFFEF3C7),
                 )
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ClientBadge(
+                        label = if (state.serverOnline) "Connected" else "Offline",
+                        tone = if (state.serverOnline) BadgeTone.SUCCESS else BadgeTone.DANGER,
+                    )
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = ClientColors.TextSecondary)
+                    }
                 }
             }
-        }
-
-        state.user?.let { u ->
-            FlatPanel {
-                Text("Storage Quota", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            Text("YOUR PRIVATE CLOUD", style = MaterialTheme.typography.labelMedium, color = ClientColors.Action)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                (state.user?.displayName?.ifBlank { state.user?.username ?: "PocketNode" } ?: "PocketNode")
+                    .replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.titleMedium,
+                color = ClientColors.Ink,
+            )
+            if (!state.serverOnline) {
                 Spacer(Modifier.height(8.dp))
-                StorageBar(u.displayName.ifBlank { u.username }, u.usedBytes, u.quotaBytes)
+                Text(
+                    "Server offline",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ClientColors.TextSecondary,
+                )
+            }
+            state.user?.let { u ->
+                Spacer(Modifier.height(12.dp))
+                ClientStorageBar("Storage", u.usedBytes, u.quotaBytes)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onOpenFiles,
+                    shape = ClientControlShape,
+                    colors = clientPrimaryButtonColors(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).height(40.dp),
+                ) {
+                    Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Browse Files",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenTransfers,
+                    shape = ClientControlShape,
+                    colors = clientOutlinedButtonColors(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).height(40.dp),
+                ) {
+                    Icon(Icons.Outlined.SwapVert, contentDescription = null, tint = ClientColors.Ink, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Transfers",
+                        color = ClientColors.Ink,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onAddDevice,
+                shape = ClientControlShape,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = ClientColors.Card,
+                    contentColor = ClientColors.Ink,
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+            ) {
+                Text("+ Add Device", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold)
             }
         }
 
         val activeTransfers = transfers.filter { it.status in listOf("queued", "in_progress", "paused", "failed") }
-        FlatPanel {
+        ClientPanel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Transfer Activity (${activeTransfers.size})", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onOpenTransfers) { Text("View Queue") }
+                Text("Transfer Activity (${activeTransfers.size})", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+                TextButton(onClick = onOpenTransfers) { Text("View Queue", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
             }
             if (activeTransfers.isEmpty()) {
-                Text("No active or failed transfers.", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                Spacer(Modifier.height(8.dp))
+                ClientSlimBar(0f)
+                Spacer(Modifier.height(8.dp))
+                Text("No active or failed transfers.", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
             } else {
                 activeTransfers.take(3).forEach { t ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     MetricRow(t.filename, "${t.status} • ${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)}")
+                    Spacer(Modifier.height(4.dp))
+                    val pct = if (t.totalBytes > 0) (t.transferredBytes.toFloat() / t.totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+                    ClientSlimBar(pct)
                 }
             }
         }
 
         if (state.folders.isNotEmpty()) {
-            FlatPanel {
+            ClientPanel {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Quick Folders", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onOpenFiles) { Text("Browse All") }
+                    Text("Quick Folders", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+                    TextButton(onClick = onOpenFiles) { Text("Browse All", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
                 }
                 state.folders.take(4).forEachIndexed { idx, folder ->
                     if (idx > 0) HairlineDivider()
@@ -99,37 +197,86 @@ fun HomeScreen(
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Folder, contentDescription = null, tint = PocketColors.PrimaryBlue)
-                        Spacer(Modifier.width(10.dp))
-                        Text(folder.name, style = MaterialTheme.typography.bodyMedium)
+                        ClientIconTile(icon = Icons.Outlined.Folder)
+                        Spacer(Modifier.width(12.dp))
+                        Text(folder.name, style = MaterialTheme.typography.bodyMedium, color = ClientColors.Ink)
                     }
                 }
             }
         }
 
-        FlatPanel {
-            Text("Recent Files", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
+        ClientPanel {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Recent Files", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+                ClientIconTile(
+                    icon = Icons.Outlined.FolderCopy,
+                    size = 32.dp,
+                    iconSize = 17.dp,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
             if (state.recentFiles.isEmpty()) {
-                Text("No recent files yet.", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                Text("No recent files yet.", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
             } else {
                 state.recentFiles.take(6).forEachIndexed { idx, file ->
                     if (idx > 0) HairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenFile(file) }
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                            Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                    key(file.id) {
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenFile(file) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ClientIconTile(
+                                icon = Icons.Outlined.InsertDriveFile,
+                                tint = ClientColors.TextSecondary,
+                                backgroundColor = Color(0xFFF1F5F9),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = ClientColors.Ink)
+                                Text(
+                                    "${formatBytes(file.sizeBytes)} • ${file.updatedAt.take(10)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ClientColors.TextMuted,
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { menuOpen = true }) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Open ${file.name}", tint = ClientColors.TextMuted)
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Open") },
+                                        onClick = { menuOpen = false; onOpenFile(file) },
+                                    )
+                                }
+                            }
                         }
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = PocketColors.TextMuted)
                     }
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(ClientControlShape)
+                    .background(ClientColors.Background)
+                    .border(1.dp, ClientColors.Border, ClientControlShape)
+                    .clickable { onOpenFiles() }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Search", style = MaterialTheme.typography.bodyMedium, color = ClientColors.TextMuted)
             }
         }
     }
@@ -164,22 +311,45 @@ fun FilesScreen(
     var renameTarget by remember { mutableStateOf<FileDto?>(null) }
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showUploadMenu by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Search + View Controls
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PocketColors.SurfaceWhite)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onSearch,
-                placeholder = { Text("Search files and folders") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                placeholder = { Text("Search files and folders", color = ClientColors.TextMuted) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted) },
+                trailingIcon = {
+                    Box {
+                        IconButton(onClick = { showSortMenu = true }) {
+                            Icon(Icons.Outlined.Tune, contentDescription = "Sort options", tint = ClientColors.TextSecondary)
+                        }
+                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Sort by name") },
+                                onClick = { showSortMenu = false; onToggleSort("name") },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Sort by date") },
+                                onClick = { showSortMenu = false; onToggleSort("updated_at") },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Sort by size") },
+                                onClick = { showSortMenu = false; onToggleSort("size") },
+                            )
+                        }
+                    }
+                },
                 singleLine = true,
+                shape = ClientControlShape,
+                colors = clientTextFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -187,43 +357,78 @@ fun FilesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    containerColor = ClientColors.Card,
+                    labelColor = ClientColors.TextSecondary,
+                    selectedContainerColor = ClientColors.ActionSoft,
+                    selectedLabelColor = ClientColors.Action,
+                )
+                // Sort chips are a separate dimension from filters: active sort
+                // shows ink text + arrow on white, never a second blue fill.
+                val sortChipColors = FilterChipDefaults.filterChipColors(
+                    containerColor = ClientColors.Card,
+                    labelColor = ClientColors.TextSecondary,
+                    selectedContainerColor = ClientColors.Card,
+                    selectedLabelColor = ClientColors.Ink,
+                )
                 FilterChip(
                     selected = !state.starredOnly && !state.trashMode,
                     onClick = { onOpenFolder(null) },
-                    label = { Text("All") },
+                    label = { Text("All", fontWeight = FontWeight.SemiBold) },
+                    shape = ClientChipShape,
+                    colors = chipColors,
+                    modifier = Modifier.height(32.dp),
                 )
                 FilterChip(
                     selected = state.starredOnly,
                     onClick = onLoadStarred,
-                    label = { Text("Starred") },
+                    label = { Text("Starred", fontWeight = FontWeight.SemiBold) },
+                    shape = ClientChipShape,
+                    colors = chipColors,
+                    modifier = Modifier.height(32.dp),
                 )
                 FilterChip(
                     selected = state.trashMode,
                     onClick = onLoadTrash,
-                    label = { Text("Trash") },
+                    label = { Text("Trash", fontWeight = FontWeight.SemiBold) },
+                    shape = ClientChipShape,
+                    colors = chipColors,
+                    modifier = Modifier.height(32.dp),
                 )
                 FilterChip(
-                    selected = state.sortBy == "name",
+                    selected = !state.starredOnly && !state.trashMode && state.sortBy == "name",
                     onClick = { onToggleSort("name") },
-                    label = { Text("Name") },
+                    label = {
+                        Text(
+                            if (state.sortBy == "name") "Name ${if (state.sortOrder == "asc") "↓" else "↑"}" else "Name",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                    shape = ClientChipShape,
+                    colors = sortChipColors,
+                    modifier = Modifier.height(32.dp),
                 )
                 FilterChip(
-                    selected = state.sortBy == "updated_at",
+                    selected = !state.starredOnly && !state.trashMode && state.sortBy == "updated_at",
                     onClick = { onToggleSort("updated_at") },
-                    label = { Text("Date") },
-                )
-                FilterChip(
-                    selected = state.sortBy == "size",
-                    onClick = { onToggleSort("size") },
-                    label = { Text("Size") },
+                    label = {
+                        Text(
+                            if (state.sortBy == "updated_at") "Date ${if (state.sortOrder == "asc") "↓" else "↑"}" else "Date",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                    shape = ClientChipShape,
+                    colors = sortChipColors,
+                    modifier = Modifier.height(32.dp),
                 )
                 IconButton(onClick = onToggleGrid) {
                     Icon(
                         if (state.isGridView) Icons.Outlined.ViewList else Icons.Outlined.GridView,
                         contentDescription = "Toggle View",
+                        tint = ClientColors.TextSecondary,
                     )
                 }
             }
@@ -234,34 +439,61 @@ fun FilesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     state.breadcrumbs.forEachIndexed { index, crumb ->
-                        if (index > 0) Text(" / ", color = PocketColors.TextMuted)
+                        if (index > 0) {
+                            Icon(
+                                Icons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = ClientColors.TextMuted,
+                                modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
+                            )
+                        }
+                        if (index == 0) {
+                            Icon(
+                                Icons.Outlined.Home,
+                                contentDescription = null,
+                                tint = ClientColors.TextMuted,
+                                modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
+                            )
+                            Spacer(Modifier.width(2.dp))
+                        }
                         Text(
                             text = crumb.name,
-                            color = if (index == state.breadcrumbs.lastIndex) PocketColors.InkBlack else PocketColors.PrimaryBlue,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (index == state.breadcrumbs.lastIndex) ClientColors.Ink else ClientColors.Action,
                             fontWeight = if (index == state.breadcrumbs.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier
                                 .clickable { onOpenFolder(crumb.id) }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
                         )
                     }
                 }
             }
         }
-        HairlineDivider()
+        HorizontalDivider(thickness = 1.dp, color = ClientColors.Border)
+
+        state.user?.let { u ->
+            if (!state.trashMode) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    ClientPanel {
+                        ClientStorageBar("Storage & Folders", u.usedBytes, u.quotaBytes)
+                    }
+                }
+            }
+        }
 
         // Multi-select or Primary Action Bar
         if (state.selectedFileIds.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(PocketColors.PrimaryBlueSoft)
+                    .background(ClientColors.ActionSoft)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${state.selectedFileIds.size} selected", fontWeight = FontWeight.SemiBold, color = PocketColors.PrimaryBlue)
+                Text("${state.selectedFileIds.size} selected", fontWeight = FontWeight.SemiBold, color = ClientColors.Action)
                 Row {
-                    TextButton(onClick = onDeleteSelected) { Text("Trash", color = PocketColors.StatusDanger) }
+                    TextButton(onClick = onDeleteSelected) { Text("Trash", color = ClientColors.Danger) }
                     TextButton(onClick = onClearSelection) { Text("Done") }
                 }
             }
@@ -271,17 +503,29 @@ fun FilesScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = { showCreateFolder = true }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("New Folder")
+                OutlinedButton(
+                    onClick = { showCreateFolder = true },
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    shape = ClientControlShape,
+                    colors = clientOutlinedButtonColors(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                ) {
+                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("New Folder", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    Button(onClick = { showUploadMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Upload")
+                    Button(
+                        onClick = { showUploadMenu = true },
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        shape = ClientControlShape,
+                        colors = clientPrimaryButtonColors(),
+                    ) {
+                        Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Upload File", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                     DropdownMenu(expanded = showUploadMenu, onDismissRequest = { showUploadMenu = false }) {
                         DropdownMenuItem(
@@ -298,29 +542,32 @@ fun FilesScreen(
         }
 
         if (state.folders.isEmpty() && state.files.isEmpty()) {
-            EmptyStateView(
-                icon = Icons.Outlined.FolderOpen,
-                title = if (state.trashMode) "Trash is empty" else "No files here",
-                subtitle = if (state.trashMode) "Deleted files appear here for recovery." else "Upload files or create a folder to get started.",
+            ClientEmptyState(
+                icon = Icons.Outlined.FolderCopy,
+                title = if (state.trashMode) "Trash is empty" else "No files here yet",
+                subtitle = if (state.trashMode) "Deleted files appear here for recovery." else "Upload or create a folder.",
+                actionLabel = if (!state.trashMode && !state.starredOnly) "+ Upload Your First File" else null,
+                onAction = if (!state.trashMode && !state.starredOnly) onUploadFiles else null,
+                primaryAction = true,
             )
         } else if (state.isGridView) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(12.dp),
+                contentPadding = PaddingValues(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.folders, key = { "fd_${it.id}" }) { folder ->
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(PocketColors.SurfaceWhite)
-                            .border(1.dp, PocketColors.BorderGrey, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ClientColors.Card)
+                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
                             .clickable { onOpenFolder(folder.id) }
                             .padding(12.dp),
                     ) {
-                        Icon(Icons.Outlined.Folder, contentDescription = null, tint = PocketColors.PrimaryBlue)
-                        Spacer(Modifier.height(6.dp))
+                        ClientIconTile(icon = Icons.Outlined.Folder)
+                        Spacer(Modifier.height(10.dp))
                         Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -328,16 +575,20 @@ fun FilesScreen(
                     val selected = file.id in state.selectedFileIds
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) PocketColors.PrimaryBlueSoft else PocketColors.SurfaceWhite)
-                            .border(1.dp, PocketColors.BorderGrey, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
+                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
                             .clickable { onOpenFile(file) }
                             .padding(12.dp),
                     ) {
-                        Icon(Icons.Outlined.InsertDriveFile, contentDescription = null, tint = PocketColors.TextSecondary)
-                        Spacer(Modifier.height(6.dp))
+                        ClientIconTile(
+                            icon = Icons.Outlined.InsertDriveFile,
+                            tint = ClientColors.TextSecondary,
+                            backgroundColor = Color(0xFFF1F5F9),
+                        )
+                        Spacer(Modifier.height(10.dp))
                         Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                        Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
                     }
                 }
             }
@@ -351,15 +602,15 @@ fun FilesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(PocketColors.SurfaceWhite)
-                            .border(1.dp, PocketColors.BorderGrey, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ClientColors.Card)
+                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
                             .clickable { onOpenFolder(folder.id) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Folder, contentDescription = null, tint = PocketColors.PrimaryBlue)
-                        Spacer(Modifier.width(10.dp))
+                        ClientIconTile(icon = Icons.Outlined.Folder)
+                        Spacer(Modifier.width(12.dp))
                         Text(folder.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Actions") }
@@ -369,7 +620,7 @@ fun FilesScreen(
                                     onClick = { menuOpen = false; shareTarget = "folder" to folder.id },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Move to Trash", color = PocketColors.StatusDanger) },
+                                    text = { Text("Move to Trash", color = ClientColors.Danger) },
                                     onClick = { menuOpen = false; onDeleteFolder(folder) },
                                 )
                             }
@@ -383,9 +634,9 @@ fun FilesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) PocketColors.PrimaryBlueSoft else PocketColors.SurfaceWhite)
-                            .border(1.dp, PocketColors.BorderGrey, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
+                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
                             .clickable {
                                 if (state.selectedFileIds.isNotEmpty()) onToggleSelect(file.id) else onOpenFile(file)
                             }
@@ -393,12 +644,18 @@ fun FilesScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = selected, onCheckedChange = { onToggleSelect(file.id) })
+                        ClientIconTile(
+                            icon = Icons.Outlined.InsertDriveFile,
+                            tint = ClientColors.TextSecondary,
+                            backgroundColor = if (selected) ClientColors.Card else Color(0xFFF1F5F9),
+                        )
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                             Text(
                                 "${formatBytes(file.sizeBytes)} • ${file.mimeType.substringAfterLast('/')}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PocketColors.TextMuted,
+                                color = ClientColors.TextMuted,
                             )
                         }
                         if (!state.trashMode) {
@@ -406,7 +663,7 @@ fun FilesScreen(
                                 Icon(
                                     if (file.isStarred) Icons.Outlined.Star else Icons.Outlined.StarBorder,
                                     contentDescription = "Star",
-                                    tint = if (file.isStarred) PocketColors.PrimaryBlue else PocketColors.TextMuted,
+                                    tint = if (file.isStarred) ClientColors.Action else ClientColors.TextMuted,
                                 )
                             }
                         }
@@ -416,7 +673,7 @@ fun FilesScreen(
                                 if (state.trashMode) {
                                     DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
                                     DropdownMenuItem(
-                                        text = { Text("Delete Forever", color = PocketColors.StatusDanger) },
+                                        text = { Text("Delete Forever", color = ClientColors.Danger) },
                                         onClick = { menuOpen = false; onDeleteFile(file, true) },
                                     )
                                 } else {
@@ -425,7 +682,7 @@ fun FilesScreen(
                                     DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
                                     DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
                                     DropdownMenuItem(
-                                        text = { Text("Move to Trash", color = PocketColors.StatusDanger) },
+                                        text = { Text("Move to Trash", color = ClientColors.Danger) },
                                         onClick = { menuOpen = false; onDeleteFile(file, false) },
                                     )
                                 }
@@ -441,7 +698,8 @@ fun FilesScreen(
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateFolder = false },
-            containerColor = PocketColors.SurfaceWhite,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = ClientColors.Card,
             title = { Text("New Folder") },
             text = {
                 OutlinedTextField(
@@ -465,7 +723,8 @@ fun FilesScreen(
         var newName by remember(target.id) { mutableStateOf(target.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            containerColor = PocketColors.SurfaceWhite,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = ClientColors.Card,
             title = { Text("Rename File") },
             text = {
                 OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true)
@@ -484,7 +743,8 @@ fun FilesScreen(
         var permission by remember { mutableStateOf("read") }
         AlertDialog(
             onDismissRequest = { shareTarget = null },
-            containerColor = PocketColors.SurfaceWhite,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = ClientColors.Card,
             title = { Text("Share $itemType") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -517,31 +777,64 @@ fun SharedScreen(
     onOpenSharedFolder: (String) -> Unit,
     onOpenSharedFile: (String) -> Unit,
     onRevokeShare: (String) -> Unit,
+    onGoToFiles: () -> Unit = {},
 ) {
     var tabIndex by remember { mutableStateOf(0) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Shared Access")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = tabIndex == 0, onClick = { tabIndex = 0 }, label = { Text("Shared With Me (${state.sharedWithMe.size})") })
-            FilterChip(selected = tabIndex == 1, onClick = { tabIndex = 1 }, label = { Text("Shared By Me (${state.sharedByMe.size})") })
+        ClientPageTitle("Shared Access")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(ClientChipShape)
+                .background(ClientColors.Border)
+                .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf("Shared With Me (${state.sharedWithMe.size})", "Shared By Me (${state.sharedByMe.size})").forEachIndexed { idx, label ->
+                val selected = tabIndex == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(ClientChipShape)
+                        .background(if (selected) ClientColors.Card else Color.Transparent)
+                        .then(if (selected) Modifier.border(1.dp, ClientColors.Border, ClientChipShape) else Modifier)
+                        .clickable { tabIndex = idx },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) ClientColors.Ink else ClientColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
 
         val items = if (tabIndex == 0) state.sharedWithMe else state.sharedByMe
         if (items.isEmpty()) {
-            EmptyStateView(
-                icon = Icons.Outlined.FolderShared,
+            ClientEmptyState(
+                modifier = Modifier.padding(top = 72.dp),
+                icon = Icons.Outlined.Hub,
                 title = "No shared items",
-                subtitle = "Files and folders shared across your PocketNode users appear here.",
+                subtitle = "Items shared with you appear here.",
+                actionLabel = "Share a Folder / Link",
+                onAction = onGoToFiles,
+                primaryAction = false,
             )
         } else {
             items.forEach { share ->
-                FlatPanel {
+                ClientPanel {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -553,14 +846,15 @@ fun SharedScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(share.itemName, style = MaterialTheme.typography.titleMedium)
+                            Text(share.itemName, style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
                             Text(
-                                "${share.itemType.uppercase()} • ${share.permission.uppercase()} • ${if (tabIndex == 0) "From ${share.ownerUsername}" else "To ${share.sharedWithUsername}"}",
+                                "${share.itemType.uppercase()} • ${share.permission.uppercase()} • " + if (tabIndex == 0) "From ${share.ownerUsername}" else "To ${share.sharedWithUsername}",
                                 style = MaterialTheme.typography.bodySmall,
+                                color = ClientColors.TextSecondary,
                             )
                         }
                         TextButton(onClick = { onRevokeShare(share.id) }) {
-                            Text("Revoke", color = PocketColors.StatusDanger)
+                            Text("Revoke", color = ClientColors.Danger)
                         }
                     }
                 }
@@ -574,32 +868,50 @@ fun RecentScreen(
     state: ClientUiState,
     onSelectMode: (String) -> Unit,
     onOpenFile: (FileDto) -> Unit,
+    onGoToFiles: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Recent Activity")
+        ClientPageTitle("Recent Activity")
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = ClientColors.Card,
+                labelColor = ClientColors.TextSecondary,
+                selectedContainerColor = ClientColors.ActionSoft,
+                selectedLabelColor = ClientColors.Action,
+            )
             listOf("all" to "All", "opened" to "Opened", "uploaded" to "Uploaded", "modified" to "Modified").forEach { (id, label) ->
-                FilterChip(selected = state.recentMode == id, onClick = { onSelectMode(id) }, label = { Text(label) })
+                FilterChip(
+                    selected = state.recentMode == id,
+                    onClick = { onSelectMode(id) },
+                    label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                    shape = ClientChipShape,
+                    colors = chipColors,
+                    modifier = Modifier.height(32.dp),
+                )
             }
         }
 
         if (state.recentFiles.isEmpty()) {
-            EmptyStateView(
+            ClientEmptyState(
+                modifier = Modifier.padding(top = 72.dp),
                 icon = Icons.Outlined.History,
-                title = "No recent files",
+                title = "No recent activity",
                 subtitle = "Recently opened, uploaded, or modified files appear here.",
+                actionLabel = "Go to Files",
+                onAction = onGoToFiles,
+                primaryAction = false,
             )
         } else {
-            FlatPanel {
+            ClientPanel {
                 state.recentFiles.forEachIndexed { idx, f ->
                     if (idx > 0) HairlineDivider()
                     Row(
@@ -607,13 +919,23 @@ fun RecentScreen(
                             .fillMaxWidth()
                             .clickable { onOpenFile(f) }
                             .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        ClientIconTile(
+                            icon = Icons.Outlined.InsertDriveFile,
+                            tint = ClientColors.TextSecondary,
+                            backgroundColor = Color(0xFFF1F5F9),
+                        )
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                            Text("${formatBytes(f.sizeBytes)} • ${f.updatedAt}", style = MaterialTheme.typography.bodySmall)
+                            Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, color = ClientColors.Ink)
+                            Text(
+                                "${formatBytes(f.sizeBytes)} • ${f.updatedAt.take(10)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ClientColors.TextMuted,
+                            )
                         }
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ClientColors.TextMuted)
                     }
                 }
             }
@@ -626,32 +948,40 @@ fun TransfersPanel(
     transfers: List<LocalTransferEntity>,
     onPause: (String) -> Unit,
     onResumeOrRetry: (String) -> Unit,
+    onCancel: (String) -> Unit,
     onClearCompleted: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SectionHeader("Transfers Queue") {
-            TextButton(onClick = onClearCompleted) { Text("Clear Done") }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ClientPageTitle("Transfers Queue", modifier = Modifier.weight(1f))
+            TextButton(onClick = onClearCompleted) {
+                Text("Clear Done", color = ClientColors.Action, fontWeight = FontWeight.SemiBold)
+            }
         }
         if (transfers.isEmpty()) {
-            EmptyStateView(
+            ClientEmptyState(
                 icon = Icons.Outlined.SwapVert,
                 title = "No transfers",
-                subtitle = "Uploads and downloads run in the background with resumable chunks.",
+                subtitle = "Uploads and downloads appear here.",
             )
         } else {
             transfers.forEach { t ->
                 val pct = if (t.totalBytes > 0) (t.transferredBytes.toFloat() / t.totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
                 val speed = TransferSpeedTracker.speedsBytesPerSec[t.localId]
-                FlatPanel {
+                ClientPanel {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(t.filename, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        StatusBadge(
+                        Text(t.filename, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, color = ClientColors.Ink)
+                        ClientBadge(
                             label = t.status,
                             tone = when (t.status) {
                                 "completed" -> BadgeTone.SUCCESS
@@ -661,30 +991,51 @@ fun TransfersPanel(
                             },
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(8.dp))
+                    ClientSlimBar(pct)
+                    Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
                             "${t.direction.uppercase()} • ${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)}",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         if (speed != null && t.status == "in_progress") {
-                            Text("${formatBytes(speed)}/s", style = MaterialTheme.typography.bodySmall, color = PocketColors.PrimaryBlue)
+                            Text("${formatBytes(speed)}/s", style = MaterialTheme.typography.bodySmall, color = ClientColors.Action)
                         }
                     }
                     if (!t.errorMessage.isNullOrBlank()) {
-                        Text(t.errorMessage!!, style = MaterialTheme.typography.bodySmall, color = PocketColors.StatusDanger)
+                        Text(t.errorMessage!!, style = MaterialTheme.typography.bodySmall, color = ClientColors.Danger)
                     }
                     if (t.status in listOf("in_progress", "paused", "failed")) {
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (t.status == "in_progress") {
-                                OutlinedButton(onClick = { onPause(t.localId) }) { Text("Pause") }
+                                OutlinedButton(
+                                    onClick = { onPause(t.localId) },
+                                    shape = ClientControlShape,
+                                    colors = clientOutlinedButtonColors(),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                                    modifier = Modifier.height(38.dp),
+                                ) { Text("Pause", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold) }
                             } else {
-                                OutlinedButton(onClick = { onResumeOrRetry(t.localId) }) {
-                                    Text(if (t.status == "failed") "Retry" else "Resume")
+                                OutlinedButton(
+                                    onClick = { onResumeOrRetry(t.localId) },
+                                    shape = ClientControlShape,
+                                    colors = clientOutlinedButtonColors(),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                                    modifier = Modifier.height(38.dp),
+                                ) {
+                                    Text(if (t.status == "failed") "Retry" else "Resume", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold)
                                 }
+                            }
+                            if (t.status in listOf("in_progress", "paused")) {
+                                OutlinedButton(
+                                    onClick = { onCancel(t.localId) },
+                                    shape = ClientControlShape,
+                                    colors = clientOutlinedButtonColors(),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                                    modifier = Modifier.height(38.dp),
+                                ) { Text("Cancel", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold) }
                             }
                         }
                     }
@@ -705,68 +1056,86 @@ fun ProfileScreen(
 ) {
     var currentPwd by remember { mutableStateOf("") }
     var newPwd by remember { mutableStateOf("") }
+    var showAllSessions by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionHeader("Account & Settings")
+        // Avatar lives in the top app bar on this tab (see MainActivity actions).
+        ClientPageTitle("Account & Settings")
 
-        state.user?.let { u ->
-            FlatPanel {
-                MetricRow("Username", u.username)
-                HairlineDivider()
-                MetricRow("Role", u.role)
-                HairlineDivider()
-                MetricRow("Server", state.serverUrl)
-                Spacer(Modifier.height(8.dp))
-                StorageBar("Storage Used", u.usedBytes, u.quotaBytes)
-            }
-        }
-
-        FlatPanel {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("Transfer Queue", style = MaterialTheme.typography.titleMedium)
-                    Text("Inspect active, paused and failed transfers", style = MaterialTheme.typography.bodySmall)
+        ClientPanel {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Transfer Queue", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text("Active, paused and failed transfers", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(onClick = onOpenTransfers) { Text("Open") }
+                OutlinedButton(
+                    onClick = onOpenTransfers,
+                    shape = ClientControlShape,
+                    colors = clientOutlinedButtonColors(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                    modifier = Modifier.wrapContentWidth().height(40.dp),
+                ) { Text("Open Queue", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
             }
             HairlineDivider()
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("Preview & Offline Cache", style = MaterialTheme.typography.titleMedium)
-                    Text("Cached size: ${formatBytes(state.cacheSizeBytes)}", style = MaterialTheme.typography.bodySmall)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Preview & Offline Cache", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text("Cached size: ${formatBytes(state.cacheSizeBytes)}", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(onClick = onClearCache) { Text("Clear") }
+                OutlinedButton(
+                    onClick = onClearCache,
+                    shape = ClientControlShape,
+                    colors = clientOutlinedButtonColors(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                    modifier = Modifier.wrapContentWidth().height(40.dp),
+                ) { Text("Clear Cache", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
             }
+            Spacer(Modifier.height(8.dp))
+            val cacheTotal = state.user?.quotaBytes?.takeIf { it > 0 } ?: 1_000_000_000L
+            val cacheRatio = (state.cacheSizeBytes.toFloat() / cacheTotal.toFloat()).coerceIn(0f, 1f)
+            ClientSlimBar(cacheRatio, color = ClientColors.Accent)
         }
 
-        FlatPanel {
-            Text("Password Management", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
+        ClientPanel {
+            Text("Password Management", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = currentPwd,
                 onValueChange = { currentPwd = it },
                 label = { Text("Current Password") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
+                shape = ClientControlShape,
+                colors = clientTextFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = newPwd,
                 onValueChange = { newPwd = it },
-                label = { Text("New Password (min 8 chars)") },
+                label = { Text("New Password (min. 8 characters)") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
+                shape = ClientControlShape,
+                colors = clientTextFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
                     onChangePassword(currentPwd, newPwd)
@@ -774,16 +1143,22 @@ fun ProfileScreen(
                     newPwd = ""
                 },
                 enabled = currentPwd.isNotBlank() && newPwd.length >= 8,
-                modifier = Modifier.fillMaxWidth(),
+                shape = ClientControlShape,
+                colors = clientPrimaryButtonColors(),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
-                Text("Update Password")
+                // No explicit color: inherits white when enabled, slate when disabled.
+                Text("Update Password", fontWeight = FontWeight.SemiBold)
             }
         }
 
-        FlatPanel {
-            Text("Connected Sessions (${state.sessions.size})", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            state.sessions.take(10).forEachIndexed { idx, sess ->
+        ClientPanel {
+            Text("Connected Sessions (${state.sessions.size})", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+            Spacer(Modifier.height(8.dp))
+            if (state.sessions.isEmpty()) {
+                Text("No other connected sessions.", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
+            }
+            state.sessions.take(if (showAllSessions) 10 else 3).forEachIndexed { idx, sess ->
                 if (idx > 0) HairlineDivider()
                 Row(
                     modifier = Modifier
@@ -793,22 +1168,73 @@ fun ProfileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(sess.ipAddress ?: "Private session", style = MaterialTheme.typography.bodyMedium)
-                        Text(sess.createdAt, style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
+                        Text(sess.ipAddress ?: "Private session", style = MaterialTheme.typography.bodyMedium, color = ClientColors.Ink)
+                        Text(
+                            "${sess.createdAt.take(16).replace("T", " ")} • ${if (sess.revokedAt == null) "Active" else "Revoked"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ClientColors.TextMuted,
+                        )
                     }
                     if (sess.revokedAt == null) {
-                        TextButton(onClick = { onRevokeSession(sess.id) }) {
-                            Text("Revoke", color = PocketColors.StatusDanger)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(ClientChipShape)
+                                    .background(ClientColors.SuccessBg)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.Shield, contentDescription = null, tint = ClientColors.Success, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Secure",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = ClientColors.Success,
+                                )
+                            }
+                            TextButton(onClick = { onRevokeSession(sess.id) }) {
+                                Text("Revoke", color = ClientColors.Danger, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     } else {
-                        StatusBadge("Revoked", BadgeTone.NEUTRAL)
+                        ClientBadge("Revoked", BadgeTone.NEUTRAL)
                     }
+                }
+            }
+            if (state.sessions.size > 3) {
+                TextButton(onClick = { showAllSessions = !showAllSessions }) {
+                    Text(
+                        if (showAllSessions) "Show less" else "Show all ${state.sessions.size} sessions",
+                        color = ClientColors.Action,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
 
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-            Text("Sign Out", color = PocketColors.StatusDanger)
+        state.user?.let { u ->
+            ClientPanel {
+                MetricRow("Username", u.username)
+                HairlineDivider()
+                MetricRow("Role", u.role)
+                HairlineDivider()
+                MetricRow("Server", state.serverUrl)
+                Spacer(Modifier.height(8.dp))
+                ClientStorageBar("Storage Used", u.usedBytes, u.quotaBytes)
+            }
+        }
+
+        OutlinedButton(
+            onClick = onSignOut,
+            shape = ClientControlShape,
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = ClientColors.DangerBg,
+                contentColor = ClientColors.Danger,
+            ),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.DangerBorder),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+        ) {
+            Text("Sign Out", color = ClientColors.Danger, fontWeight = FontWeight.SemiBold)
         }
     }
 }

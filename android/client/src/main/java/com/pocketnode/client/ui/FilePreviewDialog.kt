@@ -2,11 +2,13 @@ package com.pocketnode.client.ui
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.widget.VideoView
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.pocketnode.core.network.models.FileDto
 import com.pocketnode.core.ui.components.FlatPanel
@@ -32,6 +35,7 @@ import com.pocketnode.core.ui.components.HairlineDivider
 import com.pocketnode.core.ui.components.MetricRow
 import com.pocketnode.core.ui.components.formatBytes
 import com.pocketnode.core.ui.theme.PocketColors
+import com.pocketnode.core.ui.theme.PocketGradients
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -53,10 +57,13 @@ fun FilePreviewDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Scaffold(
-            containerColor = PocketColors.BackgroundGrey,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PocketColors.SurfaceWhite),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
                     title = { Text(file.name, maxLines = 1, style = MaterialTheme.typography.titleMedium) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
@@ -77,6 +84,7 @@ fun FilePreviewDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(PocketGradients.UserAppBackground)
                     .padding(padding)
                     .padding(16.dp),
             ) {
@@ -122,41 +130,63 @@ fun FilePreviewDialog(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    mime == "application/pdf" || lowerName.endsWith(".pdf") -> {
-                        PdfPagesView(localFile)
-                    }
-                    mime.startsWith("text/") || lowerName.endsWith(".json") || lowerName.endsWith(".md") ||
-                        lowerName.endsWith(".csv") || lowerName.endsWith(".log") || lowerName.endsWith(".xml") -> {
-                        var textContent by remember(localFile.absolutePath) { mutableStateOf("") }
-                        LaunchedEffect(localFile.absolutePath) {
-                            textContent = withContext(Dispatchers.IO) {
-                                val bytes = localFile.readBytes().take(128 * 1024).toByteArray()
-                                bytes.decodeToString()
-                            }
+                    mime.startsWith("video/") || lowerName.endsWith(".mp4") || lowerName.endsWith(".webm") ||
+                        lowerName.endsWith(".mov") || lowerName.endsWith(".mkv") || lowerName.endsWith(".avi") ||
+                        lowerName.endsWith(".3gp") || lowerName.endsWith(".m4v") -> {
+                        val videoUri = remember(localFile.absolutePath) {
+                            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", localFile)
                         }
                         Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(PocketColors.SurfaceWhite)
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    val frame = android.widget.FrameLayout(ctx)
+                                    val videoView = VideoView(ctx)
+                                    val controller = android.widget.MediaController(ctx)
+                                    controller.setAnchorView(frame)
+                                    videoView.setMediaController(controller)
+                                    videoView.setVideoURI(videoUri)
+                                    videoView.setOnPreparedListener { mp ->
+                                        mp.isLooping = false
+                                        videoView.start()
+                                        controller.show(0)
+                                    }
+                                    frame.addView(
+                                        videoView,
+                                        android.widget.FrameLayout.LayoutParams(
+                                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                                        ).apply { gravity = android.view.Gravity.CENTER },
+                                    )
+                                    frame
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .background(androidx.compose.ui.graphics.Color.Black),
+                            )
+                            Spacer(Modifier.height(8.dp))
                             Text(
-                                text = textContent,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp,
+                                "Playing in PocketNode player",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PocketColors.TextMuted,
                             )
                         }
                     }
                     else -> {
                         FlatPanel(modifier = Modifier.align(Alignment.Center)) {
-                            Text("No built-in preview for ${file.mimeType}", style = MaterialTheme.typography.titleMedium)
+                            Text("Preview not available in-app", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Open this file with an external Android application or download it locally.",
+                                "Documents and other file types can be opened with an external app.",
                                 style = MaterialTheme.typography.bodySmall,
+                                color = PocketColors.TextSecondary,
                             )
+                            Spacer(Modifier.height(4.dp))
+                            Text(file.name, style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = {
@@ -166,16 +196,17 @@ fun FilePreviewDialog(
                                         localFile,
                                     )
                                     val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, file.mimeType)
+                                        setDataAndType(uri, file.mimeType.ifBlank { "*/*" })
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
                                     runCatching { context.startActivity(Intent.createChooser(intent, "Open with")) }
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth().height(42.dp),
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Open With...")
+                                Text("Open with external app")
                             }
                         }
                     }

@@ -1,44 +1,36 @@
 package com.pocketnode.agent.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pocketnode.agent.service.TermuxBridge
+import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.core.ui.components.BadgeTone
-import com.pocketnode.core.ui.components.FlatPanel
-import com.pocketnode.core.ui.components.StatusBadge
-import com.pocketnode.core.ui.theme.PocketColors
 
-private const val TERMUX_SETUP_CMD =
-    "pkg update -y && pkg install -y git python sqlite openssl curl rust build-essential pkg-config && termux-setup-storage && git clone https://github.com/Rizirfan/pocketserver.git ~/pocketserver && cd ~/pocketserver && bash termux/install_pocketnode_termux.sh"
-
+/**
+ * Pre-login Agent screen. The NAS server is embedded in this app, so
+ * Start/Stop/Restart work directly here — no Termux needed.
+ */
 @Composable
 fun AgentAuthScreen(
     state: AgentUiState,
     onServerUrlChange: (String) -> Unit,
     onCheckServer: () -> Unit,
-    onServerAction: (TermuxBridge.AllowedAction) -> Unit,
-    onRequestTermuxPermission: () -> Unit,
+    onServerAction: (NasServerAction) -> Unit,
+    onRequestTermuxPermission: () -> Unit = {},
     onBootstrap: (String, String, String) -> Unit,
     onSignIn: (String, String) -> Unit,
 ) {
-    val context = LocalContext.current
     var serverInput by remember(state.serverUrl) { mutableStateOf(state.serverUrl) }
     var username by remember { mutableStateOf("") }
     LaunchedEffect(state.needsBootstrap) {
@@ -48,31 +40,31 @@ fun AgentAuthScreen(
     }
     var displayName by remember { mutableStateOf("NAS Owner") }
     var password by remember { mutableStateOf("") }
-    var showSetupHelp by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PocketColors.BackgroundGrey)
+            .background(AgentColors.Background)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Spacer(Modifier.height(8.dp))
         Text("PocketNode Agent", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Start and manage your Oppo NAS server directly from this app.",
+            "Your old phone becomes the NAS server. Connect it to Wi-Fi, start the server, " +
+                "then share its QR/URL — other phones open it in the PocketNode User app. No Termux, no Tailscale needed.",
             style = MaterialTheme.typography.bodySmall,
-            color = PocketColors.TextSecondary,
+            color = AgentColors.TextSecondary,
         )
 
-        FlatPanel {
+        AgentPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Local NAS Server", style = MaterialTheme.typography.titleMedium)
-                StatusBadge(
+                Text("Built-in NAS Server", style = MaterialTheme.typography.titleMedium)
+                AgentBadge(
                     label = when {
                         state.startingServer -> "Starting..."
                         state.serverReachable -> "Online"
@@ -87,13 +79,10 @@ fun AgentAuthScreen(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = when {
-                    !state.termuxInstalled -> "Termux is not installed on this device."
-                    !state.termuxPermissionGranted -> "Termux RUN_COMMAND permission is required to start the server."
-                    else -> "Termux bridge ready (port ${state.configuredPort})."
-                },
+                text = "Runs inside PocketNode Agent on port ${state.configuredPort}. " +
+                    (state.connectUrl?.let { "Users connect at $it (same Wi-Fi)." } ?: "Connect this phone to Wi-Fi first."),
                 style = MaterialTheme.typography.bodySmall,
-                color = PocketColors.TextSecondary,
+                color = AgentColors.TextSecondary,
             )
             Spacer(Modifier.height(10.dp))
             Row(
@@ -101,106 +90,34 @@ fun AgentAuthScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
-                    onClick = { onServerAction(TermuxBridge.AllowedAction.START) },
+                    onClick = { onServerAction(NasServerAction.START) },
                     enabled = !state.startingServer,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(if (state.startingServer) "Starting..." else "Start Server")
                 }
                 OutlinedButton(
-                    onClick = { onServerAction(TermuxBridge.AllowedAction.RESTART) },
+                    onClick = { onServerAction(NasServerAction.RESTART) },
                     enabled = !state.startingServer,
                 ) {
                     Text("Restart")
                 }
                 OutlinedButton(
-                    onClick = { onServerAction(TermuxBridge.AllowedAction.STOP) },
+                    onClick = { onServerAction(NasServerAction.STOP) },
                     enabled = !state.startingServer,
                 ) {
-                    Text("Stop", color = PocketColors.StatusDanger)
-                }
-            }
-
-            if (state.termuxInstalled && !state.termuxPermissionGranted) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onRequestTermuxPermission,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Grant Termux RUN_COMMAND Permission")
-                }
-            }
-
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = { showSetupHelp = !showSetupHelp }) {
-                    Text(if (showSetupHelp) "Hide Termux Setup" else "First-Time Termux Setup")
-                }
-                if (state.termuxInstalled) {
-                    TextButton(
-                        onClick = {
-                            context.packageManager.getLaunchIntentForPackage("com.termux")?.let {
-                                runCatching { context.startActivity(it) }
-                            }
-                        }
-                    ) {
-                        Text("Open Termux")
-                    }
-                } else {
-                    TextButton(
-                        onClick = {
-                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                            }
-                            runCatching { context.startActivity(intent) }
-                        }
-                    ) {
-                        Text("App Info")
-                    }
-                }
-            }
-
-            if (showSetupHelp) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(PocketColors.SurfaceMuted)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        "Run this once inside Termux so the Agent can start/stop the backend:",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        TERMUX_SETUP_CMD,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("PocketNode Termux Setup", TERMUX_SETUP_CMD))
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Copy Termux Setup Command")
-                    }
+                    Text("Stop", color = AgentColors.Danger)
                 }
             }
         }
 
-        FlatPanel {
+        AgentPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Backend Endpoint", style = MaterialTheme.typography.titleMedium)
-                StatusBadge(
+                Text("Backend Endpoint (this phone)", style = MaterialTheme.typography.titleMedium)
+                AgentBadge(
                     label = when {
                         state.checkingServer -> "Checking"
                         !state.serverReachable -> "Disconnected"
@@ -222,6 +139,11 @@ fun AgentAuthScreen(
                     onServerUrlChange(it)
                 },
                 label = { Text("Server URL (e.g. http://127.0.0.1:8443)") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Uri,
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -229,7 +151,8 @@ fun AgentAuthScreen(
             OutlinedButton(
                 onClick = onCheckServer,
                 enabled = !state.checkingServer && !state.startingServer,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Check Connection")
             }
@@ -238,19 +161,19 @@ fun AgentAuthScreen(
         if (!state.feedbackMessage.isNullOrBlank()) {
             Text(
                 text = state.feedbackMessage,
-                color = PocketColors.PrimaryBlue,
+                color = AgentColors.Action,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         if (!state.errorMessage.isNullOrBlank()) {
             Text(
                 text = state.errorMessage,
-                color = PocketColors.StatusDanger,
+                color = AgentColors.Danger,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
-        FlatPanel {
+        AgentPanel {
             Text(
                 text = if (state.needsBootstrap) "Initialize Owner Account" else "Administrator Sign In",
                 style = MaterialTheme.typography.titleMedium,
@@ -260,7 +183,7 @@ fun AgentAuthScreen(
                 Text(
                     "Start the NAS server above before signing in.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = PocketColors.TextMuted,
+                    color = AgentColors.TextMuted,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -268,6 +191,10 @@ fun AgentAuthScreen(
                 value = username,
                 onValueChange = { username = it },
                 label = { Text("Username") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -286,6 +213,11 @@ fun AgentAuthScreen(
                 value = password,
                 onValueChange = { password = it },
                 label = { Text("Password (min 8 chars)") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Password,
+                ),
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -297,7 +229,9 @@ fun AgentAuthScreen(
                     else onSignIn(username, password)
                 },
                 enabled = state.serverReachable && !state.busy && username.isNotBlank() && password.length >= 8,
-                modifier = Modifier.fillMaxWidth(),
+                shape = AgentControlShape,
+                colors = agentPrimaryButtonColors(),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text(
                     text = if (state.busy) "Working..." else if (state.needsBootstrap) "Create Owner & Start Agent" else "Sign In",

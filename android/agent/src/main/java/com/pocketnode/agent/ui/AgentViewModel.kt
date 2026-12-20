@@ -3,14 +3,19 @@ package com.pocketnode.agent.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketnode.agent.service.AgentLogBuffer
 import com.pocketnode.agent.service.AgentSupervisorService
 import com.pocketnode.agent.service.DeviceTelemetry
 import com.pocketnode.agent.service.LocalDeviceTelemetry
+import com.pocketnode.agent.server.EmbeddedNasServer
+import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.agent.service.TermuxBridge
+import com.pocketnode.core.network.api.ApiErrors
 import com.pocketnode.core.network.api.PocketNodeClientFactory
+import com.pocketnode.core.network.api.ServerUrls
 import com.pocketnode.core.network.auth.SecureSessionStore
 import com.pocketnode.core.network.diagnostics.NetworkInspector
 import com.pocketnode.core.network.diagnostics.NetworkSnapshot
@@ -22,8 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import retrofit2.HttpException
+import java.io.File
+import java.io.FileOutputStream
 import java.net.URI
 
 data class DiagnosticReport(
@@ -63,11 +68,25 @@ data class AgentUiState(
 
     val localTelemetry: LocalDeviceTelemetry? = null,
     val networkSnapshot: NetworkSnapshot? = null,
+    /** Plain LAN URL other phones paste/scan into the User app, e.g. http://192.168.1.50:8443 */
+    val connectUrl: String? = null,
+    val embeddedRunning: Boolean = false,
+    /** True when NAS files go to the visible PocketNode/ folder in phone storage. */
+    val allFilesAccess: Boolean = false,
+    val storageRootPath: String? = null,
     val termuxInstalled: Boolean = false,
     val termuxPermissionGranted: Boolean = false,
     val qrBitmap: Bitmap? = null,
     val qrResponse: QRCreateResponseDto? = null,
     val diagnostics: DiagnosticReport? = null,
+
+    // Agent-only root filesystem browser (full phone storage)
+    val rootPath: String = "/storage/emulated/0",
+    val rootParentPath: String? = null,
+    val rootEntries: List<RootEntryDto> = emptyList(),
+    val rootBusy: Boolean = false,
+    val rootError: String? = null,
+    val rootDownloadedFile: File? = null,
 )
 
 class AgentViewModel(application: Application) : AndroidViewModel(application) {
@@ -82,18 +101,24 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(
         AgentUiState(
             isSignedIn = store.isSignedIn(),
-            serverUrl = store.serverUrl,
+            // The Agent talks to its own embedded server over loopback by default.
+            serverUrl = store.serverUrl.ifBlank { "http://127.0.0.1:8443" },
             configuredPort = store.configuredPort,
             magicDns = store.magicDnsName,
             autoRestartEnabled = store.autoRestartEnabled,
             autoStartOnBoot = store.autoStartOnBoot,
             currentUsername = store.username.orEmpty(),
             currentRole = store.userRole.orEmpty(),
+            rootPath = runCatching { Environment.getExternalStorageDirectory().canonicalPath }
+                .getOrDefault("/storage/emulated/0"),
         )
     )
     val ui: StateFlow<AgentUiState> = _ui
 
     init {
+        if (store.serverUrl.isBlank()) {
+            store.serverUrl = "http://127.0.0.1:${store.configuredPort}"
+        }
         refreshLocalState()
         checkServerSetup()
         if (store.isSignedIn()) {
@@ -102,21 +127,8 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun formatError(ex: Exception): String {
-        if (ex is HttpException) {
-            val raw = runCatching { ex.response()?.errorBody()?.string() }.getOrNull()
-            if (!raw.isNullOrBlank()) {
-                val parsed = runCatching {
-                    val obj = JSONObject(raw)
-                    val detail = obj.opt("detail")
-                    if (detail is JSONObject) detail.optString("message") else detail?.toString()
-                }.getOrNull()
-                if (!parsed.isNullOrBlank()) return "HTTP ${ex.code()}: $parsed"
-            }
-            return "HTTP ${ex.code()}: ${ex.message()}"
-        }
-        return ex.message ?: "Unknown error"
-    }
+    private fun formatError(ex: Exception): String =
+        ApiErrors.userMessage(ex, store.serverUrl)
 
     fun clearMessages() {
         _ui.value = _ui.value.copy(errorMessage = null, feedbackMessage = null)
@@ -129,9 +141,18 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             val net = withContext(Dispatchers.IO) { NetworkInspector.inspect() }
             val termux = TermuxBridge.isTermuxInstalled(ctx)
             val termuxPerm = TermuxBridge.hasRunCommandPermission(ctx)
+            // Create PocketNode/{Images,Videos,Audio,Documents,Others} wherever
+            // writable right now — e.g. immediately after the user grants
+            // All-files access in Settings and returns to the app.
+            com.pocketnode.agent.server.NasStore.ensureCategoryDirs(ctx)
+            val connectUrl = NetworkInspector.preferredPairingUrl(net, store.configuredPort, store.serverUrl)
             _ui.value = _ui.value.copy(
                 localTelemetry = telemetry,
                 networkSnapshot = net,
+                connectUrl = connectUrl,
+                embeddedRunning = EmbeddedNasServer.state.value.running,
+                allFilesAccess = com.pocketnode.agent.server.NasStore.hasAllFilesAccess(ctx),
+                storageRootPath = com.pocketnode.agent.server.NasStore.primaryRoot(ctx).absolutePath,
                 termuxInstalled = termux,
                 termuxPermissionGranted = termuxPerm,
                 agentLogs = AgentLogBuffer.snapshot(),
@@ -158,64 +179,67 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 _ui.value = _ui.value.copy(
                     checkingServer = false,
                     serverReachable = false,
-                    errorMessage = "Backend unreachable at ${store.serverUrl}: ${ex.message}",
+                    errorMessage = formatError(ex),
                 )
             }
         }
     }
 
-    fun controlServerBeforeLogin(action: TermuxBridge.AllowedAction) {
+    /**
+     * Start/stop/restart the embedded NAS server that runs inside this Agent app.
+     * No Termux (and no Tailscale) is required.
+     */
+    fun controlServerBeforeLogin(action: NasServerAction) {
         val ctx = getApplication<Application>()
         refreshLocalState()
-        val res = TermuxBridge.executeAllowedAction(ctx, action, store.configuredPort)
-        if (!res.dispatched) {
-            _ui.value = _ui.value.copy(
-                startingServer = false,
-                errorMessage = res.message,
-                agentLogs = AgentLogBuffer.snapshot(),
-            )
-            return
-        }
 
-        if (action == TermuxBridge.AllowedAction.STOP) {
+        if (action == NasServerAction.STOP) {
+            AgentSupervisorService.controlServer(ctx, NasServerAction.STOP)
             _ui.value = _ui.value.copy(
                 startingServer = false,
                 serverReachable = false,
-                feedbackMessage = res.message,
+                embeddedRunning = false,
+                feedbackMessage = "NAS server stopped.",
                 agentLogs = AgentLogBuffer.snapshot(),
             )
             return
         }
 
-        // Start or Restart: start supervisor and poll /setup-status until backend comes up
-        AgentSupervisorService.start(ctx)
+        // Start or Restart: supervisor boots the embedded server, then poll
+        // /setup-status on loopback until it answers.
+        AgentSupervisorService.controlServer(ctx, action)
         viewModelScope.launch {
             _ui.value = _ui.value.copy(
                 startingServer = true,
                 errorMessage = null,
-                feedbackMessage = "Starting PocketNode backend via Termux...",
+                feedbackMessage = "Starting embedded NAS server (built into PocketNode Agent)…",
                 agentLogs = AgentLogBuffer.snapshot(),
             )
             repeat(12) {
-                kotlinx.coroutines.delay(1500L)
+                kotlinx.coroutines.delay(1200L)
                 val status = runCatching {
                     withContext(Dispatchers.IO) { factory.createApi().setupStatus() }
                 }.getOrNull()
                 if (status != null) {
+                    val url = _ui.value.connectUrl
                     _ui.value = _ui.value.copy(
                         startingServer = false,
+                        embeddedRunning = true,
                         serverReachable = true,
                         needsBootstrap = status.needsBootstrap,
-                        feedbackMessage = "NAS backend is online.",
+                        feedbackMessage = "NAS server is online" + (url?.let { " at $it — scan the QR or paste this URL in the User app." } ?: "."),
                         errorMessage = null,
+                        agentLogs = AgentLogBuffer.snapshot(),
                     )
+                    refreshLocalState()
                     return@launch
                 }
             }
             _ui.value = _ui.value.copy(
                 startingServer = false,
                 serverReachable = false,
-                errorMessage = "Start signal sent to Termux, but backend did not respond yet. Ensure Termux setup is complete and 'allow-external-apps=true' is enabled.",
+                errorMessage = "Embedded server did not respond yet. Check the Server tab logs — another app may be using port ${store.configuredPort}.",
+                agentLogs = AgentLogBuffer.snapshot(),
             )
         }
     }
@@ -340,12 +364,33 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun triggerTermuxAction(action: TermuxBridge.AllowedAction) {
-        val res = TermuxBridge.executeAllowedAction(getApplication(), action, store.configuredPort)
+    /** Post-login Start/Stop/Restart of the embedded server (no Termux). */
+    fun controlServer(action: NasServerAction) {
+        AgentSupervisorService.controlServer(getApplication(), action)
         _ui.value = _ui.value.copy(
-            feedbackMessage = if (res.dispatched) res.message else null,
-            errorMessage = if (!res.dispatched) res.message else null,
+            feedbackMessage = when (action) {
+                NasServerAction.START -> "Starting embedded NAS server…"
+                NasServerAction.STOP -> "Stopping embedded NAS server…"
+                NasServerAction.RESTART -> "Restarting embedded NAS server…"
+            },
             agentLogs = AgentLogBuffer.snapshot(),
+        )
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1500L)
+            refreshLocalState()
+            refreshAll()
+        }
+    }
+
+    /** @deprecated Termux control is no longer used; kept for source compatibility. */
+    @Deprecated("Embedded NAS server replaces Termux; use controlServer(NasServerAction)")
+    fun triggerTermuxAction(action: TermuxBridge.AllowedAction) {
+        controlServer(
+            when (action) {
+                TermuxBridge.AllowedAction.START, TermuxBridge.AllowedAction.STATUS -> NasServerAction.START
+                TermuxBridge.AllowedAction.STOP -> NasServerAction.STOP
+                TermuxBridge.AllowedAction.RESTART -> NasServerAction.RESTART
+            }
         )
     }
 
@@ -371,10 +416,25 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
 
     fun generateQrPairing(targetUserId: String?) {
         val snap = _ui.value.networkSnapshot ?: NetworkInspector.inspect()
+        // LAN/Wi-Fi first: the User phone scans this QR while on the same Wi-Fi,
+        // so no Tailscale account is needed. Fall back to Tailscale/MagicDNS only
+        // when the server phone has no LAN address.
         val preferredUrl = when {
-            !snap.tailscaleIp.isNullOrBlank() -> "http://${snap.tailscaleIp}:${store.configuredPort}"
+            !snap.lanIp.isNullOrBlank() -> "http://${snap.lanIp}:${store.configuredPort}"
             store.magicDnsName.isNotBlank() -> "http://${store.magicDnsName}:${store.configuredPort}"
+            !snap.tailscaleIp.isNullOrBlank() -> "http://${snap.tailscaleIp}:${store.configuredPort}"
             else -> store.serverUrl
+        }
+        _ui.value = _ui.value.copy(connectUrl = preferredUrl)
+
+        // A loopback URL in the QR would make the User app try to reach itself —
+        // refuse and tell the user to get this phone onto Wi-Fi first.
+        if (ServerUrls.isLoopback(preferredUrl)) {
+            _ui.value = _ui.value.copy(
+                errorMessage = "No pairing QR yet: connect this phone to Wi-Fi first so other phones can reach it. " +
+                    "The server can run, but its address ($preferredUrl) only works on this phone.",
+            )
+            return
         }
 
         viewModelScope.launch {
@@ -401,7 +461,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                     feedbackMessage = "Short-lived QR token generated for ${res.targetUsername}.",
                 )
             } catch (ex: Exception) {
-                _ui.value = _ui.value.copy(busy = false, errorMessage = "QR generation failed: ${ex.message}")
+                _ui.value = _ui.value.copy(busy = false, errorMessage = "QR generation failed — ${formatError(ex)}")
             }
         }
     }
@@ -542,5 +602,100 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     fun setMagicDns(name: String) {
         store.magicDnsName = name
         _ui.value = _ui.value.copy(magicDns = store.magicDnsName)
+    }
+
+    // ---------- Agent-only root filesystem browser ----------
+    // Full phone-storage access for this owner/admin device. The User app
+    // (regular roles) cannot call these endpoints — the server returns 403.
+
+    fun browseRoot(path: String? = _ui.value.rootPath) {
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(rootBusy = true, rootError = null)
+            try {
+                val result = withContext(Dispatchers.IO) { factory.createApi().browseRoot(path) }
+                _ui.value = _ui.value.copy(
+                    rootBusy = false,
+                    rootPath = result.path,
+                    rootParentPath = result.parentPath,
+                    rootEntries = result.entries,
+                )
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(
+                    rootBusy = false,
+                    rootError = formatError(ex),
+                )
+            }
+        }
+    }
+
+    fun rootGoUp() {
+        _ui.value.rootParentPath?.let { browseRoot(it) }
+    }
+
+    fun rootMkdir(name: String) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    factory.createApi().mkdirRoot(RootMkdirRequestDto(_ui.value.rootPath, name.trim()))
+                }
+                _ui.value = _ui.value.copy(feedbackMessage = "Folder created.")
+                browseRoot()
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(rootError = formatError(ex))
+            }
+        }
+    }
+
+    fun rootRename(entry: RootEntryDto, newName: String) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    factory.createApi().renameRoot(RootRenameRequestDto(entry.path, newName.trim()))
+                }
+                _ui.value = _ui.value.copy(feedbackMessage = "Renamed.")
+                browseRoot()
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(rootError = formatError(ex))
+            }
+        }
+    }
+
+    fun rootDelete(entry: RootEntryDto, recursive: Boolean) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    factory.createApi().deleteRoot(RootDeleteRequestDto(entry.path, recursive))
+                }
+                _ui.value = _ui.value.copy(feedbackMessage = "Deleted ${entry.name}.")
+                browseRoot()
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(rootError = formatError(ex))
+            }
+        }
+    }
+
+    fun rootOpenFile(entry: RootEntryDto) {
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(rootBusy = true, rootError = null)
+            try {
+                val ctx = getApplication<Application>()
+                val dir = File(ctx.cacheDir, "root-files").apply { mkdirs() }
+                val target = File(dir, entry.name)
+                withContext(Dispatchers.IO) {
+                    val resp = factory.createApi().downloadRootFile(entry.path, inline = true)
+                    if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code()}")
+                    resp.body()?.byteStream()?.use { input ->
+                        FileOutputStream(target).use { out -> input.copyTo(out) }
+                    } ?: throw IllegalStateException("Empty response")
+                }
+                _ui.value = _ui.value.copy(rootBusy = false, rootDownloadedFile = target)
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(rootBusy = false, rootError = formatError(ex))
+            }
+        }
+    }
+
+    fun clearRootDownload() {
+        _ui.value = _ui.value.copy(rootDownloadedFile = null)
     }
 }

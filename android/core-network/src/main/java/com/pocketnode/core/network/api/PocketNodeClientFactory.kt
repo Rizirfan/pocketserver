@@ -23,13 +23,11 @@ class PocketNodeClientFactory(
     private val refreshLock = Any()
 
     private fun normalizeBaseUrl(raw: String): String {
-        val trimmed = raw.trim().trimEnd('/')
-        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            trimmed
-        } else {
-            "http://$trimmed"
+        val normalized = ServerUrls.normalize(raw)
+        require(normalized.isNotBlank()) {
+            "Server URL is blank — paste the connect URL from PocketNode Agent (Network tab)."
         }
-        return "$withScheme/"
+        return normalized
     }
 
     fun buildOkHttpClient(includeAuth: Boolean = true): OkHttpClient {

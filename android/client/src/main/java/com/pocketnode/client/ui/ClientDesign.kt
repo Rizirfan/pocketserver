@@ -1,0 +1,259 @@
+package com.pocketnode.client.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.pocketnode.core.ui.components.BadgeTone
+import com.pocketnode.core.ui.components.formatBytes
+import kotlin.math.roundToInt
+
+/** User-app-only design tokens (Agent keeps the shared core-ui theme). */
+object ClientColors {
+    val Ink = Color(0xFF1E293B)
+    val Action = Color(0xFF2563EB)
+    val ActionSoft = Color(0xFFDBEAFE)
+    val Accent = Color(0xFF0EA5E9)
+    val AccentSoft = Color(0xFFE0F2FE)
+    val Background = Color(0xFFF8FAFC)
+    val Card = Color(0xFFFFFFFF)
+    val Border = Color(0xFFE2E8F0)
+    val TextSecondary = Color(0xFF64748B)
+    val TextMuted = Color(0xFF94A3B8)
+    val Danger = Color(0xFFDC2626)
+    val DangerBg = Color(0xFFFEF2F2)
+    val DangerBorder = Color(0xFFFECACA)
+    val Success = Color(0xFF15803D)
+    val SuccessBg = Color(0xFFDCFCE7)
+    val Warning = Color(0xFFB45309)
+    val WarningBg = Color(0xFFFEF3C7)
+}
+
+val ClientCardShape = RoundedCornerShape(12.dp)
+val ClientControlShape = RoundedCornerShape(12.dp)
+val ClientChipShape = RoundedCornerShape(999.dp)
+
+/** Flat white card: 12dp radius, 1px border, 16dp padding. No elevation/gradient. */
+@Composable
+fun ClientPanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ClientCardShape)
+            .background(ClientColors.Card)
+            .border(1.dp, ClientColors.Border, ClientCardShape)
+            .padding(12.dp),
+        content = content,
+    )
+}
+
+/** Static status text badge — soft tint, no dot. */
+@Composable
+fun ClientBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
+    val (bg, fg) = when (tone) {
+        BadgeTone.SUCCESS -> ClientColors.SuccessBg to ClientColors.Success
+        BadgeTone.WARNING -> ClientColors.WarningBg to ClientColors.Warning
+        BadgeTone.DANGER -> ClientColors.DangerBg to ClientColors.Danger
+        BadgeTone.INFO -> ClientColors.ActionSoft to ClientColors.Action
+        BadgeTone.NEUTRAL -> Color(0xFFF1F5F9) to ClientColors.TextSecondary
+    }
+    Box(
+        modifier = modifier
+            .clip(ClientChipShape)
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Centered empty state: subtle slate icon tile, title, helper, optional 48dp CTA. */
+@Composable
+fun ClientEmptyState(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    primaryAction: Boolean = true,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFF1F5F9)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = ClientColors.TextSecondary,
+            textAlign = TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(16.dp))
+            if (primaryAction) {
+                Button(
+                    onClick = onAction,
+                    shape = ClientControlShape,
+                    colors = clientPrimaryButtonColors(),
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Text(actionLabel, color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = onAction,
+                    shape = ClientControlShape,
+                    colors = clientOutlinedButtonColors(),
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Text(actionLabel, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** Slim progress bar without Material3's end stop-dot (which looked like a stray dot at 0%). */
+@Composable
+fun ClientSlimBar(progress: Float, modifier: Modifier = Modifier, color: Color = ClientColors.Action) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(ClientChipShape)
+            .background(ClientColors.Border),
+    ) {
+        if (progress > 0f) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .height(4.dp)
+                    .background(color),
+            )
+        }
+    }
+}
+
+/** Slim storage/cache usage bar (4dp track). */
+@Composable
+fun ClientStorageBar(label: String, usedBytes: Long, totalBytes: Long, modifier: Modifier = Modifier) {
+    val ratio = if (totalBytes > 0) (usedBytes.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+    val pct = (ratio * 1000f).roundToInt() / 10f
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ClientColors.Ink)
+            Text(
+                text = if (totalBytes > 0) "${formatBytes(usedBytes)} / ${formatBytes(totalBytes)} ($pct%)"
+                else "${formatBytes(usedBytes)} used",
+                style = MaterialTheme.typography.bodySmall,
+                color = ClientColors.TextSecondary,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        ClientSlimBar(ratio)
+    }
+}
+
+/** Small identity icon tile (accent sky by default, slate for documents). */
+@Composable
+fun ClientIconTile(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    tint: Color = ClientColors.Accent,
+    backgroundColor: Color = ClientColors.AccentSoft,
+    size: androidx.compose.ui.unit.Dp = 34.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 17.dp,
+) {
+    Box(
+        modifier = modifier.size(size).clip(RoundedCornerShape(10.dp)).background(backgroundColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
+
+@Composable
+fun clientPrimaryButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = ClientColors.Action,
+    contentColor = Color.White,
+    disabledContainerColor = ClientColors.Border,
+    disabledContentColor = ClientColors.TextSecondary,
+)
+
+@Composable
+fun clientOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
+    containerColor = ClientColors.Card,
+    contentColor = ClientColors.Ink,
+)
+
+@Composable
+fun clientTextFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = ClientColors.Card,
+    unfocusedContainerColor = ClientColors.Card,
+    focusedBorderColor = ClientColors.Action,
+    unfocusedBorderColor = ClientColors.Border,
+    cursorColor = ClientColors.Action,
+    focusedLabelColor = ClientColors.Action,
+    unfocusedLabelColor = ClientColors.TextSecondary,
+)
+
+@Composable
+fun ClientPageTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        color = ClientColors.Ink,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}

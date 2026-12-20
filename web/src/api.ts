@@ -11,6 +11,25 @@ import type {
 
 const STORAGE_KEY = "pocketnode_web_session";
 
+function makeId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export interface StoredSession {
   serverUrl: string;
   accessToken: string;
@@ -22,7 +41,7 @@ export interface StoredSession {
 export function getOrCreateDeviceId(): string {
   const existing = localStorage.getItem("pocketnode_web_device_id");
   if (existing) return existing;
-  const generated = `web-${crypto.randomUUID()}`;
+  const generated = `web-${makeId()}`;
   localStorage.setItem("pocketnode_web_device_id", generated);
   return generated;
 }
@@ -47,6 +66,13 @@ export function saveSession(session: StoredSession | null): void {
 export function defaultServerUrl(): string {
   const saved = localStorage.getItem("pocketnode_server_url");
   if (saved) return saved;
+  if (typeof window !== "undefined" && window.location?.origin && window.location.origin.startsWith("http")) {
+    const origin = window.location.origin;
+    // When served by the Agent embedded web UI, same-origin is the NAS server.
+    if (!origin.includes("localhost:5173") && !origin.includes("127.0.0.1:5173")) {
+      return origin;
+    }
+  }
   return "http://127.0.0.1:8443";
 }
 
@@ -56,12 +82,17 @@ export function setDefaultServerUrl(url: string): string {
   return clean;
 }
 
-async function computeSha256Hex(blob: Blob): Promise<string> {
-  const buffer = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+async function computeSha256Hex(blob: Blob): Promise<string | undefined> {
+  try {
+    if (typeof crypto === "undefined" || !crypto.subtle?.digest) return undefined;
+    const buffer = await blob.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return undefined;
+  }
 }
 
 export class PocketNodeClient {
@@ -314,6 +345,7 @@ export class PocketNodeClient {
     file: File,
     folderId: string | null,
     onProgress: (uploaded: number, total: number) => void,
+    signal?: AbortSignal,
   ): Promise<FileItem> {
     const chunkSize = 1024 * 1024; // 1 MiB
     const sha256 = file.size <= 64 * 1024 * 1024 ? await computeSha256Hex(file) : undefined;
@@ -337,6 +369,7 @@ export class PocketNodeClient {
         method: "PUT",
         headers: { "Content-Type": "application/octet-stream" },
         body: buf,
+        signal,
       });
       offset += buf.byteLength;
       onProgress(offset, file.size);

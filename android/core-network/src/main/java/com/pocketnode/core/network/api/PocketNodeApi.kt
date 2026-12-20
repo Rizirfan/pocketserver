@@ -187,4 +187,26 @@ interface PocketNodeApi {
 
     @GET("api/v1/admin/backups")
     suspend fun listBackups(): List<BackupDto>
+
+    // ---- Agent-only: full phone-storage root browsing (owner/admin role required server-side) ----
+
+    @GET("api/v1/admin/root/browse")
+    suspend fun browseRoot(@Query("path") path: String? = null): RootBrowseDto
+
+    @Streaming
+    @GET("api/v1/admin/root/download")
+    suspend fun downloadRootFile(
+        @Query("path") path: String,
+        @Query("inline") inline: Boolean = false,
+        @Header("Range") range: String? = null,
+    ): Response<ResponseBody>
+
+    @POST("api/v1/admin/root/mkdir")
+    suspend fun mkdirRoot(@Body req: RootMkdirRequestDto): RootEntryDto
+
+    @POST("api/v1/admin/root/rename")
+    suspend fun renameRoot(@Body req: RootRenameRequestDto): RootEntryDto
+
+    @POST("api/v1/admin/root/delete")
+    suspend fun deleteRoot(@Body req: RootDeleteRequestDto): Response<Unit>
 }

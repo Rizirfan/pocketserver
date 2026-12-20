@@ -1,17 +1,29 @@
 package com.pocketnode.client.ui
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pocketnode.core.ui.components.FlatPanel
 import com.pocketnode.core.ui.theme.PocketColors
+import com.pocketnode.core.ui.theme.PocketGradients
 
 @Composable
 fun ClientAuthScreen(
@@ -24,31 +36,83 @@ fun ClientAuthScreen(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var qrPayload by remember { mutableStateOf("") }
-    var useQrMode by remember { mutableStateOf(false) }
+    var useQrMode by remember { mutableStateOf(state.serverUrl.isBlank()) }
+    var showScanner by remember { mutableStateOf(false) }
+
+    // After scanning/pasting a plain server URL, switch to the credentials form.
+    LaunchedEffect(state.plainUrlConnected) {
+        if (state.plainUrlConnected) useQrMode = false
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) showScanner = true
+    }
+
+    if (showScanner) {
+        AlertDialog(
+            onDismissRequest = { showScanner = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = PocketColors.SurfaceWhite,
+            title = { Text("Scan PocketNode QR") },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                    QrScannerView(onResult = { text ->
+                        showScanner = false
+                        qrPayload = text
+                        onQrPair(text)
+                    })
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Point the camera at the QR in the PocketNode Agent app (Network tab).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PocketColors.TextSecondary,
+                )
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showScanner = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PocketColors.BackgroundGrey)
+            .background(PocketGradients.UserAppBackground)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(16.dp))
-        Text("PocketNode", style = MaterialTheme.typography.headlineSmall)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(PocketColors.IconBlue),
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Cloud, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Text("PocketNode", style = MaterialTheme.typography.headlineSmall, color = PocketColors.InkBlack)
         Text(
-            "Private Cloud Storage over Tailscale",
-            style = MaterialTheme.typography.bodySmall,
+            "Your private cloud. Connect to your server phone over Wi-Fi to access photos, videos, documents, and more.",
+            style = MaterialTheme.typography.bodyMedium,
             color = PocketColors.TextSecondary,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !useQrMode, onClick = { useQrMode = false }, label = { Text("Credentials") })
-            FilterChip(selected = useQrMode, onClick = { useQrMode = true }, label = { Text("QR Pairing Token") })
+            FilterChip(selected = useQrMode, onClick = { useQrMode = true }, label = { Text("QR / URL") })
         }
 
         if (!state.errorMessage.isNullOrBlank()) {
             Text(state.errorMessage, color = PocketColors.StatusDanger, style = MaterialTheme.typography.bodySmall)
+        }
+        if (!state.feedbackMessage.isNullOrBlank()) {
+            Text(state.feedbackMessage, color = PocketColors.StatusSuccess, style = MaterialTheme.typography.bodySmall)
         }
 
         if (!useQrMode) {
@@ -61,7 +125,14 @@ fun ClientAuthScreen(
                         serverInput = it
                         onServerUrlChange(it)
                     },
-                    label = { Text("Tailscale NAS URL (e.g. http://100.x.x.x:8443)") },
+                    label = { Text("Server URL (e.g. http://192.168.1.50:8443)") },
+                    placeholder = { Text("Paste the URL shown in PocketNode Agent") },
+                    supportingText = { Text("Shown in the Agent app under Network → connect URL. Use the same Wi-Fi as the server phone.") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Uri,
+                    ),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -70,6 +141,10 @@ fun ClientAuthScreen(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text("Username") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                    ),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -79,33 +154,60 @@ fun ClientAuthScreen(
                     onValueChange = { password = it },
                     label = { Text("Password") },
                     visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Password,
+                    ),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = { onSignIn(username, password) },
-                    enabled = !state.busy && username.isNotBlank() && password.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.busy && serverInput.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
                     Text(if (state.busy) "Signing in..." else "Sign In", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(6.dp))
+                TextButton(
+                    onClick = { useQrMode = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("No URL? Scan the QR from the Agent app instead")
                 }
             }
         } else {
             FlatPanel {
-                Text("Pair via Agent QR Code", style = MaterialTheme.typography.titleMedium)
+                Text("Connect to PocketNode Server", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Scan or paste the short-lived JSON payload generated by PocketNode Agent (no password embedded).",
+                    "In the Agent app on the server phone: connect to Wi-Fi, start the server, then open Network tab and generate a QR. " +
+                        "Scan it here, or paste the connect URL (e.g. http://192.168.1.50:8443). No Tailscale needed on the same Wi-Fi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = PocketColors.TextSecondary,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                ) {
+                    Text("Scan QR Code", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = qrPayload,
                     onValueChange = { qrPayload = it },
-                    label = { Text("QR Pairing Payload") },
-                    minLines = 3,
+                    label = { Text("…or paste QR payload / server URL") },
+                    placeholder = { Text("http://192.168.1.50:8443") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                    ),
+                    minLines = 2,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -113,9 +215,10 @@ fun ClientAuthScreen(
                 Button(
                     onClick = { onQrPair(qrPayload) },
                     enabled = !state.busy && qrPayload.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
-                    Text(if (state.busy) "Pairing..." else "Complete Pairing")
+                    Text(if (state.busy) "Connecting..." else "Connect", fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -355,3 +355,35 @@ data class BackupDto(
     val sha256: String,
     @SerializedName("created_at") val createdAt: String,
 )
+
+// ---- Agent-only root filesystem browsing (owner/admin; never for User app roles) ----
+
+data class RootEntryDto(
+    val name: String,
+    val path: String,
+    @SerializedName("is_dir") val isDir: Boolean,
+    @SerializedName("size_bytes") val sizeBytes: Long,
+    @SerializedName("modified_at") val modifiedAt: String?,
+    @SerializedName("mime_type") val mimeType: String?,
+)
+
+data class RootBrowseDto(
+    val path: String,
+    @SerializedName("parent_path") val parentPath: String?,
+    val entries: List<RootEntryDto>,
+)
+
+data class RootMkdirRequestDto(
+    @SerializedName("parent_path") val parentPath: String,
+    val name: String,
+)
+
+data class RootRenameRequestDto(
+    val path: String,
+    @SerializedName("new_name") val newName: String,
+)
+
+data class RootDeleteRequestDto(
+    val path: String,
+    val recursive: Boolean = false,
+)

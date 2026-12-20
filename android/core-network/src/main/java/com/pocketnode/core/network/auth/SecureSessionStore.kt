@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.pocketnode.core.network.api.ServerUrls
 import com.pocketnode.core.network.models.TokenResponseDto
 import java.util.UUID
 
@@ -31,9 +32,11 @@ class SecureSessionStore(context: Context, prefsName: String = "pocketnode_secur
     }
 
     var serverUrl: String
-        get() = prefs.getString(KEY_SERVER_URL, "http://127.0.0.1:8443") ?: "http://127.0.0.1:8443"
+        // Blank until the user pastes/scans a server URL (User app) — the Agent
+        // app explicitly defaults itself to loopback. See AgentViewModel.
+        get() = prefs.getString(KEY_SERVER_URL, "") ?: ""
         set(value) {
-            prefs.edit().putString(KEY_SERVER_URL, value.trim().trimEnd('/')).apply()
+            prefs.edit().putString(KEY_SERVER_URL, ServerUrls.normalizeForStorage(value)).apply()
         }
 
     var accessToken: String?

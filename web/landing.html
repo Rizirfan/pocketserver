@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PocketNode — Your Old Phone. Your Own Private Cloud.</title>
+    <meta name="description" content="PocketNode turns an old Android phone into a personal NAS and private cloud. Store files on your own device and access them from your network." />
+    <style>
+      :root {
+        --bg: #f7f9fc;
+        --surface: #ffffff;
+        --text: #111827;
+        --muted: #5f6b7a;
+        --line: #dbe3ee;
+        --blue: #1f6feb;
+        --blue-dark: #1557b7;
+        --max: 1120px;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); line-height: 1.5; }
+      a { color: var(--blue); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+      .nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid var(--line); }
+      .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; color: var(--text); }
+      .logo { width: 36px; height: 36px; border: 2px solid var(--blue); border-radius: 10px; display: grid; place-items: center; color: var(--blue); font-size: 16px; font-weight: 800; }
+      .nav-links { display: flex; gap: 20px; align-items: center; font-size: 14px; }
+      .btn { display: inline-block; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; border: 1px solid transparent; }
+      .btn-primary { background: var(--blue); color: #fff; }
+      .btn-primary:hover { background: var(--blue-dark); text-decoration: none; }
+      .btn-secondary { background: transparent; color: var(--text); border-color: #c8d5e5; }
+      .btn-secondary:hover { background: #eef3f8; text-decoration: none; }
+      .hero { padding: 72px 0 48px; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; align-items: end; }
+      .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); margin-bottom: 16px; }
+      h1 { font-size: 52px; line-height: 1.08; margin: 0 0 20px; letter-spacing: -0.02em; }
+      .lead { font-size: 19px; color: var(--muted); max-width: 640px; margin: 0 0 28px; }
+      .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+      .hero-note { padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+      .hero-note h3 { margin: 0 0 10px; font-size: 15px; }
+      .hero-note p { margin: 0; color: var(--muted); font-size: 14px; }
+      .hero-note ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+      section { padding: 48px 0; border-top: 1px solid var(--line); }
+      h2 { font-size: 30px; margin: 0 0 10px; letter-spacing: -0.01em; }
+      .section-lead { color: var(--muted); margin: 0 0 28px; max-width: 720px; }
+      .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+      .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+      .card h3 { margin: 0 0 8px; font-size: 17px; }
+      .card p { margin: 0; color: var(--muted); font-size: 14px; }
+      .card ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+      .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+      .steps li { display: flex; gap: 14px; align-items: flex-start; }
+      .step-num { width: 28px; height: 28px; border-radius: 999px; background: #e8f1fd; color: var(--blue); font-weight: 700; font-size: 13px; display: grid; place-items: center; flex: 0 0 28px; }
+      .step-body strong { display: block; margin-bottom: 2px; }
+      .step-body span { color: var(--muted); font-size: 14px; }
+      .arch { background: #fbfcfe; border: 1px solid var(--line); border-radius: 12px; padding: 24px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; color: #334155; overflow-x: auto; white-space: pre; line-height: 1.6; }
+      .muted { color: var(--muted); }
+      .footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+      @media (max-width: 900px) {
+        .hero { grid-template-columns: 1fr; padding-top: 40px; }
+        h1 { font-size: 40px; }
+        .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="nav">
+        <div class="brand"><div class="logo">P</div> PocketNode</div>
+        <div class="nav-links">
+          <a href="#how-it-works">How it works</a>
+          <a href="#docs">Docs</a>
+          <a class="btn btn-secondary" href="./index.html">Open Web App</a>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <div>
+          <div class="eyebrow">Self-hosted personal storage</div>
+          <h1>Your Old Phone.<br/>Your Own Private Cloud.</h1>
+          <p class="lead">PocketNode turns an unused Android phone into a personal NAS. Your files stay on your device, on your network, under your control.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="./index.html">Open File Manager</a>
+            <a class="btn btn-secondary" href="https://github.com/" onclick="return false;" title="See repository README for setup">Setup Guide</a>
+          </div>
+        </div>
+        <div class="hero-note">
+          <h3>Built for practical reuse</h3>
+          <p>PocketNode is designed to run on real hardware you already own.</p>
+          <ul>
+            <li>Python FastAPI backend on Termux</li>
+            <li>Real files on phone storage / SD card</li>
+            <li>Admin Agent + user Client + Web access</li>
+            <li>LAN access, optional Tailscale for private remote use</li>
+          </ul>
+        </div>
+      </header>
+
+      <section id="features">
+        <h2>What PocketNode does</h2>
+        <p class="section-lead">A minimal, reliable private cloud for personal use. No third-party cloud storage dependency for your files.</p>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Store on your phone</h3>
+            <p>Files are saved physically on the Android device's filesystem (internal storage or SD card). Metadata lives in a local SQLite database.</p>
+          </div>
+          <div class="card">
+            <h3>Access from your devices</h3>
+            <p>Use the mobile Client or web interface to upload, download, organize, search, and share files over your local network or Tailscale.</p>
+          </div>
+          <div class="card">
+            <h3>Manage with confidence</h3>
+            <p>The Agent gives the owner real status: storage, users, devices, transfers, logs, and server configuration. No fake dashboards.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works">
+        <h2>How it works</h2>
+        <p class="section-lead">The old phone runs the server. Your other devices connect to it.</p>
+        <div class="grid-2">
+          <div class="card">
+            <ol class="steps">
+              <li><div class="step-num">1</div><div class="step-body"><strong>Run the server on an old Android phone</strong><span>Install Termux, start the PocketNode FastAPI backend, and choose a storage location.</span></div></li>
+              <li><div class="step-num">2</div><div class="step-body"><strong>Create the owner account</strong><span>Bootstrap the first admin account and secure the server.</span></div></li>
+              <li><div class="step-num">3</div><div class="step-body"><strong>Connect Agent and Clients</strong><span>Use the Agent to manage the server and the Client/Web to manage files.</span></div></li>
+              <li><div class="step-num">4</div><div class="step-body"><strong>Access privately</strong><span>Use your LAN at home, or Tailscale when you need private remote access.</span></div></li>
+            </ol>
+          </div>
+          <div class="arch">Phone (Termux)
+  └─ PocketNode Server (FastAPI + SQLite)
+       ├─ /api/v1/auth, users, files, shares...
+       ├─ storage: &lt;POCKETNODE_ROOT&gt;/data/users/...
+       └─ logs/backups/config
+
+Clients (LAN / Tailscale)
+  ├─ PocketNode Agent   (owner/admin)
+  ├─ PocketNode Client  (users)
+  └─ PocketNode Web     (browser)</div>
+        </div>
+      </section>
+
+      <section id="apps">
+        <h2>Two apps, one server</h2>
+        <p class="section-lead">Administration and file management are separated by design.</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>PocketNode Agent</h3>
+            <p>For the owner and administrators.</p>
+            <ul>
+              <li>Dashboard with real server/storage status</li>
+              <li>User and device management</li>
+              <li>Storage, backups, and logs</li>
+              <li>Network info and QR pairing</li>
+              <li>Server settings</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>PocketNode Client</h3>
+            <p>For everyday file use.</p>
+            <ul>
+              <li>Upload, download, organize files</li>
+              <li>Search, sort, recent, starred</li>
+              <li>Shared with me / shared by me</li>
+              <li>Profile, quota, sessions</li>
+              <li>Clean mobile-first experience</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="docs">
+        <h2>Documentation</h2>
+        <p class="section-lead">Practical guides for setup, use, and administration.</p>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Getting Started</h3>
+            <p>Install Termux, configure storage, start the backend, create the owner account, and connect your first client.</p>
+            <p style="margin-top:12px;"><span class="muted">See <code>docs/getting-started.md</code></span></p>
+          </div>
+          <div class="card">
+            <h3>User & Admin Guides</h3>
+            <p>Day-to-day file management for users, and server/user/storage management for owners and admins.</p>
+            <p style="margin-top:12px;"><span class="muted">See <code>docs/user-guide.md</code> and <code>docs/admin-guide.md</code></span></p>
+          </div>
+          <div class="card">
+            <h3>Security & Troubleshooting</h3>
+            <p>Honest security notes, network guidance, and fixes for common Termux/Android issues.</p>
+            <p style="margin-top:12px;"><span class="muted">See <code>docs/security.md</code> and <code>docs/troubleshooting.md</code></span></p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Honest by design</h2>
+        <p class="section-lead">PocketNode is built for private self-hosting. It does not pretend to be something it is not.</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>What it is</h3>
+            <ul>
+              <li>A self-hosted personal NAS/private cloud</li>
+              <li>Real file storage on your own Android phone</li>
+              <li>Local-first, with optional private remote access via Tailscale</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>What to expect</h3>
+            <ul>
+              <li>Android may limit background uptime (battery/OEM behavior)</li>
+              <li>Public internet exposure is not the default</li>
+              <li>Use TLS for untrusted networks; treat LAN appropriately</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div><strong style="color:#111827;">PocketNode</strong> — self-hosted personal storage on hardware you own.</div>
+        <div><a href="./index.html">Open Web App</a></div>
+      </footer>
+    </div>
+  </body>
+</html>
