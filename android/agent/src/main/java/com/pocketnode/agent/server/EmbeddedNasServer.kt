@@ -743,6 +743,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             rest.firstOrNull() == "folders" -> handleFolders(socket, req, rest.drop(1))
             rest.firstOrNull() == "files" -> handleFiles(socket, req, rest.drop(1))
             rest.firstOrNull() == "transfers" -> handleTransfers(socket, req, rest.drop(1))
+            rest.firstOrNull() == "notifications" -> handleNotifications(socket, req)
             rest.firstOrNull() == "shares" -> handleShares(socket, req, rest.drop(1))
             rest.firstOrNull() == "admin" -> handleAdmin(socket, req, rest.drop(1))
             else -> err(404, "NOT_FOUND", "Endpoint not found: ${req.method} ${req.path}")
@@ -791,8 +792,13 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val user = store.userByUsername(username)
                     ?: err(401, "INVALID_CREDENTIALS", "Invalid username or password")
                 if (!user.isActive) err(403, "ACCOUNT_DISABLED", "User account is disabled")
-                if (store.lockedUntilMs(user.id) > System.currentTimeMillis()) {
+                val lockedUntil = store.lockedUntilMs(user.id)
+                if (lockedUntil > System.currentTimeMillis()) {
                     err(403, "ACCOUNT_LOCKED", "Account temporarily locked. Try again later.")
+                } else if (lockedUntil > 0L) {
+                    // Lock expired: clear stale lock/counter so the user can try again.
+                    store.clearFailedLogins(user.id)
+                    store.setSetting("__fail_${user.id}", "0")
                 }
                 if (!store.verifyPassword(body.str("password"), user.passwordHash, user.salt)) {
                     // track attempts in-memory via settings-free simple counter table reuse:
@@ -941,10 +947,14 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     val existing = store.userByUsername(newUsername)
                     if (existing != null && existing.id != target.id) err(409, "CONFLICT", "Username already exists")
                 }
+                val newPassword = body.strOrNull("password")
                 val updated = store.updateUser(
                     target.id, body.strOrNull("display_name"), newRole, body.boolOrNull("is_active"),
-                    body.longOrNull("quota_bytes"), body.strOrNull("password"), newUsername,
+                    body.longOrNull("quota_bytes"), newPassword, newUsername,
                 ) ?: err(404, "NOT_FOUND", "User not found")
+                if (!newPassword.isNullOrBlank()) {
+                    store.setSetting("__fail_${target.id}", "0")
+                }
                 writeJson(socket, 200, userDto(updated))
             }
             rest.size == 1 && req.method == "DELETE" -> {
@@ -1095,7 +1105,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     LiveTransferTracker.update(trackId, filePart.data.size.toLong(), filePart.data.size.toLong())
                     val row = storeUploadedFile(auth, tmp, filePart.filename!!, folderId, filePart.contentType)
                     LiveTransferTracker.finish(trackId, LiveTransferStatus.COMPLETED, row.sizeBytes)
-                    store.logAudit(auth.user.id, auth.device.id, "file.upload", "file", row.id, detail = row.name, ip = req.remoteIp)
+                    store.logAudit(auth.user.id, auth.device.id, "file.upload", "file", row.id, detail = "Uploaded '${row.name}'", ip = req.remoteIp)
                     writeJson(socket, 201, fileDto(row))
                 } catch (ex: Exception) {
                     LiveTransferTracker.finish(trackId, LiveTransferStatus.FAILED, errorMessage = ex.message)
@@ -1363,7 +1373,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 store.updateTransfer(transfer.id, "completed", row.id, null)
                 LiveTransferTracker.finish(transfer.id, LiveTransferStatus.COMPLETED, row.sizeBytes)
                 tmp.delete()
-                store.logAudit(auth.user.id, auth.device.id, "file.upload", "file", row.id, detail = row.name, ip = req.remoteIp)
+                store.logAudit(auth.user.id, auth.device.id, "file.upload", "file", row.id, detail = "Uploaded '${row.name}'", ip = req.remoteIp)
                 writeJson(socket, 200, fileDto(row))
             }
             else -> err(404, "NOT_FOUND", "Transfers endpoint not found")
@@ -1514,6 +1524,71 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             }
             else -> err(404, "NOT_FOUND", "Root endpoint not found")
         }
+    }
+
+    /**
+     * Real server notifications for the signed-in user, built from the audit
+     * log (same action set + visibility rules as the Python backend):
+     * your own actions, shares created for you, and activity on files/folders
+     * shared with you. Owner/admin see all server activity.
+     */
+    private fun handleNotifications(socket: Socket, req: Request) {
+        val auth = requireAuth(req)
+        val limit = (req.q("limit")?.toIntOrNull() ?: 30).coerceIn(1, 100)
+        val relevant = setOf(
+            "file.upload", "file.upload_chunked", "file.copy", "file.update", "file.trash",
+            "file.restore", "file.delete_permanent", "folder.create", "folder.update",
+            "folder.trash", "share.create", "share.revoke",
+        )
+        val titles = mapOf(
+            "file.upload" to "File uploaded",
+            "file.upload_chunked" to "File uploaded",
+            "file.copy" to "File copied",
+            "file.update" to "File updated",
+            "file.trash" to "Moved to trash",
+            "file.restore" to "File restored",
+            "file.delete_permanent" to "Deleted permanently",
+            "folder.create" to "Folder created",
+            "folder.update" to "Folder updated",
+            "folder.trash" to "Folder moved to trash",
+            "share.create" to "New share",
+            "share.revoke" to "Share revoked",
+        )
+        val myShares = store.listShares("shared_with_user_id=?", arrayOf(auth.user.id))
+        val sharedItemIds = myShares.map { it.itemId }.toSet()
+        val sharedFolderIds = myShares.filter { it.itemType == "folder" }.map { it.itemId }.toSet()
+
+        fun visible(e: NasStore.AuditRow): Boolean {
+            if (e.userId == auth.user.id) return true
+            if (isAdmin(auth.user)) return true
+            if ((e.action == "share.create" || e.action == "share.revoke") && e.targetId in sharedItemIds) return true
+            if (e.targetType == "file" && e.targetId != null) {
+                if (e.targetId in sharedItemIds) return true
+                val f = store.fileById(e.targetId)
+                if (f != null && (f.ownerId == auth.user.id || f.folderId in sharedFolderIds)) return true
+            }
+            if (e.targetType == "folder" && e.targetId in sharedItemIds) return true
+            return false
+        }
+
+        val arr = JsonArray()
+        var emitted = 0
+        for (entry in store.listAudit(200)) {
+            if (entry.action !in relevant || !visible(entry)) continue
+            val title = titles[entry.action] ?: entry.action
+            arr.add(JsonObject().apply {
+                addProperty("id", entry.id)
+                addProperty("action", entry.action)
+                addProperty("title", title)
+                addProperty("message", entry.detail?.takeIf { it.isNotBlank() } ?: title)
+                add("target_type", jstr(entry.targetType))
+                add("target_id", jstr(entry.targetId))
+                add("actor_id", jstr(entry.userId))
+                addProperty("created_at", entry.createdAt)
+            })
+            if (++emitted >= limit) break
+        }
+        writeJson(socket, 200, arr)
     }
 
     private fun handleAdmin(socket: Socket, req: Request, rest: List<String>) {

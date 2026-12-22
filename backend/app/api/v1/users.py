@@ -154,6 +154,9 @@ def update_user(
         target.quota_bytes = req.quota_bytes
     if req.password is not None:
         target.password_hash = hash_password(req.password)
+        # Password reset by admin should unlock the account.
+        target.failed_login_attempts = 0
+        target.locked_until = None
 
     log_event(
         db,

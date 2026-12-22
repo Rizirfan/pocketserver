@@ -472,7 +472,11 @@ class NasStore(context: Context) : SQLiteOpenHelper(context.applicationContext, 
             role?.let { put("role", it) }
             isActive?.let { put("is_active", if (it) 1 else 0) }
             quotaBytes?.let { put("quota_bytes", it) }
-            password?.let { val (h, s) = hashPassword(it); put("password_hash", h); put("salt", s) }
+            password?.let {
+                val (h, s) = hashPassword(it); put("password_hash", h); put("salt", s)
+                // Password reset by admin should also unlock the account.
+                put("failed_attempts", 0); put("locked_until_ms", 0L)
+            }
         }
         writableDatabase.update("users", v, "id=?", arrayOf(id))
         return userById(id)

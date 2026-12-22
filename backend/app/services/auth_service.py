@@ -210,6 +210,13 @@ def login_user(
             commit=True,
         )
         raise AuthError("Account temporarily locked. Try again later.", code="ACCOUNT_LOCKED")
+    elif locked_until and locked_until <= now:
+        # Lock expired: clear stale lock so user can sign in.
+        user.locked_until = None
+        user.failed_login_attempts = 0
+        db.add(user)
+        db.commit()
+        db.refresh(user)
 
     if not user.is_active:
         log_event(
