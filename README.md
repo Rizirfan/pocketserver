@@ -166,3 +166,11 @@ Important settings:
 ## License
 
 See repository license/history. This project is provided as-is; validate before storing important data.
+
+
+## Developer & Support
+
+- Developer: [Rizirfan](https://github.com/Rizirfan)
+- Project: https://github.com/Rizirfan/pocketserver
+- Issues / support: https://github.com/Rizirfan/pocketserver/issues
+- Releases: https://github.com/Rizirfan/pocketserver/releases
