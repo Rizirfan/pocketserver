@@ -544,378 +544,484 @@ fun FilesScreen(
     var showUploadMenu by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Search + View Controls
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = onSearch,
-                placeholder = { Text("Search files and folders", color = ClientColors.TextMuted) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted) },
-                trailingIcon = {
-                    Box {
-                        IconButton(onClick = { showSortMenu = true }) {
-                            Icon(Icons.Outlined.Tune, contentDescription = "Sort options", tint = ClientColors.TextSecondary)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ClientCanvasBrush),
+    ) {
+        val isWide = maxWidth >= 600.dp
+
+        @Composable
+        fun fileTypeStyle(mime: String, name: String): Triple<androidx.compose.ui.graphics.vector.ImageVector, Color, Color> {
+            val m = mime.lowercase()
+            val n = name.lowercase()
+            return when {
+                m.startsWith("image/") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp") ->
+                    Triple(Icons.Outlined.Image, Color(0xFF0078D4), Color(0xFFEFF6FC))
+                m.startsWith("video/") || n.endsWith(".mp4") || n.endsWith(".mkv") || n.endsWith(".mov") ->
+                    Triple(Icons.Outlined.VideoLibrary, Color(0xFF6B4EFF), Color(0xFFF3F0FF))
+                m.startsWith("audio/") || n.endsWith(".mp3") || n.endsWith(".wav") || n.endsWith(".flac") ->
+                    Triple(Icons.Outlined.AudioFile, Color(0xFFC43E1C), Color(0xFFFDF0ED))
+                m.contains("pdf") || m.contains("document") || m.contains("text") || n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx") || n.endsWith(".txt") ->
+                    Triple(Icons.Outlined.Description, Color(0xFF038387), Color(0xFFE6F4F4))
+                else -> Triple(Icons.Outlined.InsertDriveFile, ClientColors.TextSecondary, ClientColors.SurfaceMuted)
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Compact elevated Fluent command toolbar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ClientColors.Card)
+                    .padding(horizontal = if (isWide) 20.dp else 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(ClientControlShape)
+                            .background(ClientColors.SurfaceMuted)
+                            .border(1.dp, ClientColors.Border, ClientControlShape)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = state.searchQuery,
+                            onValueChange = onSearch,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = ClientColors.Ink),
+                            modifier = Modifier.weight(1f),
+                            decorationBox = { inner ->
+                                if (state.searchQuery.isEmpty()) {
+                                    Text("Search files & folders", style = MaterialTheme.typography.bodyMedium, color = ClientColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                inner()
+                            },
+                        )
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearch("") }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = ClientColors.TextMuted, modifier = Modifier.size(16.dp))
+                            }
                         }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Sort by name") },
-                                onClick = { showSortMenu = false; onToggleSort("name") },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sort by date") },
-                                onClick = { showSortMenu = false; onToggleSort("updated_at") },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sort by size") },
-                                onClick = { showSortMenu = false; onToggleSort("size") },
+                        Box {
+                            IconButton(onClick = { showSortMenu = true }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Outlined.Tune, contentDescription = "Sort", tint = ClientColors.TextSecondary, modifier = Modifier.size(18.dp))
+                            }
+                            DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(if (state.sortBy == "name") "Name (${if (state.sortOrder == "asc") "A-Z" else "Z-A"})" else "Sort by name") },
+                                    onClick = { showSortMenu = false; onToggleSort("name") },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (state.sortBy == "updated_at") "Date (${if (state.sortOrder == "asc") "Oldest" else "Newest"})" else "Sort by date") },
+                                    onClick = { showSortMenu = false; onToggleSort("updated_at") },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (state.sortBy == "size") "Size (${if (state.sortOrder == "asc") "Small" else "Large"})" else "Sort by size") },
+                                    onClick = { showSortMenu = false; onToggleSort("size") },
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(ClientControlShape)
+                            .background(ClientColors.Card)
+                            .border(1.dp, ClientColors.Border, ClientControlShape)
+                            .clickable { onToggleGrid() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            if (state.isGridView) Icons.Outlined.ViewList else Icons.Outlined.GridView,
+                            contentDescription = "Toggle View",
+                            tint = ClientColors.Action,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(ClientControlShape)
+                            .background(ClientColors.SurfaceMuted)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        val tabs = listOf(
+                            Triple("All", !state.starredOnly && !state.trashMode) { onOpenFolder(null) },
+                            Triple("Starred", state.starredOnly, onLoadStarred),
+                            Triple("Trash", state.trashMode, onLoadTrash),
+                        )
+                        tabs.forEach { (label, active, action) ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(ClientControlShape)
+                                    .background(if (active) ClientColors.Card else Color.Transparent)
+                                    .border(
+                                        width = if (active) 1.dp else 0.dp,
+                                        color = if (active) ClientColors.Border else Color.Transparent,
+                                        shape = ClientControlShape,
+                                    )
+                                    .clickable { action() }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (active) ClientColors.Action else ClientColors.TextSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    if (!state.trashMode && !state.starredOnly) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = { showCreateFolder = true },
+                                shape = ClientControlShape,
+                                colors = clientOutlinedButtonColors(),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier.height(34.dp),
+                            ) {
+                                Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New Folder", tint = ClientColors.Action, modifier = Modifier.size(16.dp))
+                                if (isWide) {
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("New", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ClientColors.Ink)
+                                }
+                            }
+                            Box {
+                                Button(
+                                    onClick = { showUploadMenu = true },
+                                    shape = ClientControlShape,
+                                    colors = clientPrimaryButtonColors(),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier.height(34.dp),
+                                ) {
+                                    Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Upload", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                }
+                                DropdownMenu(expanded = showUploadMenu, onDismissRequest = { showUploadMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Upload Files") }, onClick = { showUploadMenu = false; onUploadFiles() })
+                                    DropdownMenuItem(text = { Text("Upload Folder") }, onClick = { showUploadMenu = false; onUploadFolder() })
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!state.starredOnly && !state.trashMode && state.breadcrumbs.size > 1) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        state.breadcrumbs.forEachIndexed { index, crumb ->
+                            if (index > 0) {
+                                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(14.dp))
+                            }
+                            if (index == 0) {
+                                Icon(Icons.Outlined.Home, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(2.dp))
+                            }
+                            Text(
+                                text = crumb.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (index == state.breadcrumbs.lastIndex) ClientColors.Ink else ClientColors.Action,
+                                fontWeight = if (index == state.breadcrumbs.lastIndex) FontWeight.SemiBold else FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(ClientChipShape)
+                                    .clickable { onOpenFolder(crumb.id) }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
                             )
                         }
                     }
-                },
-                singleLine = true,
-                shape = ClientControlShape,
-                colors = clientTextFieldColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = ClientColors.Border)
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val chipColors = FilterChipDefaults.filterChipColors(
-                    containerColor = androidx.compose.ui.graphics.Color.White,
-                    labelColor = ClientColors.TextSecondary,
-                    selectedContainerColor = ClientColors.ActionSoft,
-                    selectedLabelColor = ClientColors.Action,
-                )
-                // Sort chips are a separate dimension from filters: active sort
-                // shows ink text + arrow on white, never a second blue fill.
-                val sortChipColors = FilterChipDefaults.filterChipColors(
-                    containerColor = androidx.compose.ui.graphics.Color.White,
-                    labelColor = ClientColors.TextSecondary,
-                    selectedContainerColor = ClientColors.Card,
-                    selectedLabelColor = ClientColors.Ink,
-                )
-                FilterChip(
-                    selected = !state.starredOnly && !state.trashMode,
-                    onClick = { onOpenFolder(null) },
-                    label = { Text("All", fontWeight = FontWeight.SemiBold) },
-                    shape = ClientChipShape,
-                    colors = chipColors,
-                    modifier = Modifier.height(32.dp),
-                )
-                FilterChip(
-                    selected = state.starredOnly,
-                    onClick = onLoadStarred,
-                    label = { Text("Starred", fontWeight = FontWeight.SemiBold) },
-                    shape = ClientChipShape,
-                    colors = chipColors,
-                    modifier = Modifier.height(32.dp),
-                )
-                FilterChip(
-                    selected = state.trashMode,
-                    onClick = onLoadTrash,
-                    label = { Text("Trash", fontWeight = FontWeight.SemiBold) },
-                    shape = ClientChipShape,
-                    colors = chipColors,
-                    modifier = Modifier.height(32.dp),
-                )
-                FilterChip(
-                    selected = !state.starredOnly && !state.trashMode && state.sortBy == "name",
-                    onClick = { onToggleSort("name") },
-                    label = {
-                        Text(
-                            if (state.sortBy == "name") "Name ${if (state.sortOrder == "asc") "↓" else "↑"}" else "Name",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
-                    shape = ClientChipShape,
-                    colors = sortChipColors,
-                    modifier = Modifier.height(32.dp),
-                )
-                FilterChip(
-                    selected = !state.starredOnly && !state.trashMode && state.sortBy == "updated_at",
-                    onClick = { onToggleSort("updated_at") },
-                    label = {
-                        Text(
-                            if (state.sortBy == "updated_at") "Date ${if (state.sortOrder == "asc") "↓" else "↑"}" else "Date",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
-                    shape = ClientChipShape,
-                    colors = sortChipColors,
-                    modifier = Modifier.height(32.dp),
-                )
-                IconButton(onClick = onToggleGrid) {
-                    Icon(
-                        if (state.isGridView) Icons.Outlined.ViewList else Icons.Outlined.GridView,
-                        contentDescription = "Toggle View",
-                        tint = ClientColors.TextSecondary,
+            if (state.selectedFileIds.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ClientColors.ActionSoft)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${state.selectedFileIds.size} selected", style = MaterialTheme.typography.labelLarge, color = ClientColors.Action)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = onDeleteSelected) { Text("Trash", color = ClientColors.Danger, fontWeight = FontWeight.SemiBold) }
+                        TextButton(onClick = onClearSelection) { Text("Done", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = ClientColors.ActionBorder)
+            }
+
+            if (state.folders.isNotEmpty() || state.files.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isWide) 20.dp else 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val title = when {
+                        state.trashMode -> "Trash"
+                        state.starredOnly -> "Starred"
+                        else -> state.breadcrumbs.lastOrNull()?.name ?: "My Files"
+                    }
+                    Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ClientColors.Ink)
+                    Text(
+                        "${state.folders.size + state.files.size} items",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ClientColors.TextMuted,
                     )
                 }
             }
 
-            if (!state.starredOnly && !state.trashMode) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
+            if (state.folders.isEmpty() && state.files.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                    ClientPanel(modifier = Modifier.widthIn(max = 420.dp)) {
+                        ClientEmptyState(
+                            icon = if (state.trashMode) Icons.Outlined.DeleteOutline else Icons.Outlined.FolderCopy,
+                            title = if (state.trashMode) "Trash is empty" else if (state.starredOnly) "No starred files" else "This folder is empty",
+                            subtitle = if (state.trashMode) "Deleted files appear here for recovery." else if (state.starredOnly) "Star important files to find them quickly." else "Upload files or create a folder to get started.",
+                            actionLabel = if (!state.trashMode && !state.starredOnly) "Upload Files" else null,
+                            onAction = if (!state.trashMode && !state.starredOnly) onUploadFiles else null,
+                            primaryAction = true,
+                        )
+                    }
+                }
+            } else if (state.isGridView) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 152.dp),
+                    contentPadding = PaddingValues(horizontal = if (isWide) 20.dp else 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    state.breadcrumbs.forEachIndexed { index, crumb ->
-                        if (index > 0) {
-                            Icon(
-                                Icons.Outlined.ChevronRight,
-                                contentDescription = null,
-                                tint = ClientColors.TextMuted,
-                                modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
-                            )
-                        }
-                        if (index == 0) {
-                            Icon(
-                                Icons.Outlined.Home,
-                                contentDescription = null,
-                                tint = ClientColors.TextMuted,
-                                modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
-                            )
-                            Spacer(Modifier.width(2.dp))
-                        }
-                        Text(
-                            text = crumb.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (index == state.breadcrumbs.lastIndex) ClientColors.Ink else ClientColors.Action,
-                            fontWeight = if (index == state.breadcrumbs.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
+                    items(state.folders, key = { "fd_${it.id}" }) { folder ->
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Column(
                             modifier = Modifier
-                                .clickable { onOpenFolder(crumb.id) }
-                                .padding(horizontal = 2.dp, vertical = 2.dp),
-                        )
+                                .shadow(2.dp, ClientCardShape, ambientColor = Color(0x120F172A), spotColor = Color(0x120F172A))
+                                .clip(ClientCardShape)
+                                .background(ClientColors.Card)
+                                .border(1.dp, ClientColors.Border, ClientCardShape)
+                                .clickable { onOpenFolder(folder.id) }
+                                .padding(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                ClientIconTile(
+                                    icon = Icons.Outlined.Folder,
+                                    tint = ClientColors.Action,
+                                    backgroundColor = ClientColors.ActionSoft,
+                                    size = 36.dp,
+                                    iconSize = 19.dp,
+                                )
+                                Box {
+                                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(26.dp)) {
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = "Actions", tint = ClientColors.TextMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                        DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "folder" to folder.id })
+                                        DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFolder(folder) })
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ClientColors.Ink)
+                            Text("Folder", style = MaterialTheme.typography.labelSmall, color = ClientColors.TextMuted)
+                        }
+                    }
+                    items(state.files, key = { "fl_${it.id}" }) { file ->
+                        val selected = file.id in state.selectedFileIds
+                        val (icon, tint, softBg) = fileTypeStyle(file.mimeType, file.name)
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Column(
+                            modifier = Modifier
+                                .shadow(2.dp, ClientCardShape, ambientColor = Color(0x120F172A), spotColor = Color(0x120F172A))
+                                .clip(ClientCardShape)
+                                .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
+                                .border(1.dp, if (selected) ClientColors.Action else ClientColors.Border, ClientCardShape)
+                                .clickable {
+                                    if (state.selectedFileIds.isNotEmpty()) onToggleSelect(file.id) else onOpenFile(file)
+                                }
+                                .padding(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                ClientIconTile(icon = icon, tint = tint, backgroundColor = softBg, size = 36.dp, iconSize = 19.dp)
+                                Box {
+                                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(26.dp)) {
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = ClientColors.TextMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                        if (state.trashMode) {
+                                            DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
+                                            DropdownMenuItem(text = { Text("Delete Forever", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, true) })
+                                        } else {
+                                            DropdownMenuItem(text = { Text("Select") }, onClick = { menuOpen = false; onToggleSelect(file.id) })
+                                            DropdownMenuItem(text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
+                                            DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
+                                            DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
+                                            DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
+                                            DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, false) })
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ClientColors.Ink)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.labelSmall, color = ClientColors.TextMuted)
+                                if (file.isStarred && !state.trashMode) {
+                                    Icon(Icons.Outlined.Star, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(13.dp))
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
-        HorizontalDivider(thickness = 1.dp, color = ClientColors.Border)
-
-        state.user?.let { u ->
-            if (!state.trashMode) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    ClientPanel {
-                        ClientStorageBar("Storage & Folders", u.usedBytes, u.quotaBytes)
-                    }
-                }
-            }
-        }
-
-        // Multi-select or Primary Action Bar
-        if (state.selectedFileIds.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ClientColors.ActionSoft)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${state.selectedFileIds.size} selected", fontWeight = FontWeight.SemiBold, color = ClientColors.Action)
-                Row {
-                    TextButton(onClick = onDeleteSelected) { Text("Trash", color = ClientColors.Danger) }
-                    TextButton(onClick = onClearSelection) { Text("Done") }
-                }
-            }
-        } else if (!state.trashMode && !state.starredOnly) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(
-                    onClick = { showCreateFolder = true },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    shape = ClientControlShape,
-                    colors = clientOutlinedButtonColors(),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = if (isWide) 20.dp else 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("New Folder", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    Button(
-                        onClick = { showUploadMenu = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = ClientControlShape,
-                        colors = clientPrimaryButtonColors(),
-                    ) {
-                        Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Upload File", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    }
-                    DropdownMenu(expanded = showUploadMenu, onDismissRequest = { showUploadMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Upload Files") },
-                            onClick = { showUploadMenu = false; onUploadFiles() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Upload Folder") },
-                            onClick = { showUploadMenu = false; onUploadFolder() },
-                        )
-                    }
-                }
-            }
-        }
-
-        if (state.folders.isEmpty() && state.files.isEmpty()) {
-            ClientEmptyState(
-                icon = Icons.Outlined.FolderCopy,
-                title = if (state.trashMode) "Trash is empty" else "No files here yet",
-                subtitle = if (state.trashMode) "Deleted files appear here for recovery." else "Upload or create a folder.",
-                actionLabel = if (!state.trashMode && !state.starredOnly) "+ Upload Your First File" else null,
-                onAction = if (!state.trashMode && !state.starredOnly) onUploadFiles else null,
-                primaryAction = true,
-            )
-        } else if (state.isGridView) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.folders, key = { "fd_${it.id}" }) { folder ->
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ClientColors.Card)
-                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
-                            .clickable { onOpenFolder(folder.id) }
-                            .padding(12.dp),
-                    ) {
-                        ClientIconTile(icon = Icons.Outlined.Folder)
-                        Spacer(Modifier.height(10.dp))
-                        Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                    }
-                }
-                items(state.files, key = { "fl_${it.id}" }) { file ->
-                    val selected = file.id in state.selectedFileIds
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
-                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
-                            .clickable { onOpenFile(file) }
-                            .padding(12.dp),
-                    ) {
-                        ClientIconTile(
-                            icon = Icons.Outlined.InsertDriveFile,
-                            tint = ClientColors.TextSecondary,
-                            backgroundColor = Color(0xFFF1F5F9),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
-                    }
-                }
-            }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(state.folders, key = { "fd_${it.id}" }) { folder ->
-                    var menuOpen by remember { mutableStateOf(false) }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ClientColors.Card)
-                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
-                            .clickable { onOpenFolder(folder.id) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ClientIconTile(icon = Icons.Outlined.Folder)
-                        Spacer(Modifier.width(12.dp))
-                        Text(folder.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Actions") }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Share") },
-                                    onClick = { menuOpen = false; shareTarget = "folder" to folder.id },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Move to Trash", color = ClientColors.Danger) },
-                                    onClick = { menuOpen = false; onDeleteFolder(folder) },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                items(state.files, key = { "fl_${it.id}" }) { file ->
-                    var menuOpen by remember { mutableStateOf(false) }
-                    val selected = file.id in state.selectedFileIds
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
-                            .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
-                            .clickable {
-                                if (state.selectedFileIds.isNotEmpty()) onToggleSelect(file.id) else onOpenFile(file)
-                            }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = selected, onCheckedChange = { onToggleSelect(file.id) })
-                        ClientIconTile(
-                            icon = Icons.Outlined.InsertDriveFile,
-                            tint = ClientColors.TextSecondary,
-                            backgroundColor = if (selected) ClientColors.Card else Color(0xFFF1F5F9),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                            Text(
-                                "${formatBytes(file.sizeBytes)} • ${file.mimeType.substringAfterLast('/')}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ClientColors.TextMuted,
+                    items(state.folders, key = { "fd_${it.id}" }) { folder ->
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(2.dp, ClientCardShape, ambientColor = Color(0x120F172A), spotColor = Color(0x120F172A))
+                                .clip(ClientCardShape)
+                                .background(ClientColors.Card)
+                                .border(1.dp, ClientColors.Border, ClientCardShape)
+                                .clickable { onOpenFolder(folder.id) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ClientIconTile(
+                                icon = Icons.Outlined.Folder,
+                                tint = ClientColors.Action,
+                                backgroundColor = ClientColors.ActionSoft,
+                                size = 36.dp,
+                                iconSize = 19.dp,
                             )
-                        }
-                        if (!state.trashMode) {
-                            IconButton(onClick = { onToggleStar(file) }) {
-                                Icon(
-                                    if (file.isStarred) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = "Star",
-                                    tint = if (file.isStarred) ClientColors.Action else ClientColors.TextMuted,
-                                )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ClientColors.Ink)
+                                Text("Folder", style = MaterialTheme.typography.labelSmall, color = ClientColors.TextMuted)
+                            }
+                            Box {
+                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Actions", tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "folder" to folder.id })
+                                    DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFolder(folder) })
+                                }
                             }
                         }
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                if (state.trashMode) {
-                                    DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
-                                    DropdownMenuItem(
-                                        text = { Text("Delete Forever", color = ClientColors.Danger) },
-                                        onClick = { menuOpen = false; onDeleteFile(file, true) },
+                    }
+
+                    items(state.files, key = { "fl_${it.id}" }) { file ->
+                        var menuOpen by remember { mutableStateOf(false) }
+                        val selected = file.id in state.selectedFileIds
+                        val (icon, tint, softBg) = fileTypeStyle(file.mimeType, file.name)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(2.dp, ClientCardShape, ambientColor = Color(0x120F172A), spotColor = Color(0x120F172A))
+                                .clip(ClientCardShape)
+                                .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
+                                .border(1.dp, if (selected) ClientColors.Action else ClientColors.Border, ClientCardShape)
+                                .clickable {
+                                    if (state.selectedFileIds.isNotEmpty()) onToggleSelect(file.id) else onOpenFile(file)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (state.selectedFileIds.isNotEmpty()) {
+                                Checkbox(checked = selected, onCheckedChange = { onToggleSelect(file.id) }, modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            ClientIconTile(
+                                icon = icon,
+                                tint = tint,
+                                backgroundColor = if (selected) ClientColors.Card else softBg,
+                                size = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ClientColors.Ink)
+                                Text(
+                                    "${formatBytes(file.sizeBytes)} · ${file.mimeType.substringAfterLast('/').uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ClientColors.TextMuted,
+                                )
+                            }
+                            if (!state.trashMode) {
+                                IconButton(onClick = { onToggleStar(file) }, modifier = Modifier.size(34.dp)) {
+                                    Icon(
+                                        if (file.isStarred) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = "Star",
+                                        tint = if (file.isStarred) ClientColors.Action else ClientColors.TextMuted,
+                                        modifier = Modifier.size(18.dp),
                                     )
-                                } else {
-                                    DropdownMenuItem(text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
-                                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
-                                    DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
-                                    DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
-                                    DropdownMenuItem(
-                                        text = { Text("Move to Trash", color = ClientColors.Danger) },
-                                        onClick = { menuOpen = false; onDeleteFile(file, false) },
-                                    )
+                                }
+                            }
+                            Box {
+                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    if (state.trashMode) {
+                                        DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
+                                        DropdownMenuItem(text = { Text("Delete Forever", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, true) })
+                                    } else {
+                                        DropdownMenuItem(text = { Text("Select") }, onClick = { menuOpen = false; onToggleSelect(file.id) })
+                                        DropdownMenuItem(text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
+                                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
+                                        DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
+                                        DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
+                                        DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, false) })
+                                    }
                                 }
                             }
                         }
@@ -924,7 +1030,6 @@ fun FilesScreen(
             }
         }
     }
-
     if (showCreateFolder) {
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
