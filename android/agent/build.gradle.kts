@@ -11,8 +11,8 @@ android {
         applicationId = "com.pocketnode.agent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.2.18"
+        versionCode = 24
+        versionName = "0.2.19"
     }
 
     buildTypes {
