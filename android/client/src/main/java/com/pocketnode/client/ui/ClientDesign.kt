@@ -1,15 +1,15 @@
 package com.pocketnode.client.ui
 
-import androidx.compose.animation.Animatable
-import androidx.compose.animation.FastOutSlowInEasing
-import androidx.compose.animation.LinearEasing
-import androidx.compose.animation.RepeatMode
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.tween
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,11 +154,6 @@ fun ClientSearchBar(
     onTrailingClick: (() -> Unit)? = null,
     trailingIconExpanded: Boolean = false,
 ) {
-    val trailingRotation by animateFloatAsState(
-        targetValue = if (trailingIconExpanded) 180f else 0f,
-        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
-        label = "clientSearchTrailingRot",
-    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -215,21 +210,19 @@ fun ClientSearchBar(
             if (trailingIcon != null) Spacer(Modifier.width(6.dp))
         }
         if (trailingIcon != null && onTrailingClick != null) {
-            Icon(
-                trailingIcon,
-                contentDescription = "Options",
+            // While its dropdown is open the trigger shows a ✕ (tap to cancel).
+            ClientExpandCollapseIcon(
+                expanded = trailingIconExpanded,
+                collapsedIcon = trailingIcon,
                 tint = ClientColors.TextSecondary,
-                modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer { rotationZ = trailingRotation }
-                    .clickable { onTrailingClick() },
+                modifier = Modifier.size(18.dp).clickable { onTrailingClick() },
             )
         } else if (trailingIcon != null) {
-            Icon(
-                trailingIcon,
-                contentDescription = null,
+            ClientExpandCollapseIcon(
+                expanded = trailingIconExpanded,
+                collapsedIcon = trailingIcon,
                 tint = ClientColors.TextMuted,
-                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = trailingRotation },
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -544,6 +537,7 @@ object ClientMotion {
  * Styled dropdown used by every Client menu: rounded card surface with the
  * platform popup enter/exit animation (fade + scale from the anchor).
  */
+/** Custom enterprise popup dropdown card (no default Material DropdownMenu). */
 @Composable
 fun ClientDropdownMenu(
     expanded: Boolean,
@@ -551,16 +545,29 @@ fun ClientDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    DropdownMenu(
-        expanded = expanded,
+    if (!expanded) return
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.TopEnd,
+        offset = androidx.compose.ui.unit.IntOffset(0, 8),
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        tonalElevation = 0.dp,
-        shadowElevation = 10.dp,
-        containerColor = ClientColors.Card,
-        content = content,
-    )
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        Column(
+            modifier = modifier
+                .widthIn(min = 210.dp, max = 260.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    ambientColor = Color(0x1F0F172A),
+                    spotColor = Color(0x260F172A),
+                )
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White)
+                .border(1.dp, ClientColors.Border, RoundedCornerShape(12.dp))
+                .padding(vertical = 6.dp),
+            content = content,
+        )
+    }
 }
 
 /**
@@ -602,7 +609,62 @@ fun ClientMenuItem(
     )
 }
 
-/** Chevron that rotates from pointing right (collapsed) to down (expanded). */
+/**
+ * Dropdown/expand trigger icon with two states:
+ *  - collapsed: [collapsedIcon] (chevron, ⋮, tune, +, gear, …)
+ *  - expanded: a ✕ cross — tapping it again cancels/closes the dropdown.
+ *
+ * The swap is animated: the collapsed icon rotates/scales/fades out while
+ * the cross rotates/scales/fades in, driven by a single progress value so
+ * reversing mid-animation stays smooth. Used by every dropdown trigger in
+ * the Client app for a consistent open/cancel affordance.
+ *
+ * [modifier] should carry the desired size (the icons fill it).
+ */
+@Composable
+fun ClientExpandCollapseIcon(
+    expanded: Boolean,
+    collapsedIcon: ImageVector,
+    modifier: Modifier = Modifier,
+    tint: Color = ClientColors.TextSecondary,
+    closeIcon: ImageVector = Icons.Outlined.Close,
+) {
+    val progress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
+        label = "clientExpandCollapse",
+    )
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = collapsedIcon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = 1f - progress
+                val s = 1f - progress * 0.35f
+                scaleX = s
+                scaleY = s
+            },
+        )
+        Icon(
+            imageVector = closeIcon,
+            contentDescription = "Cancel",
+            tint = tint,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = progress
+                rotationZ = (1f - progress) * -90f
+                val s = 0.6f + progress * 0.4f
+                scaleX = s
+                scaleY = s
+            },
+        )
+    }
+}
+
+/**
+ * Profile/section row chevron: points right when collapsed and morphs into
+ * a ✕ (tap again to cancel) when its section is expanded.
+ */
 @Composable
 fun ClientChevron(
     expanded: Boolean,
@@ -610,22 +672,18 @@ fun ClientChevron(
     tint: Color = ClientColors.TextMuted,
     size: Dp = 18.dp,
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
-        label = "clientChevron",
-    )
-    Icon(
-        imageVector = Icons.Outlined.ChevronRight,
-        contentDescription = null,
+    ClientExpandCollapseIcon(
+        expanded = expanded,
+        collapsedIcon = Icons.Outlined.KeyboardArrowDown,
+        modifier = modifier.size(size),
         tint = tint,
-        modifier = modifier.size(size).graphicsLayer { rotationZ = rotation },
     )
 }
 
 /**
- * Overflow (⋮ / ⋯) trigger that rotates and tints while its menu is open,
- * so the button visibly reflects the menu state.
+ * Overflow (⋮ / ⋯) menu trigger. While its menu is open the dots morph
+ * into a ✕ so the button itself reads as "tap to cancel", and it tints
+ * with the app action color.
  */
 @Composable
 fun ClientOverflowButton(
@@ -636,22 +694,17 @@ fun ClientOverflowButton(
     buttonSize: Dp = 30.dp,
     iconSize: Dp = 18.dp,
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
-        label = "clientOverflowRot",
-    )
     val tint by animateColorAsState(
         targetValue = if (expanded) ClientColors.Action else ClientColors.TextMuted,
         animationSpec = tween(180),
         label = "clientOverflowTint",
     )
     IconButton(onClick = onClick, modifier = modifier.size(buttonSize)) {
-        Icon(
-            imageVector = if (horizontal) Icons.Outlined.MoreHoriz else Icons.Outlined.MoreVert,
-            contentDescription = "More actions",
+        ClientExpandCollapseIcon(
+            expanded = expanded,
+            collapsedIcon = if (horizontal) Icons.Outlined.MoreHoriz else Icons.Outlined.MoreVert,
+            modifier = Modifier.size(iconSize),
             tint = tint,
-            modifier = Modifier.size(iconSize).graphicsLayer { rotationZ = rotation },
         )
     }
 }

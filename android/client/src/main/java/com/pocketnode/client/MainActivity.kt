@@ -9,10 +9,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateDpAsState
-import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -365,6 +365,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         onClearCache = vm::clearLocalCache,
                         onOpenTransfers = { showTransfersScreen = true },
                         onSignOut = vm::signOut,
+                        onNotificationsOpened = vm::markNotificationsRead,
                     )
                 }
             }

@@ -1,13 +1,14 @@
 package com.pocketnode.client.ui
 
-import androidx.compose.animation.Animatable
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.FastOutSlowInEasing
-import androidx.compose.animation.LinearEasing
-import androidx.compose.animation.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -17,7 +18,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.tween
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketnode.client.transfers.TransferSpeedTracker
+import kotlinx.coroutines.delay
 import com.pocketnode.core.network.cache.LocalTransferEntity
 import com.pocketnode.core.network.models.FileDto
 import com.pocketnode.core.network.models.FolderDto
@@ -99,6 +102,26 @@ fun HomeScreen(
 
         @Composable
         fun HeaderAndSearch() {
+            // Minimal status: a small online dot + label, plus a small refresh
+            // button that reconnects to the Agent server (the old chip's
+            // down-arrow did nothing, so it was removed).
+            var refreshing by remember { mutableStateOf(false) }
+            LaunchedEffect(refreshing) {
+                if (refreshing) {
+                    delay(1000)
+                    refreshing = false
+                }
+            }
+            val spinTransition = rememberInfiniteTransition(label = "homeRefreshSpin")
+            val spinAngle by spinTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 900, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "homeRefreshAngle",
+            )
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -106,48 +129,49 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        modifier = Modifier
-                            .clip(ClientChipShape)
-                            .background(ClientColors.Card)
-                            .border(1.dp, ClientColors.Border, ClientChipShape)
-                            .clickable { onRefresh() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Outlined.Dns, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(15.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (state.serverOnline) ClientColors.Success else ClientColors.Danger),
+                        )
                         Text(
-                            if (state.serverOnline) "PocketNode · Private Cloud" else "PocketNode · Offline",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = ClientColors.Ink,
+                            if (state.serverOnline) "Online" else "Offline",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (state.serverOnline) ClientColors.Ink else ClientColors.Danger,
                             maxLines = 1,
                         )
-                        // Arrow spins while a refresh is running, rests pointing down otherwise.
-                        val spinTransition = rememberInfiniteTransition(label = "homeRefreshSpin")
-                        val spinAngle by spinTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(durationMillis = 900, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart,
-                            ),
-                            label = "homeRefreshAngle",
-                        )
-                        Icon(
-                            Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = ClientColors.TextSecondary,
-                            modifier = Modifier.size(16.dp).graphicsLayer {
-                                rotationZ = if (state.busy) spinAngle else 0f
-                            },
-                        )
+                        Spacer(Modifier.width(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(ClientColors.ActionSoft)
+                                .clickable(enabled = !refreshing) {
+                                    refreshing = true
+                                    onRefresh()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = "Refresh connection to Agent server",
+                                tint = ClientColors.Action,
+                                modifier = Modifier.size(15.dp).graphicsLayer {
+                                    rotationZ = if (refreshing) spinAngle else 0f
+                                },
+                            )
+                        }
                     }
                     Box {
                         IconButton(onClick = onOpenTransfers, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Outlined.Notifications, contentDescription = "Transfers", tint = ClientColors.Ink, modifier = Modifier.size(21.dp))
                         }
-                        if (activeTransfers.isNotEmpty()) {
+                        if (activeTransfers.isNotEmpty() || state.unreadNotifications > 0) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -556,7 +580,7 @@ fun FilesScreen(
                             if (active) ClientColors.Action else ClientColors.TextSecondary,
                             tween(200), label = "filesTabColor_$label",
                         )
-                        val underlineWidth by androidx.compose.animation.animateDpAsState(
+                        val underlineWidth by animateDpAsState(
                             targetValue = if (active) 48.dp else 0.dp,
                             animationSpec = tween(280, easing = FastOutSlowInEasing),
                             label = "filesTabUnderline_$label",
@@ -875,11 +899,6 @@ fun FilesScreen(
                     .align(Alignment.BottomEnd)
                     .padding(end = 18.dp, bottom = 18.dp),
             ) {
-                val fabRotation by animateFloatAsState(
-                    targetValue = if (showFabMenu) 45f else 0f,
-                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                    label = "fabIconRotation",
-                )
                 FloatingActionButton(
                     onClick = { showFabMenu = true },
                     shape = CircleShape,
@@ -887,10 +906,12 @@ fun FilesScreen(
                     contentColor = Color.White,
                     modifier = Modifier.size(54.dp),
                 ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = "Add",
-                        modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = fabRotation },
+                    ClientExpandCollapseIcon(
+                        expanded = showFabMenu,
+                        collapsedIcon = Icons.Filled.Add,
+                        closeIcon = Icons.Filled.Close,
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
                     )
                 }
                 ClientDropdownMenu(expanded = showFabMenu, onDismissRequest = { showFabMenu = false }) {
@@ -1230,17 +1251,12 @@ fun RecentScreen(
             ) {
                 ClientPageTitle("Recent")
                 Box {
-                    val modeRotation by animateFloatAsState(
-                        targetValue = if (showModeMenu) 180f else 0f,
-                        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
-                        label = "recentModeRotation",
-                    )
                     IconButton(onClick = { showModeMenu = true }, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            Icons.Outlined.SwapVert,
-                            contentDescription = "Filter",
+                        ClientExpandCollapseIcon(
+                            expanded = showModeMenu,
+                            collapsedIcon = Icons.Outlined.SwapVert,
                             tint = ClientColors.Ink,
-                            modifier = Modifier.size(21.dp).graphicsLayer { rotationZ = modeRotation },
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                     ClientDropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
@@ -1384,15 +1400,28 @@ private fun FileActionDropdown(
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    ClientDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        ClientMenuItem(index = 0, text = { Text("Open") }, onClick = { onDismiss(); onOpen() })
-        ClientMenuItem(index = 1, text = { Text("Download") }, onClick = { onDismiss(); onDownload() })
-        ClientMenuItem(index = 2, text = { Text(if (file.isStarred) "Unstar" else "Star") }, onClick = { onDismiss(); onToggleStar() })
-        ClientMenuItem(index = 3, text = { Text("Rename") }, onClick = { onDismiss(); onRename() })
-        ClientMenuItem(index = 4, text = { Text("Duplicate") }, onClick = { onDismiss(); onDuplicate() })
-        ClientMenuItem(index = 5, text = { Text("Share") }, onClick = { onDismiss(); onShare() })
-        ClientMenuItem(index = 6, text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { onDismiss(); onDelete() })
-    }
+    PocketDropdownCard(
+        expanded = expanded,
+        onDismiss = onDismiss,
+        headerTitle = file.name,
+        headerSubtitle = "${file.mimeType.substringAfterLast('/').uppercase()} · ${formatBytes(file.sizeBytes)}",
+        actions = listOf(
+            DropdownCardAction("Open", Icons.Outlined.Visibility, "Preview file", onClick = onOpen),
+            DropdownCardAction("Download", Icons.Outlined.Download, "Save offline", Color(0xFF0E8A7E), Color(0xFFE6F6F4), onClick = onDownload),
+            DropdownCardAction(
+                if (file.isStarred) "Unstar" else "Star",
+                if (file.isStarred) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                if (file.isStarred) "Remove favorite" else "Pin to Starred",
+                Color(0xFFD97706),
+                Color(0xFFFEF3C7),
+                onClick = onToggleStar,
+            ),
+            DropdownCardAction("Rename", Icons.Outlined.Edit, "Change file name", Color(0xFF475569), Color(0xFFF1F4F9), dividerBefore = true, onClick = onRename),
+            DropdownCardAction("Duplicate", Icons.Outlined.ContentCopy, "Create a copy", Color(0xFF475569), Color(0xFFF1F4F9), onClick = onDuplicate),
+            DropdownCardAction("Share", Icons.Outlined.Share, "Grant user access", Color(0xFF2557D6), Color(0xFFEEF3FD), onClick = onShare),
+            DropdownCardAction("Move to Trash", Icons.Outlined.DeleteOutline, "Recoverable in Trash", isDestructive = true, dividerBefore = true, onClick = onDelete),
+        ),
+    )
 }
 
 @Composable
@@ -1587,11 +1616,13 @@ fun ProfileScreen(
     onClearCache: () -> Unit,
     onOpenTransfers: () -> Unit,
     onSignOut: () -> Unit,
+    onNotificationsOpened: () -> Unit = {},
 ) {
     var currentPwd by remember { mutableStateOf("") }
     var newPwd by remember { mutableStateOf("") }
     var showPasswordSection by remember { mutableStateOf(false) }
     var showDevicesSection by remember { mutableStateOf(false) }
+    var showNotificationsSection by remember { mutableStateOf(false) }
 
     val u = state.user
     val displayName = (u?.displayName?.ifBlank { u.username } ?: "PocketNode User").replaceFirstChar { it.uppercase() }
@@ -1611,17 +1642,12 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ClientPageTitle("Profile")
-            val gearRotation by animateFloatAsState(
-                targetValue = if (showPasswordSection) 90f else 0f,
-                animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
-                label = "profileGearRotation",
-            )
-            IconButton(onClick = { showPasswordSection = !showPasswordSection }, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = "Settings",
+            IconButton(onClick = { showPasswordSection = !showPasswordSection }, modifier = Modifier.size(48.dp)) {
+                ClientExpandCollapseIcon(
+                    expanded = showPasswordSection,
+                    collapsedIcon = Icons.Outlined.KeyboardArrowDown,
                     tint = ClientColors.Ink,
-                    modifier = Modifier.size(21.dp).graphicsLayer { rotationZ = gearRotation },
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
@@ -1757,6 +1783,59 @@ fun ProfileScreen(
                                 TextButton(onClick = { onRevokeSession(s.id) }) {
                                     Text("Revoke", color = ClientColors.Danger, fontSize = 12.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
+            ProfileMenuRow(
+                Icons.Outlined.Notifications,
+                "Notifications",
+                if (state.unreadNotifications > 0) "${state.unreadNotifications} new update(s)"
+                else "${state.notifications.size} server update(s)",
+                expanded = showNotificationsSection,
+            ) {
+                showNotificationsSection = !showNotificationsSection
+                if (showNotificationsSection) onNotificationsOpened()
+            }
+            AnimatedVisibility(
+                visible = showNotificationsSection,
+                enter = expandVertically(tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ClientColors.Background)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (state.notifications.isEmpty()) {
+                        Text(
+                            "No notifications yet. Uploads, shares and server updates will appear here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ClientColors.TextMuted,
+                        )
+                    } else {
+                        state.notifications.take(20).forEachIndexed { idx, note ->
+                            if (idx > 0) HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
+                            Column {
+                                Text(
+                                    note.title,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = ClientColors.Ink,
+                                )
+                                Text(
+                                    note.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ClientColors.TextSecondary,
+                                )
+                                Text(
+                                    note.createdAt.replace("T", " ").take(16),
+                                    fontSize = 11.sp,
+                                    color = ClientColors.TextMuted,
+                                )
                             }
                         }
                     }
