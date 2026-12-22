@@ -662,7 +662,7 @@ fun ServerScreen(
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onHealthCheck,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(6.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text("Run API Health Check")
@@ -707,7 +707,7 @@ fun ServerScreen(
                             }
                         }
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text("Allow PocketNode Files Access")
@@ -1095,7 +1095,7 @@ fun StorageScreen(
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { onSaveSetting("sd_card_path", sdPathInput.trim()) },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(6.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text("Save SD Card Path")

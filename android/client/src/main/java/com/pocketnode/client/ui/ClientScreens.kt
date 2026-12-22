@@ -478,7 +478,7 @@ fun FilesScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val chipColors = FilterChipDefaults.filterChipColors(
-                    containerColor = ClientColors.Card,
+                    containerColor = androidx.compose.ui.graphics.Color.White,
                     labelColor = ClientColors.TextSecondary,
                     selectedContainerColor = ClientColors.ActionSoft,
                     selectedLabelColor = ClientColors.Action,
@@ -486,7 +486,7 @@ fun FilesScreen(
                 // Sort chips are a separate dimension from filters: active sort
                 // shows ink text + arrow on white, never a second blue fill.
                 val sortChipColors = FilterChipDefaults.filterChipColors(
-                    containerColor = ClientColors.Card,
+                    containerColor = androidx.compose.ui.graphics.Color.White,
                     labelColor = ClientColors.TextSecondary,
                     selectedContainerColor = ClientColors.Card,
                     selectedLabelColor = ClientColors.Ink,
@@ -815,8 +815,10 @@ fun FilesScreen(
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateFolder = false },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = ClientColors.Card,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
             title = { Text("New Folder") },
             text = {
                 OutlinedTextField(
@@ -840,8 +842,10 @@ fun FilesScreen(
         var newName by remember(target.id) { mutableStateOf(target.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = ClientColors.Card,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
             title = { Text("Rename File") },
             text = {
                 OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true)
@@ -860,8 +864,10 @@ fun FilesScreen(
         var permission by remember { mutableStateOf("read") }
         AlertDialog(
             onDismissRequest = { shareTarget = null },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = ClientColors.Card,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
             title = { Text("Share $itemType") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

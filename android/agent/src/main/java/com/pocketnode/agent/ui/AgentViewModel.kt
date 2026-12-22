@@ -544,12 +544,21 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateUserQuotaAndRole(userId: String, role: String, quotaGb: Long) {
+        updateUserAccount(userId = userId, role = role, quotaGb = quotaGb)
+    }
+
+    fun updateUserAccount(userId: String, username: String? = null, password: String? = null, role: String? = null, quotaGb: Long? = null) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     factory.createApi().updateUser(
                         userId,
-                        UserUpdateDto(role = role, quotaBytes = quotaGb * 1024L * 1024L * 1024L),
+                        UserUpdateDto(
+                            username = username?.trim()?.takeIf { it.isNotBlank() },
+                            password = password?.takeIf { it.isNotBlank() },
+                            role = role,
+                            quotaBytes = quotaGb?.let { it * 1024L * 1024L * 1024L },
+                        ),
                     )
                 }
                 _ui.value = _ui.value.copy(feedbackMessage = "User updated.")

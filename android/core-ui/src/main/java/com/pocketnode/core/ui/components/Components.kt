@@ -141,16 +141,19 @@ fun SectionHeader(
     }
 }
 
-/** Neutral snackbar: light surface, clear text — used by both apps' scaffolds. */
+/** Clean white enterprise snackbar with black text and subtle hairline border. */
 @Composable
 fun PocketSnackbarHost(hostState: SnackbarHostState) {
     SnackbarHost(hostState = hostState) { data ->
         Snackbar(
             snackbarData = data,
-            containerColor = PocketColors.InkBlack,
-            contentColor = Color.White,
-            actionColor = Color(0xFF60B2F5),
+            containerColor = Color.White,
+            contentColor = Color.Black,
+            actionColor = PocketColors.PrimaryBlue,
             shape = RoundedCornerShape(6.dp),
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .border(1.dp, PocketColors.BorderGrey, RoundedCornerShape(6.dp)),
         )
     }
 }
@@ -297,10 +300,12 @@ fun ConfirmActionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(16.dp),
-        containerColor = PocketColors.SurfaceWhite,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        text = { Text(message, style = MaterialTheme.typography.bodyMedium) },
+        shape = RoundedCornerShape(8.dp),
+        containerColor = Color.White,
+        titleContentColor = Color.Black,
+        textContentColor = Color.Black,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium, color = Color.Black) },
+        text = { Text(message, style = MaterialTheme.typography.bodyMedium, color = Color.Black) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(

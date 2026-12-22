@@ -151,7 +151,7 @@ fun AgentAuthScreen(
             OutlinedButton(
                 onClick = onCheckServer,
                 enabled = !state.checkingServer && !state.startingServer,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(6.dp),
                 modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Check Connection")

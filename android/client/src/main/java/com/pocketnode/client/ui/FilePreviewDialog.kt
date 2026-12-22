@@ -209,7 +209,7 @@ fun FilePreviewDialog(
                                     }
                                     runCatching { context.startActivity(Intent.createChooser(intent, "Open with")) }
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(42.dp),
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null)

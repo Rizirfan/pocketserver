@@ -50,16 +50,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object PocketAlertColors {
-    val PrimaryBlue = Color(0xFF2563EB)
+    val PrimaryBlue = Color(0xFF0078D4)
     val CriticalRed = Color(0xFFDC2626)
     val WarningAmber = Color(0xFFD97706)
     val SuccessGreen = Color(0xFF16A34A)
     val SurfaceWhite = Color(0xFFFFFFFF)
-    val SurfaceSubtle = Color(0xFFF8FAFC)
-    val SurfaceMuted = Color(0xFFF1F5F9)
-    val Border = Color(0xFFE2E8F0)
-    val TextPrimary = Color(0xFF1E293B)
-    val TextSecondary = Color(0xFF475569)
+    val SurfaceSubtle = Color(0xFFFFFFFF)
+    val SurfaceMuted = Color(0xFFF3F2F1)
+    val Border = Color(0xFFE1DFDD)
+    val TextPrimary = Color(0xFF000000)
+    val TextSecondary = Color(0xFF201F1E)
     val CriticalSurface = Color(0xFFFEF2F2)
     val CriticalBorder = Color(0xFFFECACA)
     val WarningSurface = Color(0xFFFFFBEB)
@@ -101,7 +101,7 @@ fun PocketAlertCard(
     actionsStackedEnd: Boolean = true,
 ) {
     val style = alertStyle(variant, icon)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier.fillMaxWidth().clip(shape).background(style.surface).border(BorderStroke(1.dp, style.border), shape).padding(16.dp),
         verticalAlignment = Alignment.Top,
@@ -134,9 +134,9 @@ fun PocketAlertCard(
                     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                         if (primaryAction != null) {
                             if (primaryActionOutlined) {
-                                OutlinedButton(onClick = primaryAction.onClick, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, style.accent), colors = ButtonDefaults.outlinedButtonColors(contentColor = style.accent)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
+                                OutlinedButton(onClick = primaryAction.onClick, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, style.accent), colors = ButtonDefaults.outlinedButtonColors(contentColor = style.accent)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
                             } else {
-                                Button(onClick = primaryAction.onClick, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = style.accent, contentColor = Color.White)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
+                                Button(onClick = primaryAction.onClick, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(6.dp), colors = ButtonDefaults.buttonColors(containerColor = style.accent, contentColor = Color.White)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
                             }
                         }
                         if (secondaryAction != null) {
@@ -167,7 +167,7 @@ fun PocketActionCard(
     primaryOutlined: Boolean = false,
     primaryColor: Color = PocketAlertColors.PrimaryBlue,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = modifier.fillMaxWidth().clip(shape).background(PocketAlertColors.SurfaceWhite).border(BorderStroke(1.dp, PocketAlertColors.Border), shape).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -181,9 +181,9 @@ fun PocketActionCard(
         Text(message, color = PocketAlertColors.TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         if (primaryOutlined) {
-            OutlinedButton(onClick = primaryAction.onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, PocketAlertColors.Border), colors = ButtonDefaults.outlinedButtonColors(contentColor = PocketAlertColors.TextPrimary)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
+            OutlinedButton(onClick = primaryAction.onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, PocketAlertColors.Border), colors = ButtonDefaults.outlinedButtonColors(contentColor = PocketAlertColors.TextPrimary)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
         } else {
-            Button(onClick = primaryAction.onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = primaryColor, contentColor = Color.White)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
+            Button(onClick = primaryAction.onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(6.dp), colors = ButtonDefaults.buttonColors(containerColor = primaryColor, contentColor = Color.White)) { Text(primaryAction.label, fontWeight = FontWeight.SemiBold) }
         }
         if (secondaryAction != null) {
             Spacer(Modifier.height(4.dp))
@@ -202,7 +202,7 @@ fun PocketStatusBanner(
     icon: ImageVector? = null,
 ) {
     val style = alertStyle(variant, icon)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier.fillMaxWidth().clip(shape).background(style.surface).border(BorderStroke(1.dp, style.border), shape).padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -241,8 +241,8 @@ fun PocketConfirmBottomSheet(
             Text(message, color = PocketAlertColors.TextSecondary, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(24.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Button(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = PocketAlertColors.PrimaryBlue, contentColor = Color.White)) { Text(dismissLabel, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-                OutlinedButton(onClick = onConfirm, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, if (destructive) PocketAlertColors.CriticalRed else PocketAlertColors.Border), colors = ButtonDefaults.outlinedButtonColors(contentColor = if (destructive) PocketAlertColors.CriticalRed else PocketAlertColors.TextPrimary)) { Text(confirmLabel, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                Button(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(6.dp), colors = ButtonDefaults.buttonColors(containerColor = PocketAlertColors.PrimaryBlue, contentColor = Color.White)) { Text(dismissLabel, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                OutlinedButton(onClick = onConfirm, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, if (destructive) PocketAlertColors.CriticalRed else PocketAlertColors.Border), colors = ButtonDefaults.outlinedButtonColors(contentColor = if (destructive) PocketAlertColors.CriticalRed else PocketAlertColors.TextPrimary)) { Text(confirmLabel, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
         }
     }
@@ -302,7 +302,7 @@ fun AutoBackupActionCard(onTurnOn: () -> Unit, onNotNow: () -> Unit, modifier: M
 
 @Composable
 fun NewNodeFoundActionCard(ip: String = "192.168.1.142", onConnect: () -> Unit, onIgnore: () -> Unit, modifier: Modifier = Modifier) {
-    PocketActionCard(title = "New PocketNode Found on Wi-Fi", message = "IP: $ip · Strong Signal", icon = Icons.Outlined.Router, iconTint = Color(0xFF0F766E), primaryAction = PocketAlertAction("Connect to Node", onConnect), secondaryAction = PocketAlertAction("Ignore", onIgnore), modifier = modifier)
+    PocketActionCard(title = "New PocketNode Found on Wi-Fi", message = "IP: $ip ï¿½ Strong Signal", icon = Icons.Outlined.Router, iconTint = Color(0xFF0F766E), primaryAction = PocketAlertAction("Connect to Node", onConnect), secondaryAction = PocketAlertAction("Ignore", onIgnore), modifier = modifier)
 }
 
 @Composable

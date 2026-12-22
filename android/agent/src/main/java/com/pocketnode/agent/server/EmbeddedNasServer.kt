@@ -936,9 +936,14 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 if (target.role == "owner" && newRole != null && newRole != "owner") {
                     err(403, "FORBIDDEN", "Owner role cannot be changed")
                 }
+                val newUsername = body.strOrNull("username")?.trim()?.lowercase()
+                if (!newUsername.isNullOrBlank() && newUsername != target.username) {
+                    val existing = store.userByUsername(newUsername)
+                    if (existing != null && existing.id != target.id) err(409, "CONFLICT", "Username already exists")
+                }
                 val updated = store.updateUser(
                     target.id, body.strOrNull("display_name"), newRole, body.boolOrNull("is_active"),
-                    body.longOrNull("quota_bytes"), body.strOrNull("password"),
+                    body.longOrNull("quota_bytes"), body.strOrNull("password"), newUsername,
                 ) ?: err(404, "NOT_FOUND", "User not found")
                 writeJson(socket, 200, userDto(updated))
             }

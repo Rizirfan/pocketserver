@@ -164,8 +164,10 @@ fun RootFilesScreen(
     deleteTarget?.let { entry ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = AgentColors.Card,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
             title = { Text("Delete ${entry.name}?") },
             text = {
                 Text(
@@ -262,8 +264,10 @@ private fun NamePromptDialog(
     var text by remember(title, initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(12.dp),
-        containerColor = AgentColors.Card,
+        shape = RoundedCornerShape(8.dp),
+        containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -297,8 +301,10 @@ private fun RootPreviewDialog(file: File, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(12.dp),
-        containerColor = AgentColors.Card,
+        shape = RoundedCornerShape(8.dp),
+        containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
         title = { Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {

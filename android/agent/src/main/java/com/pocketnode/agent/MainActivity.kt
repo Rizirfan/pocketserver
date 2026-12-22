@@ -263,7 +263,7 @@ fun PocketNodeAgentApp(
                     state = state,
                     onCreateUser = vm::createUser,
                     onToggleUserActive = vm::toggleUserActive,
-                    onUpdateUserQuotaRole = vm::updateUserQuotaAndRole,
+                    onUpdateUserAccount = vm::updateUserAccount,
                     onDeleteUser = vm::deleteUser,
                     onRevokeDevice = vm::revokeDevice,
                     onAuthorizeDevice = vm::authorizeDevice,

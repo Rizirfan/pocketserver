@@ -122,6 +122,13 @@ def update_user(
     if req.role == "owner" and auth.user.role != "owner":
         raise ForbiddenError("Admin cannot promote a user to owner")
 
+    if req.username is not None:
+        new_username = req.username.strip()
+        if new_username != target.username:
+            existing = db.scalar(select(User).where(User.username == new_username, User.id != target.id))
+            if existing is not None:
+                raise ConflictError("Username already exists", code="USERNAME_TAKEN")
+            target.username = new_username
     if req.display_name is not None:
         target.display_name = req.display_name.strip()
     if req.email is not None:

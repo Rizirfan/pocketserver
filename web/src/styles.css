@@ -84,7 +84,7 @@ textarea {
   gap: 10px;
   width: 100%;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-2);
@@ -141,7 +141,7 @@ textarea {
 .panel {
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(226, 232, 240, 0.95);
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 18px;
   box-shadow: var(--shadow);
 }
@@ -167,7 +167,7 @@ textarea {
   justify-content: center;
   gap: 6px;
   padding: 9px 14px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--white);
   color: var(--ink);
@@ -208,7 +208,7 @@ textarea {
 .input {
   width: 100%;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.96);
   color: var(--ink);
@@ -316,7 +316,7 @@ textarea {
 
 .file-tile {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
   padding: 14px;
   background: rgba(255, 255, 255, 0.96);
   cursor: pointer;
@@ -337,7 +337,7 @@ textarea {
   color: var(--muted);
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -357,7 +357,7 @@ textarea {
   min-width: 150px;
   background: #ffffff;
   border: 1px solid #dbe3ef;
-  border-radius: 12px;
+  border-radius: 6px;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
   padding: 6px;
   z-index: 30;
@@ -371,7 +371,7 @@ textarea {
   background: transparent;
   text-align: left;
   padding: 10px 10px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 13px;
   color: var(--ink);
   cursor: pointer;
@@ -420,7 +420,7 @@ textarea {
 .modal {
   background: var(--white);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 6px;
   max-width: 820px;
   width: 100%;
   max-height: 90vh;
@@ -437,7 +437,7 @@ textarea {
 
 .dropzone {
   border: 1px dashed #cbd5e1;
-  border-radius: 12px;
+  border-radius: 6px;
   padding: 18px;
   text-align: center;
   color: var(--muted);
@@ -558,7 +558,7 @@ textarea {
     order: 3;
     padding: 10px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 6px;
     background: rgba(255,255,255,0.96);
     box-shadow: var(--shadow);
   }
@@ -570,7 +570,7 @@ textarea {
 
   .panel {
     padding: 14px;
-    border-radius: 12px;
+    border-radius: 6px;
     overflow-x: auto;
   }
 
@@ -609,7 +609,7 @@ textarea {
 
   .modal {
     max-height: 92vh;
-    border-radius: 14px;
+    border-radius: 6px;
   }
 
   .auth-box {

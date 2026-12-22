@@ -16,6 +16,7 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    username: str | None = Field(default=None, min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
     display_name: str | None = Field(default=None, max_length=128)
     email: str | None = Field(default=None, max_length=255)
     role: Literal["owner", "admin", "user"] | None = None

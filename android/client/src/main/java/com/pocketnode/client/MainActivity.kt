@@ -328,8 +328,10 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
     if (showScanner) {
         AlertDialog(
             onDismissRequest = { showScanner = false },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = ClientColors.Card,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
             title = { Text("Scan PocketNode QR") },
             text = {
                 Column {

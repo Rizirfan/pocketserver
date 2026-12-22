@@ -29,7 +29,7 @@ fun MoreScreen(
     state: AgentUiState,
     onCreateUser: (String, String, String, String, Long) -> Unit,
     onToggleUserActive: (UserDto) -> Unit,
-    onUpdateUserQuotaRole: (String, String, Long) -> Unit,
+    onUpdateUserAccount: (String, String?, String?, String?, Long?) -> Unit,
     onDeleteUser: (String) -> Unit,
     onRevokeDevice: (String) -> Unit,
     onAuthorizeDevice: (String) -> Unit,
@@ -49,7 +49,7 @@ fun MoreScreen(
             onBack = { section = MoreSection.MENU },
             onCreateUser = onCreateUser,
             onToggleUserActive = onToggleUserActive,
-            onUpdateUserQuotaRole = onUpdateUserQuotaRole,
+            onUpdateUserAccount = onUpdateUserAccount,
             onDeleteUser = onDeleteUser,
         )
         MoreSection.DEVICES_AUDIT -> DevicesAndAuditScreen(
@@ -139,7 +139,7 @@ private fun MoreMenu(
 
         OutlinedButton(
             onClick = onSignOut,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(6.dp),
             modifier = Modifier.fillMaxWidth().height(40.dp),
         ) {
             Text("Sign Out of Agent", color = AgentColors.Danger)
@@ -153,7 +153,7 @@ private fun UsersManagementScreen(
     onBack: () -> Unit,
     onCreateUser: (String, String, String, String, Long) -> Unit,
     onToggleUserActive: (UserDto) -> Unit,
-    onUpdateUserQuotaRole: (String, String, Long) -> Unit,
+    onUpdateUserAccount: (String, String?, String?, String?, Long?) -> Unit,
     onDeleteUser: (String) -> Unit,
 ) {
     var showCreate by remember { mutableStateOf(false) }
@@ -221,8 +221,10 @@ private fun UsersManagementScreen(
 
         AlertDialog(
             onDismissRequest = { showCreate = false },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = AgentColors.Card,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            titleContentColor = androidx.compose.ui.graphics.Color.Black,
+            textContentColor = androidx.compose.ui.graphics.Color.Black,
             title = { Text("Create User Account") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -263,6 +265,8 @@ private fun UsersManagementScreen(
     }
 
     editingUser?.let { target ->
+        var username by remember(target.id) { mutableStateOf(target.username) }
+        var password by remember(target.id) { mutableStateOf("") }
         var role by remember(target.id) { mutableStateOf(target.role) }
         var quotaGb by remember(target.id) {
             mutableStateOf((target.quotaBytes / (1024L * 1024L * 1024L)).toString())
@@ -271,9 +275,22 @@ private fun UsersManagementScreen(
             onDismissRequest = { editingUser = null },
             shape = RoundedCornerShape(12.dp),
             containerColor = AgentColors.Card,
-            title = { Text("Edit ${target.username}") },
+            title = { Text("Edit user") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = { Text("Username") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("New password (leave blank to keep)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                    )
                     OutlinedTextField(
                         value = quotaGb,
                         onValueChange = { quotaGb = it.filter(Char::isDigit) },
@@ -284,12 +301,19 @@ private fun UsersManagementScreen(
                         FilterChip(selected = role == "user", onClick = { role = "user" }, label = { Text("User") })
                         FilterChip(selected = role == "admin", onClick = { role = "admin" }, label = { Text("Admin") })
                     }
+                    Text("Leave password blank to keep the current password.", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onUpdateUserQuotaRole(target.id, role, quotaGb.toLongOrNull() ?: 10L)
+                        onUpdateUserAccount(
+                            target.id,
+                            username.trim().takeIf { it != target.username },
+                            password.takeIf { it.isNotBlank() },
+                            role.takeIf { it != target.role },
+                            quotaGb.toLongOrNull(),
+                        )
                         editingUser = null
                     }
                 ) { Text("Save") }
@@ -429,7 +453,7 @@ private fun SettingsScreen(
                     }
                     runCatching { context.startActivity(intent) }
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(6.dp),
                 modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
                 Text("Request Battery Exemption")

@@ -53,7 +53,7 @@ fun ClientAuthScreen(
     if (showScanner) {
         AlertDialog(
             onDismissRequest = { showScanner = false },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(8.dp),
             containerColor = PocketColors.SurfaceWhite,
             title = { Text("Scan PocketNode QR") },
             text = {
@@ -166,7 +166,7 @@ fun ClientAuthScreen(
                 Button(
                     onClick = { onSignIn(username, password) },
                     enabled = !state.busy && serverInput.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
                     Text(if (state.busy) "Signing in..." else "Sign In", fontWeight = FontWeight.SemiBold)
@@ -192,7 +192,7 @@ fun ClientAuthScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { cameraLauncher.launch(Manifest.permission.CAMERA) },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
                     Text("Scan QR Code", fontWeight = FontWeight.SemiBold)
@@ -215,7 +215,7 @@ fun ClientAuthScreen(
                 Button(
                     onClick = { onQrPair(qrPayload) },
                     enabled = !state.busy && qrPayload.isNotBlank(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
                     Text(if (state.busy) "Connecting..." else "Connect", fontWeight = FontWeight.SemiBold)

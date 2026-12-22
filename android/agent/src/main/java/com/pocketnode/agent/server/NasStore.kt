@@ -463,10 +463,11 @@ class NasStore(context: Context) : SQLiteOpenHelper(context.applicationContext, 
 
     @Synchronized
     fun updateUser(
-        id: String, displayName: String?, role: String?, isActive: Boolean?, quotaBytes: Long?, password: String?,
+        id: String, displayName: String?, role: String?, isActive: Boolean?, quotaBytes: Long?, password: String?, username: String? = null,
     ): UserRow? {
         val v = ContentValues().apply {
             put("updated_at", nowIso())
+            username?.let { put("username", it) }
             displayName?.let { put("display_name", it) }
             role?.let { put("role", it) }
             isActive?.let { put("is_active", if (it) 1 else 0) }

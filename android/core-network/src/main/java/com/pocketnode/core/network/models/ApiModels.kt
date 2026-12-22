@@ -124,6 +124,7 @@ data class UserCreateDto(
 )
 
 data class UserUpdateDto(
+    val username: String? = null,
     @SerializedName("display_name") val displayName: String? = null,
     val role: String? = null,
     @SerializedName("is_active") val isActive: Boolean? = null,
