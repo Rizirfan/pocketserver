@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -60,11 +62,11 @@ object ClientColors {
     val WarningBg = Color(0xFFFFF4CE)
 }
 
-val ClientCardShape = RoundedCornerShape(8.dp)
+val ClientCardShape = RoundedCornerShape(10.dp)
 val ClientControlShape = RoundedCornerShape(6.dp)
 val ClientChipShape = RoundedCornerShape(4.dp)
 
-/** Flat white card: 12dp radius, 1px border, 16dp padding. No elevation/gradient. */
+/** Modern elevated Fluent 2 surface card with subtle ambient shadow and hairline border. */
 @Composable
 fun ClientPanel(
     modifier: Modifier = Modifier,
@@ -73,13 +75,37 @@ fun ClientPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 3.dp,
+                shape = ClientCardShape,
+                ambientColor = Color(0x140F172A),
+                spotColor = Color(0x140F172A),
+            )
             .clip(ClientCardShape)
             .background(ClientColors.Card)
             .border(1.dp, ClientColors.Border, ClientCardShape)
-            .padding(12.dp),
+            .padding(14.dp),
         content = content,
     )
 }
+
+/** Soft layered Fluent canvas gradient giving cards natural visual depth. */
+val ClientCanvasBrush: Brush = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFFEDF2F9),
+        Color(0xFFF4F6FA),
+        Color(0xFFF8F9FB),
+    ),
+)
+
+/** Subtle blue-to-white hero card gradient for the workspace summary. */
+val ClientHeroBrush: Brush = Brush.linearGradient(
+    colors = listOf(
+        Color(0xFFFFFFFF),
+        Color(0xFFF3F8FE),
+        Color(0xFFE8F2FC),
+    ),
+)
 
 /** Static status text badge — soft tint, no dot. */
 @Composable

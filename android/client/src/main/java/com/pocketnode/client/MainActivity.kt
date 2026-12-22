@@ -206,15 +206,24 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                 ) {
                     ClientTab.entries.forEach { tab ->
                         val selected = !showTransfersScreen && currentTab == tab
-                        // Active tab: solid primary-blue icon + label, no pill background.
                         val fg = if (selected) ClientColors.Action else ClientColors.TextSecondary
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .clip(ClientControlShape)
+                                .background(if (selected) ClientColors.ActionSoft else Color.Transparent)
                                 .clickable { showTransfersScreen = false; currentTab = tab }
                                 .padding(vertical = 6.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(if (selected) 20.dp else 0.dp)
+                                    .height(2.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (selected) ClientColors.Action else Color.Transparent),
+                            )
+                            Spacer(Modifier.height(3.dp))
                             Icon(
                                 if (selected) tab.filledIcon else tab.icon,
                                 contentDescription = tab.label,
