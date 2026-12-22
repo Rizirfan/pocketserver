@@ -42,54 +42,61 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketnode.core.ui.components.BadgeTone
 import com.pocketnode.core.ui.components.formatBytes
+import com.pocketnode.core.ui.theme.PocketThemeState
 import kotlin.math.roundToInt
 
 /** Enterprise Cloud design tokens matching the redesigned 5-screen Client UI. */
 object ClientColors {
-    val Ink = Color(0xFF111827)
-    val Action = Color(0xFF2557D6)
-    val ActionDark = Color(0xFF1D44B8)
-    val ActionSoft = Color(0xFFEEF3FD)
-    val ActionBorder = Color(0xFFD6E2FA)
-    val Accent = Color(0xFF0E8A7E)
-    val AccentSoft = Color(0xFFE6F6F4)
-    val Purple = Color(0xFF7C3AED)
-    val PurpleSoft = Color(0xFFF3EEFF)
-    val Amber = Color(0xFFD97706)
-    val AmberSoft = Color(0xFFFEF3C7)
-    val PdfRed = Color(0xFFD9383A)
-    val PdfRedSoft = Color(0xFFFDECEC)
-    val ExcelGreen = Color(0xFF15803D)
-    val ExcelGreenSoft = Color(0xFFE7F6EC)
-    val PptOrange = Color(0xFFEA580C)
-    val PptOrangeSoft = Color(0xFFFFF0E6)
-    val Background = Color(0xFFF7F9FC)
-    val Card = Color(0xFFFFFFFF)
-    val Border = Color(0xFFE5E9F0)
-    val Divider = Color(0xFFEEF1F5)
-    val SurfaceMuted = Color(0xFFF1F4F9)
-    val TextSecondary = Color(0xFF64748B)
-    val TextMuted = Color(0xFF94A3B8)
-    val Danger = Color(0xFFDC2626)
-    val DangerBg = Color(0xFFFEF2F2)
-    val DangerBorder = Color(0xFFFECACA)
-    val Success = Color(0xFF15803D)
-    val SuccessBg = Color(0xFFDCFCE7)
-    val Warning = Color(0xFFB45309)
-    val WarningBg = Color(0xFFFEF3C7)
+    val Ink: Color get() = if (PocketThemeState.isDark) Color(0xFFF2F5FA) else Color(0xFF111827)
+    val Action: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2557D6)
+    val ActionDark: Color get() = if (PocketThemeState.isDark) Color(0xFF3D6FE0) else Color(0xFF1D44B8)
+    val ActionSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEEF3FD)
+    val ActionBorder: Color get() = if (PocketThemeState.isDark) Color(0xFF2C3E63) else Color(0xFFD6E2FA)
+    val Accent: Color get() = if (PocketThemeState.isDark) Color(0xFF2DD4BF) else Color(0xFF0E8A7E)
+    val AccentSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF0E3532) else Color(0xFFE6F6F4)
+    val Purple: Color get() = if (PocketThemeState.isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
+    val PurpleSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF2A1A4E) else Color(0xFFF3EEFF)
+    val Amber: Color get() = if (PocketThemeState.isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    val AmberSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF453206) else Color(0xFFFEF3C7)
+    val PdfRed: Color get() = if (PocketThemeState.isDark) Color(0xFFF87171) else Color(0xFFD9383A)
+    val PdfRedSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF450A0A) else Color(0xFFFDECEC)
+    val ExcelGreen: Color get() = if (PocketThemeState.isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val ExcelGreenSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF14532D) else Color(0xFFE7F6EC)
+    val PptOrange: Color get() = if (PocketThemeState.isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+    val PptOrangeSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF431407) else Color(0xFFFFF0E6)
+    val Background: Color get() = if (PocketThemeState.isDark) Color(0xFF141922) else Color(0xFFF7F9FC)
+    val Card: Color get() = if (PocketThemeState.isDark) Color(0xFF202736) else Color(0xFFFFFFFF)
+    val Border: Color get() = if (PocketThemeState.isDark) Color(0xFF36415A) else Color(0xFFE5E9F0)
+    val Divider: Color get() = if (PocketThemeState.isDark) Color(0xFF2C3547) else Color(0xFFEEF1F5)
+    val SurfaceMuted: Color get() = if (PocketThemeState.isDark) Color(0xFF28303F) else Color(0xFFF1F4F9)
+    val TextSecondary: Color get() = if (PocketThemeState.isDark) Color(0xFFB9C4D6) else Color(0xFF64748B)
+    val TextMuted: Color get() = if (PocketThemeState.isDark) Color(0xFF9AA7BB) else Color(0xFF94A3B8)
+    val Danger: Color get() = if (PocketThemeState.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+    val DangerBg: Color get() = if (PocketThemeState.isDark) Color(0xFF450A0A) else Color(0xFFFEF2F2)
+    val DangerBorder: Color get() = if (PocketThemeState.isDark) Color(0xFF7F1D1D) else Color(0xFFFECACA)
+    val Success: Color get() = if (PocketThemeState.isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val SuccessBg: Color get() = if (PocketThemeState.isDark) Color(0xFF14532D) else Color(0xFFDCFCE7)
+    val Warning: Color get() = if (PocketThemeState.isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+    val WarningBg: Color get() = if (PocketThemeState.isDark) Color(0xFF453206) else Color(0xFFFEF3C7)
 }
 
 val ClientCardShape = RoundedCornerShape(12.dp)
 val ClientControlShape = RoundedCornerShape(8.dp)
 val ClientChipShape = RoundedCornerShape(6.dp)
 
-val ClientCanvasBrush: Brush = Brush.verticalGradient(
-    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFC), Color(0xFFF4F6FA)),
-)
+val ClientCanvasBrush: Brush
+    get() = if (PocketThemeState.isDark) {
+        Brush.verticalGradient(colors = listOf(Color(0xFF1C2333), Color(0xFF171C26), Color(0xFF141922)))
+    } else {
+        Brush.verticalGradient(colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFC), Color(0xFFF4F6FA)))
+    }
 
-val ClientHeroBrush: Brush = Brush.linearGradient(
-    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF5F8FE)),
-)
+val ClientHeroBrush: Brush
+    get() = if (PocketThemeState.isDark) {
+        Brush.linearGradient(colors = listOf(Color(0xFF202736), Color(0xFF1A2130)))
+    } else {
+        Brush.linearGradient(colors = listOf(Color(0xFFFFFFFF), Color(0xFFF5F8FE)))
+    }
 
 /** Clean enterprise white card with subtle shadow and hairline border. */
 @Composable

@@ -164,6 +164,9 @@ interface PocketNodeApi {
     @DELETE("api/v1/shares/{shareId}")
     suspend fun revokeShare(@Path("shareId") shareId: String): Response<Unit>
 
+    @GET("api/v1/notifications")
+    suspend fun notifications(@Query("limit") limit: Int = 30): List<NotificationDto>
+
     @GET("api/v1/admin/monitor")
     suspend fun adminMonitor(): AdminMonitorDto
 

@@ -1,62 +1,59 @@
-# Troubleshooting
+# Troubleshooting & Error Reference
 
-## Backend won't start
+Complete guide to common errors across **PocketNode Agent**, **PocketNode Client**, **PocketNode Web**, and **builds**.
 
-- **Port already in use:** change `POCKETNODE_PORT` in `.env` or stop the conflicting process.
-- **Missing deps:** re-run `pip install -r requirements.txt` inside the venv.
-- **Bad .env:** check for invalid values (paths, integers).
-- **Check logs:** `PocketNode_Storage/logs/pocketnode.log`.
+## Server & Network Errors
 
-## Can't connect from another device
+| Error / Symptom | Likely Cause | Fix |
+| --- | --- | --- |
+| **NAS server offline / won't start** | Port `8443` already used by another app | Change the port in **Agent → Server → Runtime Policy** (e.g. `8444`), save, and tap **Start NAS**. |
+| **Embedded server did not respond yet** | Slow startup or blocked socket | Check **Agent → Server → Live Console (Agent/Backend logs)** and tap **Health Check**. |
+| **Client can't connect from another phone** | Using `127.0.0.1` or different Wi-Fi | Connect both phones to the **same Wi-Fi**. Use the server phone's LAN IP (e.g. `http://192.168.1.50:8443`) shown in **Agent → Network**. |
+| **No pairing QR yet** | Server phone is not connected to Wi-Fi | Connect the server phone to Wi-Fi first; loopback addresses only work on the server phone itself. |
+| **Router/AP isolation blocks access** | Guest Wi-Fi blocks peer-to-peer traffic | Disable client/AP isolation on your router or switch to a private home network / Tailscale. |
+| **Tailscale connected but unreachable** | Wrong IP or tailnet mismatch | Use the `100.x.y.z` Tailscale IP, confirm both devices are in the same tailnet, and check `http://<ip>:8443/health`. |
+| **Server stops when phone sleeps** | Aggressive OEM battery killing | Open **Agent → More → NAS Settings**, disable battery optimization for PocketNode Agent, and enable **Start on device boot**. |
 
-- Confirm both devices are on the same Wi‑Fi/LAN.
-- Use the server phone's LAN IP, not `127.0.0.1`.
-- Make sure the server is bound to `0.0.0.0`.
-- Check firewall/router isolation (some Wi‑Fi networks block client-to-client traffic).
-- Verify the port: `http://<ip>:8443/health` should return JSON.
+## Auth, Session & Permission Errors
 
-## Login fails / locked out
+| Error / Symptom | Likely Cause | Fix |
+| --- | --- | --- |
+| **Session expired or device revoked** | Refresh token expired or admin revoked device | Sign in again or scan a fresh pairing QR from **Agent → Network**. |
+| **Invalid username or password** | Typo or wrong account | Use the **eye-icon toggle** to verify your password; check username casing. |
+| **Account locked out** | Repeated failed login attempts | Wait for `POCKETNODE_LOCKOUT_MINUTES` to expire or reset via Owner/Admin. |
+| **Requires Owner or Admin role** | Signing into Agent with a `user` role | Use the owner/admin account in Agent; regular users must use **PocketNode Client**. |
+| **Setup already completed** | Calling bootstrap when an owner already exists | Sign in with the existing owner account. |
+| **403 Forbidden on Root Files** | Client/user trying to access admin endpoints | Root filesystem browsing is restricted strictly to **PocketNode Agent** (`owner`/`admin`). |
 
-- After repeated failures the account may be temporarily locked (`POCKETNODE_LOCKOUT_MINUTES`).
-- Wait for lockout to expire or reset via an owner/admin action (if available) / database recovery.
+## File, Upload & Download Errors
 
-## "Setup already completed" / can't bootstrap
+| Error / Symptom | Likely Cause | Fix |
+| --- | --- | --- |
+| **Quota exceeded** | User reached assigned storage quota | Delete unused files/empty Trash or increase quota in **Agent → More → Users & Quotas**. |
+| **413 PAYLOAD_TOO_LARGE** | Single multipart upload over 512 MB | Use chunked transfer upload (automatic in the Client app). |
+| **SHA-256 mismatch** | File corrupted during transit | Retry upload on a stable Wi-Fi connection. |
+| **Stored file missing on disk** | File moved/deleted externally | Refresh metadata or restore from the latest backup in **Agent → Storage**. |
+| **SD card not detected** | Wrong mount path or unmounted card | Verify the device-specific SD path in **Agent → Storage → External SD Path**. |
 
-Bootstrap only works when no users exist. If you need to reset a test install, stop the server and remove the storage root (this deletes data) or use a fresh `POCKETNODE_ROOT`.
+## Widget & Theme Issues
 
-## Upload fails
+| Symptom | Fix |
+| --- | --- |
+| **Widget not pinning on Home Screen** | Some launchers block programmatic pinning. Long-press your Home Screen → **Widgets** → **PocketNode Agent** → drag 2×2 or 4×2 widget. |
+| **Widget shows stale numbers** | Tap **Refresh** on the 4×2 widget or **Refresh All Placed Widgets** inside **Agent → More → Home Screen Widgets**. |
+| **Theme stays light/dark after changing** | Update to **v0.5.3+**, which syncs `ThemeManager` directly with `PocketThemeState` and tracks system dark mode for **Default**. |
 
-- **Quota exceeded:** reduce usage or increase quota.
-- **No space on device:** free storage on the phone/SD card.
-- **Permission denied:** ensure Termux has storage permission and the configured root is writable.
-- **Large file on unstable network:** retry on stable Wi‑Fi.
+## Build & Developer Errors
 
-## SD card not detected
+| Error | Fix |
+| --- | --- |
+| **Gradle `JAVA_HOME` invalid** | Point `JAVA_HOME` to a valid JDK 17 installation (e.g. Eclipse Adoptium `jdk-17`). |
+| **AGP 9.0.1 plugin not found** | Use **Gradle 9.4.1+** rather than Gradle 8.x. |
+| **`git dubious ownership`** | Run `git config --global --add safe.directory "<repo-path>"` (or pass `-c safe.directory="*"`). |
 
-- Set `POCKETNODE_SD_ROOT` to the correct device-specific path.
-- Confirm the SD card is mounted and writable.
-- Android OEMs vary; test the exact path on the device.
+## Where to Check Logs
 
-## Server stops when phone sleeps
-
-- Disable battery optimization for Termux.
-- Use Termux wake lock where appropriate.
-- Some OEMs aggressively kill background apps; test your device and configure auto-start if available.
-
-## Tailscale connected but app can't reach server
-
-- Confirm you're using the phone's Tailscale IP (100.x.y.z).
-- Ensure Tailscale is active on both devices and the same tailnet.
-- Confirm backend is running and listening on the expected port.
-
-## Database/storage corruption after crash
-
-- Restart the backend; SQLite WAL mode helps recovery.
-- Restore from the latest backup if needed.
-- Avoid force-killing the process during writes when possible.
-
-## Where to look
-
-- Backend logs: `<POCKETNODE_ROOT>/logs/pocketnode.log`
-- Health endpoint: `/health` or `/api/v1/health`
-- Admin audit logs: `/api/v1/admin/audit-logs` (owner/admin)
+- **Agent App**: **Server → Live Console** (switch between **Backend** and **Agent** logs)
+- **Live Health Endpoint**: `http://<server-ip>:8443/health`
+- **Audit Logs**: **Agent → More → Devices & Audit Logs**
+- **Python Backend Logs**: `<POCKETNODE_ROOT>/logs/pocketnode.log`

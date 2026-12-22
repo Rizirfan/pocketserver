@@ -1,6 +1,5 @@
 package com.pocketnode.client.ui
 
-import android.content.Intent
 import android.graphics.Bitmap
 import android.widget.VideoView
 import android.graphics.pdf.PdfRenderer
@@ -26,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.pocketnode.core.network.models.FileDto
@@ -38,6 +36,7 @@ import com.pocketnode.core.ui.theme.PocketColors
 import com.pocketnode.core.ui.theme.PocketGradients
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.core.content.FileProvider
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +47,7 @@ fun FilePreviewDialog(
     loading: Boolean,
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
+    onNoExternalHandler: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var showInfo by remember { mutableStateOf(false) }
@@ -73,6 +73,17 @@ fun FilePreviewDialog(
                     actions = {
                         TextButton(onClick = { showInfo = !showInfo }) {
                             Text(if (showInfo) "Preview" else "Info")
+                        }
+                        IconButton(
+                            onClick = {
+                                val f = localFile
+                                if (f != null && !ExternalFileOpener.open(context, f, ExternalFileOpener.effectiveMime(file))) {
+                                    onNoExternalHandler()
+                                }
+                            },
+                            enabled = localFile != null,
+                        ) {
+                            Icon(Icons.Outlined.OpenInNew, contentDescription = "Open in default app")
                         }
                         IconButton(onClick = onDownload) {
                             Icon(Icons.Outlined.Download, contentDescription = "Download")
@@ -128,19 +139,51 @@ fun FilePreviewDialog(
                     return@Box
                 }
 
-                val mime = file.mimeType.lowercase()
-                val lowerName = file.name.lowercase()
                 when {
-                    mime.startsWith("image/") -> {
-                        AsyncImage(
-                            model = localFile,
-                            contentDescription = file.name,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    ExternalFileOpener.isImage(file) -> {
+                        var imageFailed by remember(file.id) { mutableStateOf(false) }
+                        // Unrenderable images (e.g. HEIC) go straight to the default gallery.
+                        LaunchedEffect(imageFailed) {
+                            if (imageFailed &&
+                                ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))
+                            ) {
+                                onDismiss()
+                            }
+                        }
+                        if (imageFailed) {
+                            FlatPanel(modifier = Modifier.align(Alignment.Center)) {
+                                Text("Couldn't display this image here", style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "Opening in your default gallery app…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = PocketColors.TextSecondary,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        if (!ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                            onNoExternalHandler()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                                ) {
+                                    Icon(Icons.Outlined.OpenInNew, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Open in default app")
+                                }
+                            }
+                        } else {
+                            AsyncImage(
+                                model = localFile,
+                                contentDescription = file.name,
+                                modifier = Modifier.fillMaxSize(),
+                                onError = { imageFailed = true },
+                            )
+                        }
                     }
-                    mime.startsWith("video/") || lowerName.endsWith(".mp4") || lowerName.endsWith(".webm") ||
-                        lowerName.endsWith(".mov") || lowerName.endsWith(".mkv") || lowerName.endsWith(".avi") ||
-                        lowerName.endsWith(".3gp") || lowerName.endsWith(".m4v") -> {
+                    ExternalFileOpener.isPlayableVideo(file) -> {
                         val videoUri = remember(localFile.absolutePath) {
                             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", localFile)
                         }
@@ -162,6 +205,13 @@ fun FilePreviewDialog(
                                         videoView.start()
                                         controller.show(0)
                                     }
+                                    videoView.setOnErrorListener { _, _, _ ->
+                                        // Unsupported codec/container: hand off to the default player.
+                                        if (ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                            onDismiss()
+                                        }
+                                        true
+                                    }
                                     frame.addView(
                                         videoView,
                                         android.widget.FrameLayout.LayoutParams(
@@ -175,6 +225,9 @@ fun FilePreviewDialog(
                                     .fillMaxWidth()
                                     .weight(1f)
                                     .background(androidx.compose.ui.graphics.Color.Black),
+                                onRelease = { frame ->
+                                    (frame.getChildAt(0) as? VideoView)?.stopPlayback()
+                                },
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -184,12 +237,30 @@ fun FilePreviewDialog(
                             )
                         }
                     }
+                    ExternalFileOpener.isPdf(file) -> {
+                        PdfPagesView(
+                            file = localFile,
+                            onOpenExternal = {
+                                if (!ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                    onNoExternalHandler()
+                                }
+                            },
+                        )
+                    }
                     else -> {
+                        // Documents/audio/unsupported containers: open straight
+                        // away in the default app (this panel only remains if
+                        // no app can handle the file).
+                        LaunchedEffect(localFile.absolutePath) {
+                            if (ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                onDismiss()
+                            }
+                        }
                         FlatPanel(modifier = Modifier.align(Alignment.Center)) {
-                            Text("Preview not available in-app", style = MaterialTheme.typography.titleMedium)
+                            Text("Opening in default app…", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Documents and other file types can be opened with an external app.",
+                                "This file type opens in your default viewer app.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = PocketColors.TextSecondary,
                             )
@@ -198,23 +269,16 @@ fun FilePreviewDialog(
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = {
-                                    val uri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        localFile,
-                                    )
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, file.mimeType.ifBlank { "*/*" })
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    if (!ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                        onNoExternalHandler()
                                     }
-                                    runCatching { context.startActivity(Intent.createChooser(intent, "Open with")) }
                                 },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(42.dp),
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Open with external app")
+                                Text("Open in default app")
                             }
                         }
                     }
@@ -225,8 +289,9 @@ fun FilePreviewDialog(
 }
 
 @Composable
-private fun PdfPagesView(file: File) {
+private fun PdfPagesView(file: File, onOpenExternal: () -> Unit = {}) {
     var pages by remember(file.absolutePath) { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var loaded by remember(file.absolutePath) { mutableStateOf(false) }
     LaunchedEffect(file.absolutePath) {
         pages = withContext(Dispatchers.IO) {
             val result = mutableListOf<Bitmap>()
@@ -251,6 +316,28 @@ private fun PdfPagesView(file: File) {
             }
             result
         }
+        loaded = true
+    }
+
+    if (loaded && pages.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Couldn't render this PDF here", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onOpenExternal,
+                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+            ) {
+                Icon(Icons.Outlined.OpenInNew, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Open in default app")
+            }
+        }
+        return
     }
 
     Column(

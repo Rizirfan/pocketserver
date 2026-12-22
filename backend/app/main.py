@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import admin, auth, devices, files, folders, shares, transfers, users
+from app.api.v1 import admin, auth, devices, files, folders, notifications, shares, transfers, users
 from app.core.config import get_settings
 from app.core.logging_config import configure_logging
 from app.database.init_db import init_db_schema
@@ -61,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(transfers.router, prefix=api_prefix)
     app.include_router(shares.router, prefix=api_prefix)
     app.include_router(admin.router, prefix=api_prefix)
+    app.include_router(notifications.router, prefix=api_prefix)
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(_request: Request, exc: Exception):

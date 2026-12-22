@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
+import com.pocketnode.client.notifications.ClientNotifications
 import com.pocketnode.client.transfers.TransferWorker
 import com.pocketnode.core.network.api.ApiErrors
 import com.pocketnode.core.network.api.PocketNodeClientFactory
@@ -55,6 +56,9 @@ data class ClientUiState(
     val sharedByMe: List<ShareDto> = emptyList(),
     val sessions: List<SessionDto> = emptyList(),
     val cacheSizeBytes: Long = 0L,
+    /** Real server notifications (newest first) from /notifications. */
+    val notifications: List<NotificationDto> = emptyList(),
+    val unreadNotifications: Int = 0,
 
     val previewFile: FileDto? = null,
     val previewLocalFile: File? = null,
@@ -84,6 +88,10 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     val ui: StateFlow<ClientUiState> = _ui
 
     private var pollJob: kotlinx.coroutines.Job? = null
+
+    /** Server notification ids already surfaced to the user (dedupe across polls). */
+    private val seenNotificationIds = mutableSetOf<String>()
+    private var notificationsBaselineDone = false
 
 
     init {
@@ -136,6 +144,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 kotlinx.coroutines.delay(20_000L)
                 if (!store.isSignedIn()) break
+                checkNotifications()
                 refreshUserQuota()
                 val s = _ui.value
                 if (!s.trashMode && !s.starredOnly && s.searchQuery.isBlank() && s.selectedFileIds.isEmpty()) {
@@ -148,6 +157,65 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     private fun stopPolling() {
         pollJob?.cancel()
         pollJob = null
+    }
+
+    /**
+     * Fetch real server notifications. New entries are posted as system
+     * notifications and immediately auto-refresh the client (quota, recent,
+     * shares) so server-side updates — e.g. a file uploaded from the Agent
+     * or web app — show up here without waiting for a manual refresh.
+     * The first fetch only establishes the baseline (no notification spam
+     * for history).
+     */
+    private fun checkNotifications() {
+        if (!store.isSignedIn()) return
+        viewModelScope.launch {
+            val items = runCatching {
+                withContext(Dispatchers.IO) { factory.createApi().notifications(limit = 30) }
+            }.getOrNull() ?: return@launch
+
+            _ui.value = _ui.value.copy(notifications = items)
+
+            if (!notificationsBaselineDone) {
+                notificationsBaselineDone = true
+                seenNotificationIds.addAll(items.map { it.id })
+                return@launch
+            }
+
+            val fresh = items.filter { it.id !in seenNotificationIds }
+            if (fresh.isEmpty()) return@launch
+            seenNotificationIds.addAll(items.map { it.id })
+            // Bound memory: keep only ids from the latest fetch window.
+            if (seenNotificationIds.size > 200) {
+                seenNotificationIds.retainAll(items.map { it.id }.toSet())
+            }
+
+            _ui.value = _ui.value.copy(unreadNotifications = _ui.value.unreadNotifications + fresh.size)
+
+            // System notifications (cap per poll to avoid floods).
+            val ctx = getApplication<Application>()
+            fresh.take(3).forEach { note ->
+                ClientNotifications.postUpdate(
+                    context = ctx,
+                    id = 3000 + (note.id.hashCode() and 0x3FFF),
+                    title = note.title,
+                    body = note.message,
+                )
+            }
+
+            // Auto-update the client from the notification.
+            refreshUserQuota()
+            loadRecent(_ui.value.recentMode)
+            if (fresh.any { it.action.startsWith("share.") }) {
+                loadShares()
+            }
+        }
+    }
+
+    fun markNotificationsRead() {
+        if (_ui.value.unreadNotifications != 0) {
+            _ui.value = _ui.value.copy(unreadNotifications = 0)
+        }
     }
 
     fun clearMessages() {
@@ -276,6 +344,8 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             } catch (_: Exception) {
             }
             stopPolling()
+            seenNotificationIds.clear()
+            notificationsBaselineDone = false
             store.clearSession()
             _ui.value = ClientUiState(isSignedIn = false, serverUrl = store.serverUrl)
         }
@@ -299,6 +369,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             loadRecent(_ui.value.recentMode)
             loadShares()
             loadSessions()
+            checkNotifications()
         }
     }
 
@@ -615,23 +686,46 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
         _ui.value = _ui.value.copy(previewFile = file, previewLocalFile = null, previewLoading = true)
         viewModelScope.launch {
             try {
-                val previewDir = File(getApplication<Application>().cacheDir, "previews").apply { mkdirs() }
-                val target = File(previewDir, "${file.id}_${file.name}")
-                if (!target.exists() || target.length() != file.sizeBytes) {
-                    withContext(Dispatchers.IO) {
-                        val resp = factory.createApi().downloadFile(file.id, inline = true)
-                        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code()}")
-                        resp.body()?.byteStream()?.use { input ->
-                            FileOutputStream(target).use { out -> input.copyTo(out) }
-                        }
+                val target = withContext(Dispatchers.IO) { localCopyOf(file) }
+                recomputeCacheSize()
+                // Types the in-app preview can't render (documents, audio,
+                // MKV/AVI…) go straight to the system default app — no
+                // dialog, no chooser. If no app can open it, fall through
+                // to the preview dialog's fallback panel.
+                if (!ExternalFileOpener.isPreviewableInApp(file)) {
+                    val opened = ExternalFileOpener.open(
+                        getApplication<Application>(),
+                        target,
+                        ExternalFileOpener.effectiveMime(file),
+                    )
+                    if (opened) {
+                        _ui.value = _ui.value.copy(previewFile = null, previewLocalFile = null, previewLoading = false)
+                        return@launch
                     }
                 }
-                recomputeCacheSize()
                 _ui.value = _ui.value.copy(previewLocalFile = target, previewLoading = false)
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(previewLoading = false, errorMessage = "Preview failed: ${ex.message}")
             }
         }
+    }
+
+    /** Downloads (or reuses from the preview cache) a local copy of [file]. */
+    private suspend fun localCopyOf(file: FileDto): File {
+        val previewDir = File(getApplication<Application>().cacheDir, "previews").apply { mkdirs() }
+        val target = File(previewDir, "${file.id}_${file.name}")
+        if (!target.exists() || target.length() != file.sizeBytes) {
+            val resp = factory.createApi().downloadFile(file.id, inline = true)
+            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code()}")
+            resp.body()?.byteStream()?.use { input ->
+                FileOutputStream(target).use { out -> input.copyTo(out) }
+            }
+        }
+        return target
+    }
+
+    fun showErrorMessage(message: String) {
+        _ui.value = _ui.value.copy(errorMessage = message)
     }
 
     fun closePreview() {

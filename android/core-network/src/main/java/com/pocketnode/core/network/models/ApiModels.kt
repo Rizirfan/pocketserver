@@ -260,6 +260,18 @@ data class TransferChunkAckDto(
     val status: String,
 )
 
+/** One real server notification (from the server audit activity feed). */
+data class NotificationDto(
+    val id: String,
+    val action: String,
+    val title: String,
+    val message: String,
+    @SerializedName("target_type") val targetType: String? = null,
+    @SerializedName("target_id") val targetId: String? = null,
+    @SerializedName("actor_id") val actorId: String? = null,
+    @SerializedName("created_at") val createdAt: String,
+)
+
 data class HealthDto(
     val status: String,
     @SerializedName("app_name") val appName: String,

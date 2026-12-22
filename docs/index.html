@@ -1,287 +1,542 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PocketNode Docs — Install, Setup, Features & Errors</title>
-  <meta name="description" content="PocketNode documentation: install and set up the Agent app, Client app, and Web app, with features and troubleshooting." />
-  <style>
-    :root{--bg:#f7f8fb;--card:#fff;--ink:#182033;--muted:#5b667a;--line:#e6e8ee;--accent:#2f6fed;--accent2:#eaf1ff;--good:#1f9d63;--warn:#d9822b;--bad:#d9534f;--code:#f3f5f9;}
-    *{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
-    a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
-    .wrap{max-width:1100px;margin:0 auto;padding:24px}
-    .hero{background:linear-gradient(135deg,#1f5fd6,#4a86f7);color:#fff;border-radius:18px;padding:32px 24px;margin:8px 0 20px}
-    .hero h1{margin:0 0 8px;font-size:34px;line-height:1.15}.hero p{margin:0;max-width:820px;color:#eaf1ff}
-    .hero .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-    .btn{display:inline-block;padding:10px 16px;border-radius:10px;font-weight:700;font-size:14px}
-    .btn.primary{background:#fff;color:#1f5fd6}.btn.ghost{border:1px solid rgba(255,255,255,.6);color:#fff}
-    .grid{display:grid;grid-template-columns:260px 1fr;gap:20px;align-items:start}
-    @media (max-width:900px){.grid{grid-template-columns:1fr}.toc{position:static}}
-    .toc{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-    .toc h3{margin:0 0 10px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-    .toc a{display:block;padding:7px 0;color:var(--ink);font-size:14px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px}
-    h2{margin:0 0 12px;font-size:24px} h3{margin:18px 0 8px;font-size:18px} p{margin:8px 0}
-    .muted{color:var(--muted)} .small{font-size:13px}
-    ul,ol{margin:8px 0 8px 20px;padding:0} li{margin:6px 0}
-    code,.code{background:var(--code);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-family:Consolas,ui-monospace,monospace;font-size:13px}
-    pre{background:#111827;color:#e5e7eb;padding:14px;border-radius:10px;overflow:auto;font-size:13px}
-    pre code{background:transparent;border:0;padding:0;color:inherit}
-    table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
-    th,td{border:1px solid var(--line);padding:10px;vertical-align:top;text-align:left}
-    th{background:#f3f6fb}
-    .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
-    .good{background:#e9f8f0;color:#157a4d}.warn{background:#fff6e8;color:#a65f00}.bad{background:#fdeeee;color:#c0392b}
-    .note{background:var(--accent2);border:1px solid #cfe0ff;border-radius:10px;padding:12px 14px;margin:10px 0}
-    .warnbox{background:#fff8ed;border:1px solid #f2ddb8;border-radius:10px;padding:12px 14px;margin:10px 0}
-    .apps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-    @media (max-width:900px){.apps{grid-template-columns:1fr}}
-    .app{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fbfcff}
-    .app h3{margin-top:0} .footer{padding:20px 0;color:var(--muted);font-size:13px;text-align:center}
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="hero">
-      <h1>PocketNode Documentation</h1>
-      <p>Turn an old phone into your personal NAS. This guide covers the <b>Agent app</b>, <b>Client app</b>, and <b>Web app</b> — how to install, set up, use features, and fix common errors.</p>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/Rizirfan/pocketserver/releases/latest">Download APKs (Latest Release)</a>
-        <a class="btn ghost" href="https://github.com/Rizirfan/pocketserver">GitHub Repository</a>
+<html lang="en" data-theme="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PocketNode — Documentation &amp; Setup Guide</title>
+    <meta name="description" content="PocketNode turns an unused Android phone into your own private NAS & cloud. Complete install, setup, features, widgets, and troubleshooting documentation." />
+    <style>
+      :root {
+        --blue: #2557d6;
+        --blue-dark: #1d44b8;
+        --blue-soft: #eef3fd;
+        --blue-border: #d6e2fa;
+        --teal: #0e8a7e;
+        --ink: #111827;
+        --text-2: #475569;
+        --muted: #64748b;
+        --bg: #f7f9fc;
+        --card: #ffffff;
+        --surface-2: #f1f4f9;
+        --border: #e5e9f0;
+        --green: #15803d;
+        --green-bg: #dcfce7;
+        --red: #dc2626;
+        --red-bg: #fef2f2;
+        --amber: #b45309;
+        --amber-bg: #fef3c7;
+        --code-bg: #0f172a;
+        --code-fg: #e2e8f0;
+        --max: 1180px;
+      }
+      :root[data-theme="dark"] {
+        --blue: #4f8df5;
+        --blue-dark: #60a5fa;
+        --blue-soft: #172554;
+        --blue-border: #1e3a8a;
+        --teal: #2dd4bf;
+        --ink: #f1f5f9;
+        --text-2: #cbd5e1;
+        --muted: #94a3b8;
+        --bg: #0b1220;
+        --card: #111a2c;
+        --surface-2: #1a253b;
+        --border: #24324b;
+        --green: #34d399;
+        --green-bg: #052e16;
+        --red: #f87171;
+        --red-bg: #450a0a;
+        --amber: #fbbf24;
+        --amber-bg: #451a03;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root[data-theme="default"] {
+          --blue: #4f8df5;
+          --blue-dark: #60a5fa;
+          --blue-soft: #172554;
+          --blue-border: #1e3a8a;
+          --teal: #2dd4bf;
+          --ink: #f1f5f9;
+          --text-2: #cbd5e1;
+          --muted: #94a3b8;
+          --bg: #0b1220;
+          --card: #111a2c;
+          --surface-2: #1a253b;
+          --border: #24324b;
+          --green: #34d399;
+          --green-bg: #052e16;
+          --red: #f87171;
+          --red-bg: #450a0a;
+          --amber: #fbbf24;
+          --amber-bg: #451a03;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: var(--blue); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--card);
+        border-bottom: 1px solid var(--border);
+      }
+      .topbar-inner {
+        max-width: var(--max);
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 18px;
+        color: var(--ink);
+      }
+      .brand-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--blue);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .version-pill {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--blue-soft);
+        color: var(--blue);
+        border: 1px solid var(--blue-border);
+      }
+      .theme-pills {
+        display: inline-flex;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 3px;
+        gap: 2px;
+      }
+      .theme-pills button {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .theme-pills button.active {
+        background: var(--card);
+        color: var(--blue);
+        border-color: var(--border);
+        font-weight: 600;
+      }
+      .layout {
+        max-width: var(--max);
+        margin: 0 auto;
+        padding: 24px 20px 64px;
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        gap: 28px;
+      }
+      .sidebar {
+        position: sticky;
+        top: 76px;
+        align-self: start;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .sidebar h4 {
+        margin: 0 0 8px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .sidebar a {
+        display: block;
+        padding: 7px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-2);
+      }
+      .sidebar a:hover {
+        background: var(--blue-soft);
+        color: var(--blue);
+        text-decoration: none;
+      }
+      .hero {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 28px;
+        margin-bottom: 24px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--blue);
+        margin-bottom: 8px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 34px;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin: 0 0 18px;
+        font-size: 16px;
+        color: var(--text-2);
+        max-width: 720px;
+      }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--ink);
+      }
+      .btn-primary {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: #fff;
+      }
+      .btn-primary:hover { background: var(--blue-dark); text-decoration: none; }
+      section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 20px;
+      }
+      h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: -0.01em; }
+      h3 { margin: 18px 0 8px; font-size: 16px; }
+      p, li { color: var(--text-2); font-size: 14px; }
+      .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+      .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 14px; }
+      .mini-card {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .mini-card h4 { margin: 0 0 6px; font-size: 14px; color: var(--ink); }
+      .mini-card p { margin: 0; font-size: 13px; }
+      pre {
+        background: var(--code-bg);
+        color: var(--code-fg);
+        padding: 14px;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 12.5px;
+        line-height: 1.5;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      code {
+        background: var(--surface-2);
+        color: var(--ink);
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-size: 12.5px;
+      }
+      pre code { background: transparent; color: inherit; padding: 0; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+      th, td {
+        text-align: left;
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th { color: var(--muted); font-size: 12px; font-weight: 600; }
+      .badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 5px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .badge-ok { background: var(--green-bg); color: var(--green); }
+      .badge-warn { background: var(--amber-bg); color: var(--amber); }
+      .badge-err { background: var(--red-bg); color: var(--red); }
+      .steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+      .steps li { display: flex; gap: 12px; align-items: flex-start; }
+      .step-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: var(--blue-soft);
+        color: var(--blue);
+        font-weight: 700;
+        font-size: 12px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 24px;
+        margin-top: 2px;
+      }
+      footer {
+        text-align: center;
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 32px;
+      }
+      @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; padding: 14px 12px 48px; }
+        .sidebar { position: static; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+        .sidebar h4 { width: 100%; }
+        .grid-3, .grid-2 { grid-template-columns: 1fr; }
+        h1 { font-size: 26px; }
+        .hero, section { padding: 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon">P</div>
+          <span>PocketNode</span>
+          <span class="version-pill">v0.5.3</span>
+        </div>
+        <div class="theme-pills" role="group" aria-label="Theme">
+          <button type="button" data-mode="default" class="active">◐ Default</button>
+          <button type="button" data-mode="light">☀ Light</button>
+          <button type="button" data-mode="dark">☾ Dark</button>
+        </div>
       </div>
-    </div>
-    <div class="grid">
-      <nav class="toc">
-        <h3>On this page</h3>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <h4>Documentation</h4>
         <a href="#overview">Overview</a>
-        <a href="#apps">Apps</a>
-        <a href="#install">Install</a>
-        <a href="#setup-agent">Setup: Agent (NAS)</a>
-        <a href="#setup-client">Setup: Client</a>
-        <a href="#setup-web">Setup: Web App</a>
-        <a href="#features">Features</a>
-        <a href="#errors">Errors & Fixes</a>
-        <a href="#security">Security Notes</a>
-        <a href="#faq">FAQ</a>
-      </nav>
+        <a href="#install">Install &amp; Quick Setup</a>
+        <a href="#apps">Agent, Client &amp; Web</a>
+        <a href="#features">All Features</a>
+        <a href="#widgets">Widgets &amp; Themes</a>
+        <a href="#errors">Error Reference</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#build">Build from Source</a>
+        <a href="https://github.com/Rizirfan/pocketserver" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      </aside>
+
       <main>
-        <section id="overview" class="card">
-          <h2>Overview</h2>
-          <p>PocketNode is a mobile-first personal NAS system. An old Android phone runs the <b>Agent</b> (the server). Your main phone uses the <b>Client</b> app, and any browser can use the <b>Web app</b> to upload, browse, preview, and share files.</p>
-          <div class="note"><b>Default setup (no PC required):</b> Agent runs an embedded NAS server on the phone. Start the server in the Agent app, sign in, then connect the Client/Web app using the shown server URL or QR code.</div>
+        <div class="hero" id="overview">
+          <div class="eyebrow">Self-Hosted Personal NAS &amp; Private Cloud</div>
+          <h1>Your Old Phone.<br/>Your Own Private Cloud.</h1>
+          <p class="lead">
+            PocketNode turns any unused Android phone into a physical NAS server over your Wi-Fi or optional Tailscale network — no Termux required, no cloud subscriptions, full control over your files.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="#install">Get Started</a>
+            <a class="btn" href="#errors">Error Reference</a>
+            <a class="btn" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download APKs ↗</a>
+          </div>
+        </div>
+
+        <section id="install">
+          <h2>Install &amp; Quick Setup (No Termux Needed)</h2>
+          <p>The embedded Kotlin NAS server is built directly inside <strong>PocketNode Agent</strong>. Follow these 5 steps to go live in under 3 minutes:</p>
+          <ol class="steps">
+            <li><span class="step-num">1</span><div><strong>Install PocketNode Agent on the server phone</strong><br/>Install <code>pocketnode-agent-v0.5.3-final.apk</code> on your old Android phone and connect it to Wi-Fi.</div></li>
+            <li><span class="step-num">2</span><div><strong>Start the embedded NAS server</strong><br/>Open Agent → tap <strong>Start Server</strong> → create your Owner account (username + password, min 8 chars).</div></li>
+            <li><span class="step-num">3</span><div><strong>Copy Connect URL or Generate QR</strong><br/>Open <strong>Agent → Network</strong> to copy your LAN URL (e.g. <code>http://192.168.1.50:8443</code>) or generate a short-lived pairing QR.</div></li>
+            <li><span class="step-num">4</span><div><strong>Install PocketNode Client on your daily phone</strong><br/>Install <code>pocketnode-client-v0.5.3-final.apk</code> on the same Wi-Fi → scan the QR (or paste the URL) → sign in.</div></li>
+            <li><span class="step-num">5</span><div><strong>Open the Web App from any browser</strong><br/>Visit <code>http://&lt;server-phone-ip&gt;:8443/</code> in any desktop or mobile browser. The built web UI is embedded right inside the Agent app.</div></li>
+          </ol>
         </section>
 
-        <section id="apps" class="card">
-          <h2>Apps</h2>
-          <div class="apps">
-            <div class="app">
-              <h3>📱 Agent App (Server)</h3>
-              <p class="muted small">Package: <code>com.pocketnode.agent</code></p>
-              <p>Runs on the old phone. Hosts the embedded NAS server, manages users/devices, shows QR/URL for pairing, and serves the web app.</p>
+        <section id="apps">
+          <h2>All 3 Applications Included</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <h4>PocketNode Agent (Android)</h4>
+              <p>Server-phone admin console with embedded NAS, live <strong>Upload &amp; Download monitor</strong>, circular CPU/RAM/Disk/Net gauges, 2×2 service control deck, live terminal logs, QR pairing, backups, root File Explorer, and dark home-screen widgets.</p>
             </div>
-            <div class="app">
-              <h3>📲 Client App (User)</h3>
-              <p class="muted small">Package: <code>com.pocketnode.client</code></p>
-              <p>Runs on your main phone. Connects to the Agent server to browse files, upload/download, preview media, share, and manage your account.</p>
+            <div class="mini-card">
+              <h4>PocketNode Client (Android)</h4>
+              <p>Clean enterprise user app with 5 tabs (<strong>Home, Files, Shared, Recent, Profile</strong>), multi-color Storage Pool bar, 2×2 pinned folders, file-type badges, custom <code>PocketDropdownCard</code> menus on every 3-dot button, and chunked transfers.</p>
             </div>
-            <div class="app">
-              <h3>🌐 Web App</h3>
-              <p class="muted small">Runs in a browser</p>
-              <p>Browser UI for the same NAS. Open the Agent server URL in a browser (or the embedded web entry). Supports login, files, upload/download, and profile actions.</p>
+            <div class="mini-card">
+              <h4>PocketNode Web (Browser)</h4>
+              <p>React + TypeScript file manager embedded inside Agent. Client-matched design, mobile-responsive 2-column grid, unclipped floating menus, bottom-sheet modals, and persisted Light/Dark/Default theme.</p>
             </div>
           </div>
         </section>
 
-        <section id="install" class="card">
-          <h2>Install</h2>
-          <h3>Download APKs</h3>
-          <p>Get the latest APKs from GitHub Releases: <a href="https://github.com/Rizirfan/pocketserver/releases/latest">Latest release</a>.</p>
-          <ul>
-            <li><code>pocketnode-agent-vX.Y.Z.apk</code> — install on the <b>old phone</b> (server).</li>
-            <li><code>pocketnode-client-vX.Y.Z.apk</code> — install on your <b>main phone</b> (user).</li>
-          </ul>
-          <h3>Android install steps</h3>
-          <ol>
-            <li>Download the APK on the phone (or transfer it).</li>
-            <li>Open the APK and allow <b>Install unknown apps</b> if prompted.</li>
-            <li>Install and open the app.</li>
-          </ol>
-          <div class="warnbox"><b>Update note:</b> Release APKs in this repo are debug-signed for easy testing. If Android refuses an update over an existing install, uninstall the old build and install the new one (back up important data first).</div>
-        </section>
-        <section id="setup-agent" class="card">
-          <h2>Setup: Agent (Server Phone)</h2>
-          <ol>
-            <li>Install <b>PocketNode Agent</b> on the old phone.</li>
-            <li>Connect the old phone to Wi‑Fi (or a hotspot) and keep it powered/charging.</li>
-            <li>Open Agent and tap <b>Start</b> (Built-in NAS Server). Wait until status is <span class="pill good">Online</span>.</li>
-            <li>If first run, complete <b>Owner setup</b> (create owner username/password).</li>
-            <li>Sign in to the Agent dashboard.</li>
-            <li>Copy the <b>Server URL</b> or show the <b>QR code</b> (Network/Setup area). Use it to connect Client/Web.</li>
-          </ol>
-          <h3>Permissions (Agent)</h3>
-          <ul>
-            <li><b>Storage / All files access</b> (if requested): needed to index/browse device files and serve NAS storage reliably.</li>
-            <li><b>Notifications</b> (Android 13+): for foreground service/server/transfer status.</li>
-            <li><b>Camera</b>: only for QR scanning features.</li>
-          </ul>
-          <div class="note"><b>Tip:</b> For a reliable server, disable battery optimization for PocketNode Agent and keep the device on Wi‑Fi and charger.</div>
+        <section id="features">
+          <h2>Complete Features</h2>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>Live Transfer Status (Agent Home)</h4>
+              <p>Tracks real-time multipart &amp; chunked uploads and Range downloads across all devices with live speed (<code>↑ / ↓ B/s</code>), progress bars, user/IP metadata, segmented filters, and clear history.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Custom Dropdown Cards</h4>
+              <p>Replaces plain Material popups on both Android apps with crisp <code>PocketDropdownCard</code> menus for Open, Download, Star, Rename, Duplicate, Share, Revoke, and Delete.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Password Eye Toggles Everywhere</h4>
+              <p>Redesigned rounded <code>PasswordEyeToggle</code> pill icon across Sign-In, Bootstrap, Create/Edit User, and Change Password screens in Agent, Client, and Web.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Real Filesystem &amp; Security</h4>
+              <p>Files live in <code>PocketNode/{Images,Videos,Audio,Documents,Others}/</code>. SQLite stores metadata only. JWT rotation, rate limiting, SHA-256 verification, and owner/admin/user roles.</p>
+            </div>
+          </div>
         </section>
 
-        <section id="setup-client" class="card">
-          <h2>Setup: Client (Main Phone)</h2>
-          <ol>
-            <li>Install <b>PocketNode Client</b> on your main phone.</li>
-            <li>Open the Client app.</li>
-            <li>Enter the <b>Server URL</b> from the Agent (example: <code>http://192.168.1.50:8080</code>) <i>or</i> use <b>QR / URL</b> to scan/paste pairing info.</li>
-            <li>Sign in with the username/password created by the Agent owner (or owner account).</li>
-            <li>Browse Files, upload, preview, and share.</li>
-          </ol>
-          <div class="warnbox"><b>Network rule:</b> the Client must be able to reach the Agent over the network. Easiest: same Wi‑Fi. If using hotspot/mobile data, use a URL that is reachable from the client device.</div>
+        <section id="widgets">
+          <h2>Home Screen Widgets &amp; Theme Switcher</h2>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>Agent Dark Widgets (2×2 &amp; 4×2)</h4>
+              <p>Open <strong>Agent → More → Home Screen Widgets</strong> to preview and pin the <strong>2×2 Status Widget</strong> (online dot, RAM %, Disk %, live transfers) or <strong>4×2 Telemetry Widget</strong> (bars + Open / Restart / Refresh buttons).</p>
+            </div>
+            <div class="mini-card">
+              <h4>Minimal Theme Switcher</h4>
+              <p>Switch between <strong>Default</strong> (follows device system), <strong>Light</strong>, and <strong>Dark</strong> in <strong>Client → Profile</strong>, <strong>Agent → More</strong>, or the <strong>Web sidebar</strong>. Persists automatically across restarts.</p>
+            </div>
+          </div>
         </section>
 
-        <section id="setup-web" class="card">
-          <h2>Setup: Web App</h2>
-          <h3>Option A — Use the Agent-hosted web app (recommended)</h3>
-          <ol>
-            <li>Start the Agent server and make sure it’s <span class="pill good">Online</span>.</li>
-            <li>On another phone/PC on the same network, open a browser.</li>
-            <li>Enter the Agent server URL (the same URL shown in the Agent app).</li>
-            <li>Sign in with your PocketNode username/password.</li>
-          </ol>
-          <h3>Option B — Run the web app locally (developer)</h3>
-          <pre><code>cd web
+        <section id="errors">
+          <h2>Common Errors &amp; Troubleshooting</h2>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Error / Symptom</th><th>Cause</th><th>Fix</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="badge badge-err">Offline</span> NAS won't start</td>
+                  <td>Port <code>8443</code> already in use</td>
+                  <td>Change port in <strong>Agent → Server → Runtime Policy</strong> (e.g. <code>8444</code>), save, and tap <strong>Start NAS</strong>.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-warn">Unreachable</span> Can't connect from phone</td>
+                  <td>Using <code>127.0.0.1</code> or different Wi-Fi</td>
+                  <td>Connect both devices to the same Wi-Fi and use the LAN IP shown in <strong>Agent → Network</strong>.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-err">401</span> Session expired / revoked</td>
+                  <td>Token expired or device revoked</td>
+                  <td>Sign in again or scan a fresh QR code from <strong>Agent → Network</strong>.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-err">403</span> Forbidden on Root Files</td>
+                  <td>Regular <code>user</code> role</td>
+                  <td>Root filesystem browsing is restricted to <code>owner</code>/<code>admin</code> inside PocketNode Agent.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-warn">413</span> Payload too large</td>
+                  <td>Multipart upload &gt; 512 MB</td>
+                  <td>Use the Client app (automatically uses resumable chunked uploads).</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-err">Mismatch</span> SHA-256 error</td>
+                  <td>Network drop during upload</td>
+                  <td>Retry on stable Wi-Fi; corrupted temp chunks are discarded safely.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-warn">Quota</span> Storage quota exceeded</td>
+                  <td>User reached quota limit</td>
+                  <td>Empty Trash or raise quota under <strong>Agent → More → Users &amp; Quotas</strong>.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-ok">Tip</span> Server stops on sleep</td>
+                  <td>OEM battery optimization</td>
+                  <td>Disable battery optimization in <strong>Agent → More → NAS Settings</strong> &amp; enable boot start.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge badge-warn">Build</span> AGP 9.0.1 not found</td>
+                  <td>Wrong Gradle or JDK version</td>
+                  <td>Build with <strong>JDK 17</strong> and <strong>Gradle 9.4.1+</strong>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin-top:12px">Full reference: <a href="troubleshooting.md">troubleshooting.md</a> · <a href="features.md">features.md</a> · <a href="API_REFERENCE.md">API_REFERENCE.md</a> · <a href="security.md">security.md</a></p>
+        </section>
+
+        <section id="architecture">
+          <h2>Architecture</h2>
+          <pre><code>Server phone (old Android phone on Wi-Fi)
+  └─ PocketNode Agent app
+       ├─ Embedded NAS server (Kotlin + SQLite, port 8443)
+       │    ├─ REST API: /api/v1/*
+       │    ├─ Embedded Web UI: / (assets/webapp/)
+       │    └─ Storage: &lt;phone&gt;/PocketNode/{Images,Videos,Audio,Documents,Others}/
+       ├─ LiveTransferTracker (real-time upload/download monitor on Home)
+       └─ Home Screen Widgets (2×2 Status + 4×2 Telemetry &amp; Controls)
+
+Clients (same Wi-Fi / LAN or optional Tailscale)
+  ├─ PocketNode Client (Android)
+  └─ PocketNode Web    (desktop &amp; mobile browsers)</code></pre>
+        </section>
+
+        <section id="build">
+          <h2>Build from Source</h2>
+          <pre><code># 1. Build Web app and embed into Agent assets
+cd web
 npm install
-npm run dev -- --host</code></pre>
-          <p class="muted small">Then open the shown local/network URL (e.g. <code>http://&lt;pc-ip&gt;:5173</code>) from your mobile browser. Point the web app to a reachable PocketNode server URL.</p>
-          <h3>Build web app (for embedding in Agent)</h3>
-          <pre><code>cd web
-npm install
-npm run build</code></pre>
-          <p class="muted small">Built files go to <code>web/dist</code>. The Agent embeds web assets from <code>android/agent/src/main/assets/webapp/</code>.</p>
-        </section>
-        <section id="features" class="card">
-          <h2>Features</h2>
-          <h3>Agent (Server) features</h3>
-          <ul>
-            <li><b>Embedded NAS server</b> — start/stop/restart from the app (no Termux required for default mode).</li>
-            <li><b>Owner bootstrap & sign-in</b> — create the first owner account and manage access.</li>
-            <li><b>User management (CRUD)</b> — create users, edit username/password/role/quota, enable/disable, delete (admin/owner).</li>
-            <li><b>Device/session visibility</b> — see connected devices/sessions and server status.</li>
-            <li><b>QR / URL pairing</b> — share server connection details with clients.</li>
-            <li><b>Embedded web app</b> — serves the PocketNode web UI from the Agent.</li>
-            <li><b>File storage</b> — NAS files are stored on the Agent device (app-managed storage).</li>
-            <li><b>Phone Files (Root) view</b> — browse device folders (requires All files access).</li>
-          </ul>
+npm run build
+# Copy web/dist/* into android/agent/src/main/assets/webapp/
 
-          <h3>Client features</h3>
-          <ul>
-            <li><b>Connect by URL or QR</b> — pair with the Agent server.</li>
-            <li><b>Files</b> — browse folders, upload files, create folders, rename/move/delete (where permitted).</li>
-            <li><b>In-app preview</b> — images and videos preview inside the app; other file types can be opened with an external app.</li>
-            <li><b>Transfers</b> — upload/download queue with progress and cancel for in-progress transfers.</li>
-            <li><b>Sharing</b> — view “Shared with me” / “Shared by me” and manage shares (as supported by server permissions).</li>
-            <li><b>Profile</b> — view account info, change password (with show/hide), view sessions/devices, sign out, clear cache.</li>
-            <li><b>Offline cache</b> — recently accessed/downloaded items available per app cache behavior.</li>
-          </ul>
-
-          <h3>Web app features</h3>
-          <ul>
-            <li><b>Browser login</b> to the PocketNode server.</li>
-            <li><b>File browser</b> with upload/download and folder navigation.</li>
-            <li><b>Profile/password</b> management (password show/hide toggle).</li>
-            <li><b>Works on mobile browsers</b> when the server URL is reachable.</li>
-          </ul>
+# 2. Build Android Agent &amp; Client APKs (JDK 17 + Gradle 9.4.1+)
+cd ../android
+gradle :agent:assembleDebug :client:assembleDebug</code></pre>
         </section>
 
-        <section id="errors" class="card">
-          <h2>Errors & Fixes</h2>
-          <table>
-            <thead><tr><th>Error / Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
-            <tbody>
-              <tr>
-                <td><code>Account temporarily locked. Try again later.</code></td>
-                <td>Too many failed login attempts triggered lockout.</td>
-                <td>Wait for the lock window to expire and try again (expired locks are cleared automatically in newer builds). For immediate unlock, an admin can reset the user password in <b>Agent → More → Users → Edit</b> (password reset clears lockout). Make sure the Agent is running the updated version.</td>
-              </tr>
-              <tr>
-                <td><code>Invalid username or password</code></td>
-                <td>Wrong credentials or wrong server.</td>
-                <td>Confirm the server URL points to the correct Agent. Verify username (case/spacing) and reset password from Agent user management if needed.</td>
-              </tr>
-              <tr>
-                <td>Client can’t connect / server offline</td>
-                <td>Agent server not running, different network, wrong URL/port, firewall/hotspot isolation.</td>
-                <td>On Agent, ensure server is <b>Online</b>. Confirm both devices are on the same network. Use the exact URL/QR shown by Agent. Try opening the URL in a phone browser first.</td>
-              </tr>
-              <tr>
-                <td>Web app doesn’t open on mobile</td>
-                <td>URL not reachable from the mobile device or server stopped.</td>
-                <td>Use the Agent’s LAN URL (not <code>localhost</code>). Keep Agent running. Ensure same Wi‑Fi and that the port is reachable.</td>
-              </tr>
-              <tr>
-                <td><code>ERR_CLEARTEXT_NOT_PERMITTED</code> / HTTP blocked</td>
-                <td>Android/WebView blocks cleartext HTTP in some configs.</td>
-                <td>Use the Agent-provided URL. Prefer the built-in app/web flow. If using a custom build, ensure network security config allows the intended LAN HTTP endpoint.</td>
-              </tr>
-              <tr>
-                <td>Uploads/downloads fail or stall</td>
-                <td>Network drop, server stopped, storage permission/quota issue, large file timeout.</td>
-                <td>Check Agent is online and on stable Wi‑Fi/charger. Retry transfer; use Transfers screen to cancel/retry. Verify free storage and user quota.</td>
-              </tr>
-              <tr>
-                <td>“All files access” / can’t see device folders</td>
-                <td>Storage permission not granted.</td>
-                <td>Grant the requested storage permission in Android settings. On Agent, use <b>Phone Files (Root)</b> after granting access.</td>
-              </tr>
-              <tr>
-                <td>Pairing QR scan fails</td>
-                <td>Camera permission denied or QR not readable.</td>
-                <td>Allow camera permission, increase screen brightness, or use manual URL/paste pairing.</td>
-              </tr>
-              <tr>
-                <td>Install/update blocked</td>
-                <td>Signature mismatch or “unknown app” install disabled.</td>
-                <td>Enable install from the source app. If updating fails due to signature mismatch, uninstall old build and install the new APK (backup data first).</td>
-              </tr>
-              <tr>
-                <td>Server stops in background</td>
-                <td>Battery optimization / OEM background restrictions.</td>
-                <td>Disable battery optimization for Agent, allow background activity/notifications, keep device charging.</td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="note"><b>Need details?</b> Check the Agent app logs/status screen and include the exact error message when reporting an issue.</div>
-        </section>
-        <section id="security" class="card">
-          <h2>Security Notes</h2>
-          <ul>
-            <li>Use a <b>strong owner password</b> (min 8+ chars, unique).</li>
-            <li>Only share the server URL/QR with trusted users on trusted networks.</li>
-            <li>Use role/quota controls for non-admin users.</li>
-            <li>Passwords are stored hashed; existing passwords cannot be viewed, only reset/changed.</li>
-            <li>For remote access, use a secure private network/VPN setup (e.g. Tailscale) rather than exposing the server publicly.</li>
-          </ul>
-        </section>
-
-        <section id="faq" class="card">
-          <h2>FAQ</h2>
-          <h3>Where are files stored?</h3>
-          <p>On the Agent device in the app-managed NAS storage. The Client shows NAS files; the Agent “Phone Files (Root)” view is for browsing device folders.</p>
-          <h3>Can I use it without a PC?</h3>
-          <p>Yes. The default flow is Agent app on old phone + Client app on your phone.</p>
-          <h3>Do I need Termux?</h3>
-          <p>No for the embedded NAS server default mode. Termux is only for the legacy/optional backend mode.</p>
-          <h3>How do I reset a user password?</h3>
-          <p>Agent app → <b>More → Users → Edit</b> → set a new password → Save.</p>
-          <h3>How do I report a bug?</h3>
-          <p>Open a GitHub issue with: app (Agent/Client/Web), version, Android version, steps to reproduce, and the exact error message/screenshot.</p>
-        </section>
-
-        <div class="footer">
-          PocketNode — personal NAS on your phone. &nbsp;|&nbsp; <a href="https://github.com/Rizirfan/pocketserver">GitHub</a> &nbsp;|&nbsp; <a href="https://github.com/Rizirfan/pocketserver/releases">Releases</a>
-        </div>
+        <footer>
+          PocketNode v0.5.3 · Open-source self-hosted private cloud · <a href="https://github.com/Rizirfan/pocketserver">github.com/Rizirfan/pocketserver</a>
+        </footer>
       </main>
     </div>
-  </div>
-</body>
+
+    <script>
+      const root = document.documentElement;
+      const buttons = document.querySelectorAll('.theme-pills button');
+      function applyTheme(mode) {
+        root.setAttribute('data-theme', mode);
+        localStorage.setItem('pn_docs_theme', mode);
+        buttons.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      }
+      const saved = localStorage.getItem('pn_docs_theme') || 'default';
+      applyTheme(saved);
+      buttons.forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.mode)));
+    </script>
+  </body>
 </html>

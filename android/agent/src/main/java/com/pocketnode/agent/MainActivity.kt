@@ -29,17 +29,19 @@ import com.pocketnode.agent.service.AgentSupervisorService
 import com.pocketnode.agent.ui.*
 import com.pocketnode.core.ui.components.PocketSnackbarHost
 import com.pocketnode.core.ui.theme.PocketNodeTheme
+import com.pocketnode.core.ui.theme.PocketThemeState
+import com.pocketnode.core.ui.theme.loadPocketThemeMode
 
 private enum class AgentTab(
     val label: String,
     val icon: ImageVector,
     val filledIcon: ImageVector,
 ) {
-    DASHBOARD("Home", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
-    SERVER("Server", Icons.Outlined.Dns, Icons.Filled.Dns),
-    NETWORK("Network", Icons.Outlined.Hub, Icons.Filled.Hub),
-    STORAGE("Storage", Icons.Outlined.Storage, Icons.Filled.Storage),
-    FILES("Files", Icons.Outlined.Folder, Icons.Filled.Folder),
+    DASHBOARD("Home", Icons.Outlined.SpaceDashboard, Icons.Filled.SpaceDashboard),
+    SERVER("Server", Icons.Outlined.Memory, Icons.Filled.Memory),
+    NETWORK("Network", Icons.Outlined.Router, Icons.Filled.Router),
+    STORAGE("Storage", Icons.Outlined.SdStorage, Icons.Filled.SdStorage),
+    FILES("Files", Icons.Outlined.FolderCopy, Icons.Filled.FolderCopy),
     MORE("More", Icons.Outlined.Tune, Icons.Filled.Tune),
 }
 
@@ -62,10 +64,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PocketThemeState.setMode(loadPocketThemeMode(this))
         requestTermuxPermission()
 
+        com.pocketnode.core.ui.theme.ThemeManager.init(this)
         setContent {
-            PocketNodeTheme {
+            val themeMode by com.pocketnode.core.ui.theme.ThemeManager.mode.collectAsState()
+            PocketNodeTheme(mode = themeMode) {
                 PocketNodeAgentApp(onRequestPermissions = ::requestTermuxPermission)
             }
         }
@@ -111,45 +116,18 @@ fun PocketNodeAgentApp(
         containerColor = AgentColors.Background,
         snackbarHost = { PocketSnackbarHost(snackbarHostState) },
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = AgentColors.Background,
-                        scrolledContainerColor = AgentColors.Background,
-                        titleContentColor = AgentColors.Ink,
-                    ),
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_nas_agent),
-                                contentDescription = "PocketNode Agent",
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(28.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    "PocketNode Agent",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = AgentColors.Ink,
-                                )
-                                Text(
-                                    "${state.currentUsername} • " + if (supervisor.backendReachable) "NAS Online" else "NAS Offline",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = AgentColors.TextSecondary,
-                                )
-                            }
-                        }
-                    },
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AgentColors.Card)
+                    .statusBarsPadding(),
+            ) {
                 if (!supervisor.backendReachable) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(AgentColors.WarningBg)
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -160,7 +138,7 @@ fun PocketNodeAgentApp(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "NAS server offline",
+                            "NAS server offline — open Server tab to start",
                             style = MaterialTheme.typography.labelMedium,
                             color = AgentColors.Warning,
                         )
@@ -184,22 +162,29 @@ fun PocketNodeAgentApp(
                 ) {
                     AgentTab.entries.forEach { tab ->
                         val selected = currentTab == tab
-                        // Active tab: solid primary-blue filled icon + label, no pill.
                         val fg = if (selected) AgentColors.Action else AgentColors.TextSecondary
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { currentTab = tab }
-                                .padding(vertical = 6.dp, horizontal = 2.dp),
+                                .padding(bottom = 6.dp, start = 2.dp, end = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(if (selected) 26.dp else 0.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                                    .background(if (selected) AgentColors.Action else Color.Transparent),
+                            )
+                            Spacer(Modifier.height(6.dp))
                             Icon(
                                 if (selected) tab.filledIcon else tab.icon,
                                 contentDescription = tab.label,
                                 tint = fg,
                                 modifier = Modifier.size(20.dp),
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 tab.label,
                                 fontSize = 10.sp,
@@ -225,7 +210,15 @@ fun PocketNodeAgentApp(
                 .padding(padding),
         ) {
             when (currentTab) {
-                AgentTab.DASHBOARD -> DashboardScreen(state, supervisor, onRefresh = vm::refreshAll)
+                AgentTab.DASHBOARD -> DashboardScreen(
+                    state = state,
+                    supervisor = supervisor,
+                    onRefresh = vm::refreshAll,
+                    onServerAction = vm::controlServer,
+                    onOpenNetwork = { currentTab = AgentTab.NETWORK },
+                    onOpenStorage = { currentTab = AgentTab.STORAGE },
+                    onOpenServer = { currentTab = AgentTab.SERVER },
+                )
                 AgentTab.SERVER -> ServerScreen(
                     state = state,
                     supervisor = supervisor,

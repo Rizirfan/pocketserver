@@ -13,7 +13,9 @@ import com.pocketnode.core.network.api.PocketNodeClientFactory
 import com.pocketnode.core.network.auth.SecureSessionStore
 import com.pocketnode.core.network.cache.LocalTransferEntity
 import com.pocketnode.core.network.cache.PocketNodeLocalDb
+import com.pocketnode.client.notifications.ClientNotifications
 import com.pocketnode.core.network.models.TransferInitDto
+import com.pocketnode.core.ui.components.formatBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -48,7 +50,7 @@ class TransferWorker(
         }
 
         ensureChannel()
-        setForeground(createForegroundInfo("Transferring ${task.filename}"))
+        setForeground(createForegroundInfo(task, transferred = task.transferredBytes, total = task.totalBytes))
 
         return@withContext try {
             if (task.direction == "upload") {
@@ -65,6 +67,17 @@ class TransferWorker(
                     updatedAtMs = System.currentTimeMillis(),
                 )
             )
+            // Notify once retries are underway (not on the very first hiccup).
+            if (runAttemptCount >= 1) {
+                ClientNotifications.postTransferFinished(
+                    context = applicationContext,
+                    localId = task.localId,
+                    upload = task.direction.equals("upload", true),
+                    success = false,
+                    filename = task.filename,
+                    error = ex.message,
+                )
+            }
             Result.retry()
         } finally {
             TransferSpeedTracker.speedsBytesPerSec.remove(task.localId)
@@ -125,6 +138,7 @@ class TransferWorker(
             }
 
             val buffer = ByteArray(chunkSize)
+            var lastNotifMs = 0L
             while (offset < totalSize) {
                 if (isStopped) {
                     dao.upsert(current.copy(status = "paused", transferredBytes = offset, updatedAtMs = System.currentTimeMillis()))
@@ -145,6 +159,15 @@ class TransferWorker(
                     updatedAtMs = System.currentTimeMillis(),
                 )
                 dao.upsert(current)
+
+                // Throttled progress notification naming this transfer.
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - lastNotifMs >= 700) {
+                    lastNotifMs = nowMs
+                    runCatching {
+                        setForeground(createForegroundInfo(initial, transferred = offset, total = totalSize))
+                    }
+                }
             }
         }
 
@@ -155,6 +178,13 @@ class TransferWorker(
                 status = "completed",
                 updatedAtMs = System.currentTimeMillis(),
             )
+        )
+        ClientNotifications.postTransferFinished(
+            context = applicationContext,
+            localId = initial.localId,
+            upload = true,
+            success = true,
+            filename = initial.filename,
         )
     }
 
@@ -181,6 +211,7 @@ class TransferWorker(
             body.byteStream().use { input ->
                 val buf = ByteArray(65536)
                 var lastReportMs = System.currentTimeMillis()
+                var lastNotifMs = 0L
                 var bytesSinceReport = 0L
                 while (true) {
                     if (isStopped) {
@@ -201,6 +232,12 @@ class TransferWorker(
                         bytesSinceReport = 0L
                         current = current.copy(transferredBytes = written, updatedAtMs = now)
                         dao.upsert(current)
+                        if (now - lastNotifMs >= 700L) {
+                            lastNotifMs = now
+                            runCatching {
+                                setForeground(createForegroundInfo(initial, transferred = written, total = initial.totalBytes))
+                            }
+                        }
                     }
                 }
             }
@@ -215,6 +252,13 @@ class TransferWorker(
                 updatedAtMs = System.currentTimeMillis(),
             )
         )
+        ClientNotifications.postTransferFinished(
+            context = applicationContext,
+            localId = initial.localId,
+            upload = false,
+            success = true,
+            filename = initial.filename,
+        )
     }
 
     private fun ensureChannel() {
@@ -224,17 +268,40 @@ class TransferWorker(
         }
     }
 
-    private fun createForegroundInfo(text: String): ForegroundInfo {
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("PocketNode")
+    /**
+     * Live progress notification for this transfer: file name as the title,
+     * direction + transferred/total + percent + speed as the text, with a
+     * real progress bar. Each transfer gets its own notification id.
+     */
+    private fun createForegroundInfo(task: LocalTransferEntity, transferred: Long, total: Long): ForegroundInfo {
+        val upload = task.direction.equals("upload", true)
+        val speed = TransferSpeedTracker.speedsBytesPerSec[task.localId] ?: 0L
+        val pct = if (total > 0) ((transferred.coerceAtMost(total) * 100L) / total).toInt() else 0
+        val text = buildString {
+            append(if (upload) "Uploading" else "Downloading")
+            append(" · ${formatBytes(transferred)}")
+            if (total > 0) append(" / ${formatBytes(total)} ($pct%)")
+            if (speed > 0) append(" · ${formatBytes(speed)}/s")
+        }
+        val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setContentTitle(task.filename)
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setSmallIcon(if (upload) android.R.drawable.stat_sys_upload else android.R.drawable.stat_sys_download)
             .setOngoing(true)
-            .build()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            .setOnlyAlertOnce(true)
+        if (total > 0 && total <= Int.MAX_VALUE) {
+            builder.setProgress(total.toInt(), transferred.coerceAtMost(total).toInt(), false)
+            builder.setContentInfo("$pct%")
         } else {
-            ForegroundInfo(NOTIF_ID, notification)
+            builder.setProgress(0, 0, true)
+        }
+        val notification = builder.build()
+        val notifId = NOTIF_ID + (task.localId.hashCode() and 0x3FFF)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(notifId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(notifId, notification)
         }
     }
 

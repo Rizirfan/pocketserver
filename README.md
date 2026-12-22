@@ -145,12 +145,14 @@ Important settings:
 
 ## Documentation
 
+- **Web Docs Site (GitHub Pages)**: https://rizirfan.github.io/pocketserver/
+- [All Features (v0.5.3)](docs/features.md)
+- [Troubleshooting & Error Reference](docs/troubleshooting.md)
 - [Getting Started](docs/getting-started.md)
 - [Architecture](docs/architecture.md)
 - [User Guide](docs/user-guide.md)
 - [Admin Guide](docs/admin-guide.md)
 - [Security](docs/security.md)
-- [Troubleshooting](docs/troubleshooting.md)
 - [Termux / Tailscale (Android 11 notes)](docs/TERMUX_TAILSCALE_ANDROID11.md)
 - [API Reference](docs/API_REFERENCE.md)
 

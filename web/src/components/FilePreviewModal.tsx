@@ -24,9 +24,18 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
   const [textBody, setTextBody] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [mediaFailed, setMediaFailed] = useState(false);
   const lower = file.name.toLowerCase();
-  const isImage = file.mime_type.startsWith("image/");
-  const isPdf = file.mime_type === "application/pdf" || lower.endsWith(".pdf");
+  const ext = lower.split(".").pop() ?? "";
+  const mime = file.mime_type.toLowerCase();
+  // Extension fallbacks cover files the server stored as octet-stream.
+  const isImage =
+    mime.startsWith("image/") || ["jpg", "jpeg", "png", "gif", "webp", "bmp", "avif"].includes(ext);
+  const isVideoFile =
+    mime.startsWith("video/") || ["mp4", "webm", "mov", "m4v", "3gp", "ogv"].includes(ext);
+  const isAudioFile =
+    mime.startsWith("audio/") || ["mp3", "wav", "ogg", "oga", "flac", "m4a", "aac"].includes(ext);
+  const isPdf = mime === "application/pdf" || lower.endsWith(".pdf");
   const isText =
     file.mime_type.startsWith("text/") ||
     lower.endsWith(".json") ||
@@ -41,8 +50,9 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
     setError(null);
     setBlobUrl(null);
     setTextBody(null);
+    setMediaFailed(false);
 
-    if (!isImage && !isPdf && !isText) return;
+    if (!isImage && !isPdf && !isText && !isVideoFile && !isAudioFile) return;
 
     client
       .fetchFileBlob(file.id, true)
@@ -64,7 +74,7 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
       active = false;
       if (urlToRevoke) URL.revokeObjectURL(urlToRevoke);
     };
-  }, [client, file.id, isImage, isPdf, isText]);
+  }, [client, file.id, isImage, isPdf, isText, isVideoFile, isAudioFile]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -87,8 +97,34 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
         </div>
         <div className="modal-body">
           {error && <div className="badge badge-err">{error}</div>}
-          {!error && isImage && blobUrl && (
-            <img src={blobUrl} alt={file.name} style={{ maxWidth: "100%", maxHeight: "70vh", display: "block", margin: "0 auto" }} />
+          {!error && !mediaFailed && (isImage || isPdf || isVideoFile || isAudioFile) && !blobUrl && (
+            <p className="muted">Loading preview…</p>
+          )}
+          {!error && !mediaFailed && isImage && blobUrl && (
+            <img
+              src={blobUrl}
+              alt={file.name}
+              style={{ maxWidth: "100%", maxHeight: "70vh", display: "block", margin: "0 auto" }}
+              onError={() => setMediaFailed(true)}
+            />
+          )}
+          {!error && !mediaFailed && isVideoFile && blobUrl && (
+            <video
+              src={blobUrl}
+              controls
+              preload="metadata"
+              style={{ width: "100%", maxHeight: "70vh", display: "block", background: "#000" }}
+              onError={() => setMediaFailed(true)}
+            />
+          )}
+          {!error && !mediaFailed && isAudioFile && blobUrl && (
+            <audio
+              src={blobUrl}
+              controls
+              preload="metadata"
+              style={{ width: "100%" }}
+              onError={() => setMediaFailed(true)}
+            />
           )}
           {!error && isPdf && blobUrl && (
             <iframe title={file.name} src={blobUrl} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)" }} />
@@ -108,9 +144,13 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
               {textBody}
             </pre>
           )}
-          {!isImage && !isPdf && !isText && (
+          {(mediaFailed || (!isImage && !isPdf && !isText && !isVideoFile && !isAudioFile)) && (
             <div style={{ padding: 24, textAlign: "center" }}>
-              <p className="muted">Preview is not supported for this format ({file.mime_type}).</p>
+              <p className="muted">
+                {mediaFailed
+                  ? "This file can't be previewed in the browser. Download it to view it in your default app."
+                  : `Preview is not supported for this format (${file.mime_type}). Download it to view it in your default app.`}
+              </p>
               <p className="muted">SHA-256: {file.sha256}</p>
               <button className="btn btn-primary" onClick={() => onDownload(file)}>
                 <Download size={15} /> Download File

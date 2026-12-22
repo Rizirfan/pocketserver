@@ -66,5 +66,31 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".widget.PocketNodeSmallWidgetProvider"
+            android:exported="true"
+            android:label="PocketNode Status (2×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_agent_small_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PocketNodeMediumWidgetProvider"
+            android:exported="true"
+            android:label="PocketNode Telemetry (4×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.pocketnode.agent.widget.ACTION_REFRESH" />
+                <action android:name="com.pocketnode.agent.widget.ACTION_RESTART" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_agent_medium_info" />
+        </receiver>
     </application>
 </manifest>

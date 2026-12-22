@@ -4,6 +4,10 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -29,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.pocketnode.core.network.models.RootEntryDto
+import com.pocketnode.core.ui.components.DropdownCardAction
+import com.pocketnode.core.ui.components.PocketDropdownCard
 import com.pocketnode.core.ui.components.formatBytes
 import java.io.File
 
@@ -55,13 +61,13 @@ fun RootFilesScreen(
 
     LaunchedEffect(Unit) { onBrowse(state.rootPath) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().background(AgentCanvasBrush).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Phone Files (Root)", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f)) { Text("File Explorer", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp), color = AgentColors.Ink); Text(state.rootPath, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = AgentColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = onUp, enabled = state.rootParentPath != null && !state.rootBusy) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up one level")
@@ -75,6 +81,23 @@ fun RootFilesScreen(
             }
         }
 
+        if (state.rootParentPath != null) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(AgentControlShape)
+                    .background(AgentColors.Card)
+                    .border(1.dp, AgentColors.Border, AgentControlShape)
+                    .clickable { onUp() }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(18.dp))
+                Text(".. (Parent Directory)", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+            }
+        }
         // Breadcrumb path segments
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
@@ -165,9 +188,9 @@ fun RootFilesScreen(
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             shape = RoundedCornerShape(8.dp),
-            containerColor = androidx.compose.ui.graphics.Color.White,
-            titleContentColor = androidx.compose.ui.graphics.Color.Black,
-            textContentColor = androidx.compose.ui.graphics.Color.Black,
+            containerColor = AgentColors.Card,
+            titleContentColor = AgentColors.Ink,
+            textContentColor = AgentColors.Ink,
             title = { Text("Delete ${entry.name}?") },
             text = {
                 Text(
@@ -224,16 +247,30 @@ private fun RootEntryRow(
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Outlined.MoreVert, contentDescription = "More actions for ${entry.name}")
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Rename") },
-                    onClick = { menuOpen = false; onRename() },
-                )
-                DropdownMenuItem(
-                    text = { Text("Delete", color = AgentColors.Danger) },
-                    onClick = { menuOpen = false; onDelete() },
-                )
-            }
+            PocketDropdownCard(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                headerTitle = entry.name,
+                headerSubtitle = if (entry.isDir) "Folder" else "File",
+                actions = listOf(
+                    DropdownCardAction(
+                        label = "Rename",
+                        icon = Icons.Outlined.Edit,
+                        subtitle = "Change item name",
+                        iconTint = androidx.compose.ui.graphics.Color(0xFF475569),
+                        iconBg = androidx.compose.ui.graphics.Color(0xFFF1F4F9),
+                        onClick = onRename,
+                    ),
+                    DropdownCardAction(
+                        label = "Delete",
+                        icon = Icons.Outlined.DeleteOutline,
+                        subtitle = if (entry.isDir) "Delete folder" else "Remove permanently",
+                        isDestructive = true,
+                        dividerBefore = true,
+                        onClick = onDelete,
+                    ),
+                ),
+            )
         }
     }
     HorizontalDivider(color = AgentColors.Border)
@@ -265,9 +302,9 @@ private fun NamePromptDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(8.dp),
-        containerColor = androidx.compose.ui.graphics.Color.White,
-            titleContentColor = androidx.compose.ui.graphics.Color.Black,
-            textContentColor = androidx.compose.ui.graphics.Color.Black,
+        containerColor = AgentColors.Card,
+            titleContentColor = AgentColors.Ink,
+            textContentColor = AgentColors.Ink,
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -302,9 +339,9 @@ private fun RootPreviewDialog(file: File, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(8.dp),
-        containerColor = androidx.compose.ui.graphics.Color.White,
-            titleContentColor = androidx.compose.ui.graphics.Color.Black,
-            textContentColor = androidx.compose.ui.graphics.Color.Black,
+        containerColor = AgentColors.Card,
+            titleContentColor = AgentColors.Ink,
+            textContentColor = AgentColors.Ink,
         title = { Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {

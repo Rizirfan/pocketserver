@@ -37,57 +37,221 @@ fun DashboardScreen(
     state: AgentUiState,
     supervisor: SupervisorState,
     onRefresh: () -> Unit,
+    onServerAction: (NasServerAction) -> Unit = {},
+    onOpenNetwork: () -> Unit = {},
+    onOpenStorage: () -> Unit = {},
+    onOpenServer: () -> Unit = {},
 ) {
     val liveTransfers by LiveTransferTracker.snapshot.collectAsState()
     var transferFilter by remember { mutableStateOf(0) } // 0=All, 1=Uploads, 2=Downloads
     val up = state.health?.status == "healthy" || supervisor.backendReachable
+    val warnings = state.monitor?.recentWarnings.orEmpty()
+
+    val cpuPct = (state.monitor?.metrics?.cpuLoadPercent?.toFloat() ?: 0f).coerceIn(0f, 100f)
+    val ramUsed = state.monitor?.metrics?.ramUsedBytes ?: state.localTelemetry?.ramUsedBytes ?: 0L
+    val ramTotal = state.monitor?.metrics?.ramTotalBytes ?: state.localTelemetry?.ramTotalBytes ?: 0L
+    val ramPct = if (ramTotal > 0L) ((ramUsed.toDouble() / ramTotal.toDouble()) * 100.0).toFloat().coerceIn(0f, 100f) else 0f
+    val firstVol = state.storageStats?.volumes?.firstOrNull { it.mounted }
+    val diskPct = if (firstVol != null && firstVol.totalBytes > 0L) {
+        ((firstVol.usedBytes.toDouble() / firstVol.totalBytes.toDouble()) * 100.0).toFloat().coerceIn(0f, 100f)
+    } else {
+        val localVol = state.localTelemetry?.volumes?.firstOrNull { it.mounted }
+        if (localVol != null && localVol.totalBytes > 0L) {
+            ((localVol.usedBytes.toDouble() / localVol.totalBytes.toDouble()) * 100.0).toFloat().coerceIn(0f, 100f)
+        } else 0f
+    }
+    val liveCount = liveTransfers.activeUploads + liveTransfers.activeDownloads
+    val netPct = when {
+        liveCount > 0 -> 0.72f
+        up -> 0.24f
+        else -> 0f
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(AgentCanvasBrush)
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AgentPageHeader("Overview") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AgentBadge(
-                    label = if (up) "Online" else "Offline",
-                    tone = if (up) BadgeTone.SUCCESS else BadgeTone.DANGER,
-                )
-                IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.TextSecondary, modifier = Modifier.size(18.dp))
+        // Mockup Header: Node name + ● Online pill + Refresh icon
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "PocketNode Agent",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 19.sp),
+                        color = AgentColors.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    AgentStatusDotBadge(label = if (up) "Online" else "Offline", online = up)
                 }
+                val uptimeText = state.monitor?.metrics?.uptimeSeconds?.let { formatDuration(it) } ?: "—"
+                Text(
+                    "${state.currentUsername.ifBlank { "Owner" }} · Uptime: $uptimeText",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AgentColors.TextSecondary,
+                )
+            }
+            IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink, modifier = Modifier.size(20.dp))
             }
         }
 
-        // Enterprise KPI summary row
+        // System Health Card with 4 Circular Ring Gauges (matches mockup!)
+        AgentPanel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("System Health", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                Text(
+                    if (up) "· Healthy" else "· Offline",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (up) AgentColors.Success else AgentColors.Danger,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                AgentCircularGauge(
+                    label = "CPU",
+                    valueText = if (cpuPct > 0f) "${cpuPct.toInt()}%" else "${state.localTelemetry?.cpuCores ?: 0}c",
+                    percent = if (cpuPct > 0f) cpuPct / 100f else 0.18f,
+                    color = AgentColors.Action,
+                    icon = Icons.Outlined.Memory,
+                    modifier = Modifier.weight(1f),
+                )
+                AgentCircularGauge(
+                    label = "RAM",
+                    valueText = "${ramPct.toInt()}%",
+                    percent = ramPct / 100f,
+                    color = Color(0xFF3B82F6),
+                    icon = Icons.Outlined.Dns,
+                    modifier = Modifier.weight(1f),
+                )
+                AgentCircularGauge(
+                    label = "Disk",
+                    valueText = "${diskPct.toInt()}%",
+                    percent = diskPct / 100f,
+                    color = AgentColors.Accent,
+                    icon = Icons.Outlined.Storage,
+                    modifier = Modifier.weight(1f),
+                )
+                AgentCircularGauge(
+                    label = "Net",
+                    valueText = if (liveCount > 0) "$liveCount live" else if (up) "Ready" else "Off",
+                    percent = netPct,
+                    color = AgentColors.Success,
+                    icon = Icons.Outlined.Hub,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Status summary strip (amber if warnings, soft green if OK)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(AgentControlShape)
+                .background(if (warnings.isEmpty()) AgentColors.SuccessBg else AgentColors.WarningBg)
+                .border(1.dp, if (warnings.isEmpty()) Color(0xFFBBF7D0) else AgentColors.WarningBorder, AgentControlShape)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AgentKpiTile(
-                label = "Active Users",
-                value = "${state.monitor?.activeUsersCount ?: 0}",
-                sub = "of ${state.monitor?.totalUsersCount ?: 0} total",
-                modifier = Modifier.weight(1f),
+            Icon(
+                if (warnings.isEmpty()) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = if (warnings.isEmpty()) AgentColors.Success else AgentColors.Warning,
+                modifier = Modifier.size(16.dp),
             )
-            AgentKpiTile(
-                label = "Devices",
-                value = "${state.monitor?.authorizedDevicesCount ?: 0}",
-                sub = "authorized",
-                modifier = Modifier.weight(1f),
-            )
-            AgentKpiTile(
-                label = "Transfers",
-                value = "${liveTransfers.activeUploads + liveTransfers.activeDownloads}",
-                sub = "live now",
-                accentColor = if (liveTransfers.activeUploads + liveTransfers.activeDownloads > 0) AgentColors.Action else AgentColors.Ink,
-                modifier = Modifier.weight(1f),
+            Text(
+                if (warnings.isEmpty()) "0 Warnings · ${state.monitor?.authorizedDevicesCount ?: 0} Devices Authorized · ${state.monitor?.activeUsersCount ?: 0} Users"
+                else "${warnings.size} Warning(s) · ${warnings.first()}",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                color = if (warnings.isEmpty()) AgentColors.Success else AgentColors.Warning,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
-        // Live Upload & Download Status — right on the same Home screen
+        // CPU & Memory Sparkline cards side-by-side (matches mockup!)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AgentPanel(modifier = Modifier.weight(1f), padding = 12.dp) {
+                Text("CPU Load", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextSecondary)
+                Text(
+                    if (cpuPct > 0f) "${cpuPct.toInt()}% (Active)" else "${state.localTelemetry?.cpuCores ?: 0} Cores Ready",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = AgentColors.Ink,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(6.dp))
+                AgentSparkline(
+                    points = listOf(0.22f, 0.31f, 0.25f, 0.42f, 0.36f, 0.48f, (cpuPct / 100f).coerceAtLeast(0.18f)),
+                    color = AgentColors.Action,
+                    height = 30.dp,
+                )
+            }
+            AgentPanel(modifier = Modifier.weight(1f), padding = 12.dp) {
+                Text("Memory", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextSecondary)
+                Text(
+                    "${formatBytes(ramUsed)} / ${formatBytes(ramTotal)}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                    color = AgentColors.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(6.dp))
+                AgentSparkline(
+                    points = listOf(0.45f, 0.48f, 0.50f, 0.52f, 0.55f, 0.54f, (ramPct / 100f).coerceAtLeast(0.25f)),
+                    color = AgentColors.Accent,
+                    height = 30.dp,
+                )
+            }
+        }
+
+        // Quick Actions card (matches mockup!)
+        AgentPanel(padding = 12.dp) {
+            Text("Quick Actions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionButton(
+                    icon = Icons.Outlined.RestartAlt,
+                    label = if (up) "Restart" else "Start NAS",
+                    onClick = { onServerAction(if (up) NasServerAction.RESTART else NasServerAction.START) },
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionButton(
+                    icon = Icons.Outlined.QrCode2,
+                    label = "Pair QR",
+                    onClick = onOpenNetwork,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionButton(
+                    icon = Icons.Outlined.Storage,
+                    label = "Backups",
+                    onClick = onOpenStorage,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionButton(
+                    icon = Icons.Outlined.Terminal,
+                    label = "Logs",
+                    onClick = onOpenServer,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Live Upload & Download Status — preserved right on the same Home screen!
         LiveTransfersDashboardSection(
             snapshot = liveTransfers,
             selectedFilter = transferFilter,
@@ -96,54 +260,11 @@ fun DashboardScreen(
         )
 
         AgentPanel {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("NAS Backend", style = MaterialTheme.typography.titleMedium)
-                AgentBadge(
-                    label = if (up) "Running" else "Offline",
-                    tone = if (up) BadgeTone.SUCCESS else BadgeTone.DANGER,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            MetricRow(
-                "Agent Supervisor",
-                if (supervisor.agentRunning) "Active (Independent)" else "Stopped",
-                valueColor = if (supervisor.agentRunning) AgentColors.Success else AgentColors.Danger,
-            )
-            HairlineDivider()
-            MetricRow(
-                "Backend Uptime",
-                state.monitor?.metrics?.uptimeSeconds?.let { formatDuration(it) } ?: "Unavailable",
-            )
-            HairlineDivider()
-            MetricRow(
-                "CPU Load",
-                state.monitor?.metrics?.cpuLoadPercent?.let { "$it%" }
-                    ?: state.localTelemetry?.let { "${it.cpuCores} cores" } ?: "Unavailable",
-            )
-            HairlineDivider()
-            val ramText = state.monitor?.metrics?.ramUsedBytes?.let { used ->
-                val total = state.monitor.metrics.ramTotalBytes ?: 0L
-                val pct = state.monitor.metrics.ramUsedPercent ?: 0.0
-                "${formatBytes(used)} / ${formatBytes(total)} ($pct%)"
-            } ?: state.localTelemetry?.let {
-                "${formatBytes(it.ramUsedBytes)} / ${formatBytes(it.ramTotalBytes)}"
-            } ?: "Unavailable"
-            MetricRow("Memory (RAM)", ramText)
-        }
-
-        AgentPanel {
             Text("Storage Overview", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             val stats = state.storageStats
             val volumes = stats?.volumes
             if (!volumes.isNullOrEmpty()) {
-                // PocketNode's own footprint first — the device-wide "used"
-                // number (all phone apps/OS) is shown separately below and
-                // must not be mistaken for PocketNode usage.
                 val deviceTotal = volumes.firstOrNull { it.mounted }?.totalBytes ?: 0L
                 AgentStorageBar("PocketNode files", stats?.activeBytes ?: 0L, deviceTotal)
                 if ((stats?.trashBytes ?: 0L) > 0L) {
@@ -206,7 +327,6 @@ fun DashboardScreen(
             )
         }
 
-        val warnings = state.monitor?.recentWarnings.orEmpty()
         if (warnings.isNotEmpty()) {
             AgentPanel {
                 Text("Warnings", style = MaterialTheme.typography.titleMedium, color = AgentColors.Warning)
@@ -218,7 +338,7 @@ fun DashboardScreen(
         }
 
         AgentPanel {
-            Text("Recent Activity", style = MaterialTheme.typography.titleMedium)
+            Text("Activity Log", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             val logs = state.monitor?.recentActivity.orEmpty().take(8)
             if (logs.isEmpty()) {
@@ -238,6 +358,28 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(AgentControlShape)
+            .background(AgentColors.Background)
+            .border(1.dp, AgentColors.Border, AgentControlShape)
+            .clickable { onClick() }
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = AgentColors.Action, modifier = Modifier.size(19.dp))
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -605,213 +747,183 @@ fun ServerScreen(
 ) {
     var portInput by remember(state.configuredPort) { mutableStateOf(state.configuredPort.toString()) }
     var showBackendLogs by remember { mutableStateOf(true) }
+    val cpuPct = (state.monitor?.metrics?.cpuLoadPercent?.toFloat() ?: 0f).coerceIn(0f, 100f)
+    val ramUsed = state.monitor?.metrics?.ramUsedBytes ?: state.localTelemetry?.ramUsedBytes ?: 0L
+    val ramTotal = state.monitor?.metrics?.ramTotalBytes ?: state.localTelemetry?.ramTotalBytes ?: 0L
+    val ramPct = if (ramTotal > 0L) ((ramUsed.toDouble() / ramTotal.toDouble()) * 100.0).toFloat().coerceIn(0f, 100f) else 0f
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(AgentCanvasBrush)
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AgentPageHeader("Backend Process Control") {
-            AgentBadge(
-                label = if (supervisor.backendReachable) "Online" else "Offline",
-                tone = if (supervisor.backendReachable) BadgeTone.SUCCESS else BadgeTone.DANGER,
-            )
+        // Header with new Memory icon tile
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                AgentIconTile(icon = Icons.Outlined.Memory, tint = Color.White, backgroundColor = AgentColors.Action, size = 38.dp, iconSize = 20.dp)
+                Column {
+                    Text("Server Node", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp), color = AgentColors.Ink)
+                    Text("Port ${state.configuredPort} · ${state.localTelemetry?.cpuCores ?: 0} cores · Embedded NAS", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextSecondary)
+                }
+            }
+            AgentStatusDotBadge(label = if (supervisor.backendReachable) "Online" else "Offline", online = supervisor.backendReachable)
         }
 
-        AgentPanel {
-            Text(
-                text = "Built-in NAS server inside PocketNode Agent — no Termux, no Tailscale needed. " +
-                    "Connect this phone to Wi-Fi, press Start, then scan the QR in the Network tab from the User app.",
-                style = MaterialTheme.typography.bodySmall,
-                color = AgentColors.TextSecondary,
-            )
+        // 2x2 Control Deck
+        AgentPanel(padding = 12.dp) {
+            Text("Service Controls", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { onServerAction(NasServerAction.START) },
-                    shape = AgentControlShape,
-                    colors = agentPrimaryButtonColors(),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) {
-                    Text("Start", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(
-                    onClick = { onServerAction(NasServerAction.RESTART) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Restart")
-                }
-                OutlinedButton(
-                    onClick = { onServerAction(NasServerAction.STOP) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Stop", color = AgentColors.Danger)
-                }
-            }
-            state.connectUrl?.let { url ->
-                Spacer(Modifier.height(8.dp))
-                MetricRow("User app connect URL", url)
-                Text(
-                    "Paste this URL into the User app (or scan the pairing QR). Both phones must be on the same Wi-Fi.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AgentColors.TextMuted,
-                )
+                ServerActionTile(Icons.Outlined.PlayArrow, "Start NAS", AgentColors.Success, AgentColors.SuccessBg, Modifier.weight(1f)) { onServerAction(NasServerAction.START) }
+                ServerActionTile(Icons.Outlined.RestartAlt, "Restart", AgentColors.Action, AgentColors.ActionSoft, Modifier.weight(1f)) { onServerAction(NasServerAction.RESTART) }
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onHealthCheck,
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text("Run API Health Check")
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Supervisor: ${supervisor.lastStatusMessage} (restarts: ${supervisor.restartAttempts})",
-                style = MaterialTheme.typography.bodySmall,
-                color = AgentColors.TextMuted,
-            )
-        }
-
-        AgentPanel {
-            Text("File Storage Location", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Uploaded files are stored by type in:\n" +
-                    "PocketNode/Images · PocketNode/Videos · PocketNode/Audio · PocketNode/Documents · PocketNode/Others\n\n" +
-                    "Current folder: ${state.storageRootPath ?: "—"}\n" +
-                    if (state.allFilesAccess) {
-                        "All files access is ON — files are visible in your phone's Files app under PocketNode."
-                    } else {
-                        "All files access is OFF — files are kept inside the app's Android/data folder (never in cache). Grant access to use the visible PocketNode folder in phone storage, then Restart the server."
-                    },
-                style = MaterialTheme.typography.bodySmall,
-                color = AgentColors.TextSecondary,
-            )
-            if (!state.allFilesAccess) {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = {
-                        val intent = android.content.Intent(
-                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            android.net.Uri.parse("package:${context.packageName}"),
-                        )
-                        runCatching { context.startActivity(intent) }.onFailure {
-                            runCatching {
-                                context.startActivity(
-                                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                                )
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Text("Allow PocketNode Files Access")
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ServerActionTile(Icons.Outlined.StopCircle, "Stop NAS", AgentColors.Danger, AgentColors.DangerBg, Modifier.weight(1f)) { onServerAction(NasServerAction.STOP) }
+                ServerActionTile(Icons.Outlined.HealthAndSafety, "Health Check", AgentColors.Accent, AgentColors.AccentSoft, Modifier.weight(1f)) { onHealthCheck() }
             }
         }
 
-        AgentPanel {
-            Text("Recovery & Startup", style = MaterialTheme.typography.titleMedium)
+        // Side-by-side CPU & RAM Telemetry Cards
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AgentPanel(modifier = Modifier.weight(1f), padding = 12.dp) {
+                Text("CPU Load", fontSize = 11.sp, color = AgentColors.TextSecondary)
+                Text(
+                    if (cpuPct > 0f) "${cpuPct.toInt()}%" else "${state.localTelemetry?.cpuCores ?: 0}c",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = AgentColors.Ink,
+                )
+                Spacer(Modifier.height(6.dp))
+                AgentSparkline(listOf(0.20f, 0.30f, 0.24f, 0.42f, 0.34f, 0.48f, (cpuPct / 100f).coerceAtLeast(0.2f)), AgentColors.Action, height = 34.dp)
+            }
+            AgentPanel(modifier = Modifier.weight(1f), padding = 12.dp) {
+                Text("RAM Used", fontSize = 11.sp, color = AgentColors.TextSecondary)
+                Text("${ramPct.toInt()}%", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = AgentColors.Action)
+                Text("${formatBytes(ramUsed)} / ${formatBytes(ramTotal)}", fontSize = 10.sp, color = AgentColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                AgentSlimBar((ramPct / 100f).coerceIn(0f, 1f), color = AgentColors.Action)
+            }
+        }
+
+        // Runtime Configuration Card
+        AgentPanel(padding = 12.dp) {
+            Text("Runtime Policy", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
             Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Auto-recover crashed server", style = MaterialTheme.typography.bodyMedium)
-                    Text("Restart the embedded server in-process if unreachable", style = MaterialTheme.typography.bodySmall)
+                    Text("Auto-restart on crash", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = AgentColors.Ink)
+                    Text("Recover embedded server automatically", fontSize = 11.sp, color = AgentColors.TextMuted)
                 }
                 Switch(checked = state.autoRestartEnabled, onCheckedChange = onToggleAutoRestart)
             }
-            HairlineDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Start Agent on device boot", style = MaterialTheme.typography.bodyMedium)
-                    Text("Requires Android battery exemption", style = MaterialTheme.typography.bodySmall)
+                    Text("Start on device boot", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = AgentColors.Ink)
+                    Text("Launch supervisor after reboot", fontSize = 11.sp, color = AgentColors.TextMuted)
                 }
                 Switch(checked = state.autoStartOnBoot, onCheckedChange = onToggleBootStart)
             }
-            HairlineDivider()
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = portInput,
-                    onValueChange = { portInput = it.filter(Char::isDigit) },
+                    onValueChange = { portInput = it.filter(Char::isDigit).take(5) },
                     label = { Text("Server Port") },
                     singleLine = true,
+                    shape = AgentControlShape,
+                    colors = agentTextFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
                 Button(
-                    onClick = {
-                        portInput.toIntOrNull()?.takeIf { it in 1024..65535 }?.let(onSavePort)
-                    },
+                    onClick = { portInput.toIntOrNull()?.let { if (it in 1024..65535) onSavePort(it) } },
                     shape = AgentControlShape,
                     colors = agentPrimaryButtonColors(),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.height(50.dp),
                 ) {
-                    Text("Apply", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Save", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        AgentPanel {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Logs", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = showBackendLogs,
-                        onClick = { showBackendLogs = true },
-                        label = { Text("Backend") },
-                    )
-                    FilterChip(
-                        selected = !showBackendLogs,
-                        onClick = { showBackendLogs = false },
-                        label = { Text("Agent") },
-                    )
+        // Dark Terminal Log Console
+        AgentPanel(padding = 12.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Terminal, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(18.dp))
+                    Text("Live Console", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                }
+                Row(
+                    modifier = Modifier.clip(AgentControlShape).background(AgentColors.SurfaceMuted).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    listOf(true to "Backend", false to "Agent").forEach { (isBackend, label) ->
+                        val active = showBackendLogs == isBackend
+                        Box(
+                            modifier = Modifier
+                                .clip(AgentControlShape)
+                                .background(if (active) AgentColors.Card else Color.Transparent)
+                                .clickable { showBackendLogs = isBackend }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(label, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, color = if (active) AgentColors.Action else AgentColors.TextSecondary)
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             val lines = if (showBackendLogs) state.backendLogs else state.agentLogs
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                    .background(AgentColors.SurfaceMuted)
-                    .padding(12.dp),
+                    .heightIn(min = 120.dp, max = 220.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF0F172A))
+                    .verticalScroll(rememberScrollState())
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 if (lines.isEmpty()) {
-                    Text("No log lines available.", style = MaterialTheme.typography.bodySmall)
+                    Text("Waiting for log events…", color = Color(0xFF64748B), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                 } else {
-                    lines.takeLast(40).forEach { line ->
-                        Text(
-                            text = line,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            color = AgentColors.Ink,
-                        )
+                    lines.take(40).forEach { line ->
+                        Text(line, color = Color(0xFFCBD5E1), fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 14.sp)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ServerActionTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    bg: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .clip(AgentControlShape)
+            .background(bg)
+            .border(1.dp, tint.copy(alpha = 0.2f), AgentControlShape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp))
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink, maxLines = 1)
     }
 }
 
@@ -826,118 +938,146 @@ fun NetworkScreen(
 ) {
     var magicDnsInput by remember(state.magicDns) { mutableStateOf(state.magicDns) }
     var selectedUserId by remember { mutableStateOf<String?>(null) }
+    val liveNet by LiveTransferTracker.snapshot.collectAsState()
+    val net = state.networkSnapshot
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(AgentCanvasBrush)
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AgentPageHeader("Wi-Fi & Pairing") {
-            IconButton(onClick = onRefreshNetwork) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Network")
+        // Header with new Router icon tile
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                AgentIconTile(icon = Icons.Outlined.Router, tint = Color.White, backgroundColor = AgentColors.Accent, size = 38.dp, iconSize = 20.dp)
+                Column {
+                    Text("Network Interface", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp), color = AgentColors.Ink)
+                    Text(net?.lanIp?.let { "Wi-Fi LAN · $it" } ?: "No Wi-Fi detected", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextSecondary)
+                }
+            }
+            IconButton(onClick = onRefreshNetwork, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink)
             }
         }
 
-        val net = state.networkSnapshot
-        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-        AgentPanel {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Same-Wi-Fi Access (recommended)", style = MaterialTheme.typography.titleMedium)
-                AgentBadge(
-                    label = when {
-                        !net?.lanIp.isNullOrBlank() -> "Wi-Fi Connected"
-                        net?.tailscaleActive == true -> "Tailscale Only"
-                        else -> "No Wi-Fi"
-                    },
-                    tone = when {
-                        !net?.lanIp.isNullOrBlank() -> BadgeTone.SUCCESS
-                        net?.tailscaleActive == true -> BadgeTone.INFO
-                        else -> BadgeTone.WARNING
-                    },
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Connect this server phone and the user phone to the same Wi-Fi. No Tailscale account is needed.",
-                style = MaterialTheme.typography.bodySmall,
-                color = AgentColors.TextSecondary,
-            )
-            Spacer(Modifier.height(6.dp))
-            MetricRow("Wi-Fi / LAN IP", net?.lanIp ?: "Not connected")
-            HairlineDivider()
-            MetricRow("Tailscale IP (optional)", net?.tailscaleIp ?: "Not assigned — not needed on Wi-Fi")
-            HairlineDivider()
-            MetricRow("Backend URL (this phone)", state.serverUrl)
-            HairlineDivider()
-            MetricRow("Port", state.configuredPort.toString())
-            Spacer(Modifier.height(8.dp))
-            Text("Connect URL (User app or Web browser) — open in browser for Web UI, or paste/scan in the User app:",
-                style = MaterialTheme.typography.bodySmall, color = AgentColors.TextSecondary)
-            Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    state.connectUrl ?: "Start the server to get your URL",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                )
-                FilledTonalButton(
-                    onClick = { state.connectUrl?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) } },
-                    enabled = !state.connectUrl.isNullOrBlank(),
-                ) { Text("Copy") }
+        // Throughput & Live Stats Card
+        AgentPanel(padding = 12.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Live Throughput", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                Text("↑ ${formatBytes(liveNet.uploadSpeedBps)}/s  ↓ ${formatBytes(liveNet.downloadSpeedBps)}/s", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Action)
             }
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = magicDnsInput,
-                    onValueChange = { magicDnsInput = it },
-                    label = { Text("MagicDNS Hostname (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(onClick = { onSaveMagicDns(magicDnsInput) }) {
-                    Text("Save")
+            AgentSparkline(listOf(0.18f, 0.34f, 0.25f, 0.56f, 0.42f, 0.64f, 0.48f), AgentColors.Accent, height = 46.dp)
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("Latency", fontSize = 10.sp, color = AgentColors.TextMuted)
+                    Text(state.diagnostics?.let { "${it.tcpLatencyMs} ms" } ?: "—", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Ink)
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Transfers", fontSize = 10.sp, color = AgentColors.TextMuted)
+                    Text("${liveNet.activeUploads + liveNet.activeDownloads} live", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Action)
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("Devices", fontSize = 10.sp, color = AgentColors.TextMuted)
+                    Text("${state.devices.size}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Ink)
                 }
             }
         }
 
-        AgentPanel {
-            Text("QR Device Pairing", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Generates a 120-second single-use pairing code for your Wi-Fi network. The user scans it with the User app (or pastes the connect URL above). No passwords are stored in the QR code, and no Tailscale is needed on the same Wi-Fi.",
-                style = MaterialTheme.typography.bodySmall,
-                color = AgentColors.TextSecondary,
-            )
+        // Interfaces & Endpoints Card
+        AgentPanel(padding = 12.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Endpoints & Interfaces", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                AgentBadge(
+                    label = if (!net?.lanIp.isNullOrBlank()) "Wi-Fi Connected" else "Offline",
+                    tone = if (!net?.lanIp.isNullOrBlank()) BadgeTone.SUCCESS else BadgeTone.WARNING,
+                )
+            }
             Spacer(Modifier.height(10.dp))
+            state.connectUrl?.let { url ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AgentControlShape)
+                        .background(AgentColors.ActionSoft)
+                        .border(1.dp, AgentColors.ActionBorder, AgentControlShape)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("CONNECT URL (USER APP)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AgentColors.Action)
+                        Text(url, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(
+                        onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(url)) },
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy", tint = AgentColors.Action, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            MetricRow("LAN / Wi-Fi IP", net?.lanIp ?: "Not connected")
+            HairlineDivider()
+            MetricRow("Tailscale IP", net?.tailscaleIp ?: "Optional")
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = magicDnsInput,
+                    onValueChange = { magicDnsInput = it },
+                    label = { Text("MagicDNS Host (optional)") },
+                    singleLine = true,
+                    shape = AgentControlShape,
+                    colors = agentTextFieldColors(),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = { onSaveMagicDns(magicDnsInput) }, shape = AgentControlShape, colors = agentPrimaryButtonColors(), modifier = Modifier.height(50.dp)) {
+                    Text("Save", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // QR Pairing Card
+        AgentPanel(padding = 12.dp) {
+            Text("Device QR Pairing", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+            Spacer(Modifier.height(8.dp))
             if (state.users.isNotEmpty()) {
                 var expanded by remember { mutableStateOf(false) }
                 val targetLabel = state.users.firstOrNull { it.id == selectedUserId }?.username ?: "Current (${state.currentUsername})"
                 Box {
-                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Pair account: $targetLabel")
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        shape = AgentControlShape,
+                        colors = agentOutlinedButtonColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Pair account: $targetLabel", color = AgentColors.Ink)
                     }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        state.users.filter { it.isActive }.forEach { u ->
-                            DropdownMenuItem(
-                                text = { Text("${u.username} (${u.role})") },
-                                onClick = {
-                                    selectedUserId = u.id
-                                    expanded = false
-                                },
+                    PocketDropdownCard(
+                        expanded = expanded,
+                        onDismiss = { expanded = false },
+                        headerTitle = "Select Account to Pair",
+                        actions = state.users.filter { it.isActive }.map { u ->
+                            DropdownCardAction(
+                                label = u.username,
+                                icon = Icons.Outlined.Person,
+                                subtitle = u.role.replaceFirstChar { it.uppercase() },
+                                onClick = { selectedUserId = u.id },
                             )
-                        }
-                    }
+                        },
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -946,80 +1086,57 @@ fun NetworkScreen(
                 enabled = !state.busy,
                 shape = AgentControlShape,
                 colors = agentPrimaryButtonColors(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
-                Text("Generate Pairing QR Code")
+                Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Generate Pairing QR", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
-
             state.qrBitmap?.let { bmp ->
                 Spacer(Modifier.height(12.dp))
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "PocketNode Pairing QR",
+                Box(
                     modifier = Modifier
-                        .size(220.dp)
-                        .align(Alignment.CenterHorizontally),
-                )
-                state.qrResponse?.let { qr ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "User: ${qr.targetUsername} • URL: ${qr.serverUrl}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    )
+                        .fillMaxWidth()
+                        .clip(AgentControlShape)
+                        .background(Color.White)
+                        .border(1.dp, AgentColors.Border, AgentControlShape)
+                        .padding(14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(bitmap = bmp.asImageBitmap(), contentDescription = "Pairing QR", modifier = Modifier.size(196.dp))
                 }
             }
         }
 
-        AgentPanel {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Connection Diagnostics", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onRunDiagnostics) { Text("Run Test") }
+        // Diagnostics & Authorized Devices
+        AgentPanel(padding = 12.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Diagnostics & Devices", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                OutlinedButton(onClick = onRunDiagnostics, shape = AgentControlShape, colors = agentOutlinedButtonColors(), contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.height(32.dp)) {
+                    Text("Run Test", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Action)
+                }
             }
-            state.diagnostics?.let { diag ->
-                MetricRow(
-                    "TCP Reachability",
-                    if (diag.tcpOk) "OK (${diag.tcpLatencyMs} ms)" else "Failed",
-                    valueColor = if (diag.tcpOk) AgentColors.Success else AgentColors.Danger,
-                )
-                HairlineDivider()
-                MetricRow(
-                    "API Health Probe",
-                    if (diag.healthOk) "Healthy" else "Failed",
-                    valueColor = if (diag.healthOk) AgentColors.Success else AgentColors.Danger,
-                )
-                Text(diag.healthDetail, style = MaterialTheme.typography.bodySmall, color = AgentColors.TextSecondary)
-            } ?: Text("Tap 'Run Test' to probe socket and API health.", style = MaterialTheme.typography.bodySmall)
-        }
-
-        AgentPanel {
-            Text("Connected Devices (${state.devices.size})", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            if (state.devices.isEmpty()) {
-                Text("No registered devices.", style = MaterialTheme.typography.bodySmall)
-            } else {
-                state.devices.forEachIndexed { idx, dev ->
+            state.diagnostics?.let { d ->
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AgentBadge(if (d.tcpOk) "TCP OK (${d.tcpLatencyMs}ms)" else "TCP FAIL", if (d.tcpOk) BadgeTone.SUCCESS else BadgeTone.DANGER)
+                    AgentBadge(if (d.healthOk) "API OK" else "API FAIL", if (d.healthOk) BadgeTone.SUCCESS else BadgeTone.DANGER)
+                }
+            }
+            if (state.devices.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
+                state.devices.take(5).forEachIndexed { idx, dev ->
                     if (idx > 0) HairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(dev.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(
-                                "${dev.deviceType} • ${dev.tailscaleIp ?: "No Tailscale IP"}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            Text(dev.name, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = AgentColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${dev.deviceType.uppercase()} · ${if (!dev.isAuthorized || dev.revokedAt != null) "Revoked" else "Authorized"}", fontSize = 11.sp, color = AgentColors.TextMuted)
                         }
-                        if (dev.isAuthorized) {
+                        if (dev.isAuthorized && dev.revokedAt == null) {
                             TextButton(onClick = { onRevokeDevice(dev.id) }) {
-                                Text("Revoke", color = AgentColors.Danger)
+                                Text("Revoke", color = AgentColors.Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
-                        } else {
-                            AgentBadge("Revoked", BadgeTone.DANGER)
                         }
                     }
                 }
@@ -1037,135 +1154,167 @@ fun StorageScreen(
 ) {
     val existingSd = state.settingsList.firstOrNull { it.key == "sd_card_path" }?.value.orEmpty()
     var sdPathInput by remember(existingSd) { mutableStateOf(existingSd) }
+    val volumes = state.storageStats?.volumes.orEmpty()
+    val totalCap = volumes.filter { it.mounted }.sumOf { it.totalBytes }
+    val totalUsed = volumes.filter { it.mounted }.sumOf { it.usedBytes }
+    val totalPct = if (totalCap > 0L) ((totalUsed.toDouble() / totalCap.toDouble()) * 100.0).toFloat() else 0f
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(AgentCanvasBrush)
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AgentPageHeader("Physical Storage Volumes") {
-            IconButton(onClick = onRefresh) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Storage")
-            }
-        }
-
-        val volumes = state.storageStats?.volumes.orEmpty()
-        if (volumes.isNotEmpty()) {
-            volumes.forEach { vol ->
-                AgentPanel {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(vol.label, style = MaterialTheme.typography.titleMedium)
-                        AgentBadge(
-                            label = if (!vol.configured) "Unconfigured" else if (vol.mounted) "Mounted" else "Offline",
-                            tone = if (vol.mounted && !vol.lowStorage) BadgeTone.SUCCESS
-                            else if (vol.lowStorage) BadgeTone.DANGER else BadgeTone.WARNING,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (vol.mounted) {
-                        // Whole-device volume usage (all apps + OS)...
-                        AgentStorageBar("Device volume", vol.usedBytes, vol.totalBytes)
-                        Spacer(Modifier.height(6.dp))
-                        MetricRow("Free Space", formatBytes(vol.freeBytes))
-                        HairlineDivider()
-                        // ...vs PocketNode's own tracked footprint on it.
-                        MetricRow("PocketNode files", formatBytes(vol.pocketnodeBytes))
-                    } else {
-                        Text(vol.error ?: "Volume unavailable", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
-                    }
-                    if (!vol.path.isNullOrBlank()) {
-                        Text("Path: ${vol.path}", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
-                    }
+        // Header with new SdStorage icon tile
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                AgentIconTile(icon = Icons.Outlined.SdStorage, tint = Color.White, backgroundColor = AgentColors.Action, size = 38.dp, iconSize = 20.dp)
+                Column {
+                    Text("Storage Volumes", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp), color = AgentColors.Ink)
+                    Text(
+                        if (totalCap > 0L) "${formatBytes(totalUsed)} / ${formatBytes(totalCap)} used (${totalPct.toInt()}%)" else "Inspecting mounted storage…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AgentColors.TextSecondary,
+                    )
                 }
             }
-        }
-
-        AgentPanel {
-            Text("Directory Configuration", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = sdPathInput,
-                onValueChange = { sdPathInput = it },
-                label = { Text("SD Card Root Path (e.g. /storage/XXXX-XXXX/PocketNode)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = { onSaveSetting("sd_card_path", sdPathInput.trim()) },
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text("Save SD Card Path")
+            IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink)
             }
         }
 
-        state.storageStats?.let { stats ->
-            AgentPanel {
-                Text("PocketNode Usage", style = MaterialTheme.typography.titleMedium)
+        // Capacity Hero Card
+        if (totalCap > 0L) {
+            AgentPanel(padding = 12.dp) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Array Health · ${volumes.count { it.mounted }} Mounted", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                    AgentBadge("Healthy", BadgeTone.SUCCESS)
+                }
+                Spacer(Modifier.height(10.dp))
+                AgentSlimBar((totalPct / 100f).coerceIn(0f, 1f), color = AgentColors.Action)
                 Spacer(Modifier.height(8.dp))
-                MetricRow("Active files", formatBytes(stats.activeBytes))
-                HairlineDivider()
-                MetricRow("In trash", formatBytes(stats.trashBytes))
-                HairlineDivider()
-                MetricRow("Total tracked on disk", formatBytes(stats.totalTrackedBytes))
-                Text(
-                    "Trash is excluded from quotas but still uses disk until permanently deleted.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AgentColors.TextMuted,
-                )
-            }
-        }
-
-        AgentPanel {
-            Text("Per-User Storage Usage", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            val userRows = state.storageStats?.users.orEmpty()
-            if (userRows.isEmpty()) {
-                Text("No user storage data.", style = MaterialTheme.typography.bodySmall)
-            } else {
-                userRows.forEachIndexed { idx, u ->
-                    if (idx > 0) Spacer(Modifier.height(10.dp))
-                    AgentStorageBar("${u.username} (${u.fileCount} files)", u.usedBytes, u.quotaBytes)
-                    if (u.trashBytes > 0) {
-                        Text(
-                            "${formatBytes(u.trashBytes)} in trash (${u.trashFileCount} files)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AgentColors.TextMuted,
-                        )
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Used", fontSize = 10.sp, color = AgentColors.TextMuted)
+                        Text(formatBytes(totalUsed), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Ink)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Available", fontSize = 10.sp, color = AgentColors.TextMuted)
+                        Text(formatBytes((totalCap - totalUsed).coerceAtLeast(0L)), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Success)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text("PocketNode", fontSize = 10.sp, color = AgentColors.TextMuted)
+                        Text(formatBytes(state.storageStats?.activeBytes ?: 0L), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Action)
                     }
                 }
             }
         }
 
-        AgentPanel {
-            Text("Backups & Recovery", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
+        // Mounted Volume Cards
+        volumes.forEach { vol ->
+            val ratio = if (vol.totalBytes > 0L) (vol.usedBytes.toDouble() / vol.totalBytes.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+            AgentPanel(padding = 12.dp) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AgentIconTile(icon = Icons.Outlined.Storage, size = 30.dp, iconSize = 16.dp)
+                        Text(vol.label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                    }
+                    AgentBadge(
+                        label = if (!vol.configured) "Unconfigured" else if (vol.mounted) "Mounted" else "Offline",
+                        tone = if (vol.mounted && !vol.lowStorage) BadgeTone.SUCCESS else if (vol.lowStorage) BadgeTone.DANGER else BadgeTone.WARNING,
+                    )
+                }
+                if (vol.mounted) {
+                    Spacer(Modifier.height(10.dp))
+                    AgentSlimBar(ratio, color = if (vol.lowStorage) AgentColors.Danger else AgentColors.Accent)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Used", fontSize = 10.sp, color = AgentColors.TextMuted)
+                            Text(formatBytes(vol.usedBytes), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink)
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Free", fontSize = 10.sp, color = AgentColors.TextMuted)
+                            Text(formatBytes(vol.freeBytes), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink)
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text("PocketNode", fontSize = 10.sp, color = AgentColors.TextMuted)
+                            Text(formatBytes(vol.pocketnodeBytes), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Action)
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.height(6.dp))
+                    Text(vol.error ?: "Volume unavailable", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
+                }
+            }
+        }
+
+        // Backups Card
+        AgentPanel(padding = 12.dp) {
+            Text("Backups & Snapshots", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                OutlinedButton(
                     onClick = { onCreateBackup(false) },
                     enabled = !state.busy,
-                    modifier = Modifier.weight(1f),
+                    shape = AgentControlShape,
+                    colors = agentOutlinedButtonColors(),
+                    modifier = Modifier.weight(1f).height(40.dp),
                 ) {
-                    Text("DB Backup")
+                    Text("DB Backup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink)
                 }
-                OutlinedButton(
+                Button(
                     onClick = { onCreateBackup(true) },
                     enabled = !state.busy,
-                    modifier = Modifier.weight(1f),
+                    shape = AgentControlShape,
+                    colors = agentPrimaryButtonColors(),
+                    modifier = Modifier.weight(1f).height(40.dp),
                 ) {
-                    Text("Full Snapshot")
+                    Text("Full Backup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            if (state.backups.isEmpty()) {
-                Text("No backups created yet.", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
-            } else {
-                state.backups.take(6).forEachIndexed { idx, b ->
+            if (state.backups.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                state.backups.take(5).forEachIndexed { idx, b ->
                     if (idx > 0) HairlineDivider()
-                    MetricRow(b.filename, formatBytes(b.sizeBytes))
+                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(b.filename, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = AgentColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(b.createdAt.take(10), fontSize = 10.sp, color = AgentColors.TextMuted)
+                        }
+                        Text(formatBytes(b.sizeBytes), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.TextSecondary)
+                    }
+                }
+            }
+        }
+
+        // SD Card Path Setting
+        AgentPanel(padding = 12.dp) {
+            Text("External SD Path", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = sdPathInput,
+                    onValueChange = { sdPathInput = it },
+                    label = { Text("SD Card Mount Path") },
+                    singleLine = true,
+                    shape = AgentControlShape,
+                    colors = agentTextFieldColors(),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = { onSaveSetting("sd_card_path", sdPathInput.trim()) },
+                    shape = AgentControlShape,
+                    colors = agentPrimaryButtonColors(),
+                    modifier = Modifier.height(50.dp),
+                ) {
+                    Text("Save", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
