@@ -58,6 +58,9 @@ import com.pocketnode.core.network.cache.LocalTransferEntity
 import com.pocketnode.core.network.models.FileDto
 import com.pocketnode.core.network.models.FolderDto
 import com.pocketnode.core.ui.components.*
+import com.pocketnode.core.ui.theme.PocketThemeMode
+import com.pocketnode.core.ui.theme.PocketThemeState
+import com.pocketnode.core.ui.theme.savePocketThemeMode
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -941,9 +944,9 @@ fun FilesScreen(
         AlertDialog(
             onDismissRequest = { showCreateFolder = false },
             shape = RoundedCornerShape(8.dp),
-            containerColor = Color.White,
-            titleContentColor = Color.Black,
-            textContentColor = Color.Black,
+            containerColor = ClientColors.Card,
+            titleContentColor = ClientColors.Ink,
+            textContentColor = ClientColors.Ink,
             title = { Text("New Folder") },
             text = {
                 OutlinedTextField(
@@ -972,9 +975,9 @@ fun FilesScreen(
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             shape = RoundedCornerShape(8.dp),
-            containerColor = Color.White,
-            titleContentColor = Color.Black,
-            textContentColor = Color.Black,
+            containerColor = ClientColors.Card,
+            titleContentColor = ClientColors.Ink,
+            textContentColor = ClientColors.Ink,
             title = { Text("Rename File") },
             text = {
                 OutlinedTextField(
@@ -1003,9 +1006,9 @@ fun FilesScreen(
         AlertDialog(
             onDismissRequest = { shareTarget = null },
             shape = RoundedCornerShape(8.dp),
-            containerColor = Color.White,
-            titleContentColor = Color.Black,
-            textContentColor = Color.Black,
+            containerColor = ClientColors.Card,
+            titleContentColor = ClientColors.Ink,
+            textContentColor = ClientColors.Ink,
             title = { Text("Share ${itemType.replaceFirstChar { it.uppercase() }}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1439,9 +1442,9 @@ private fun FileEditDialogs(
         AlertDialog(
             onDismissRequest = onDismissRename,
             shape = RoundedCornerShape(8.dp),
-            containerColor = Color.White,
-            titleContentColor = Color.Black,
-            textContentColor = Color.Black,
+            containerColor = ClientColors.Card,
+            titleContentColor = ClientColors.Ink,
+            textContentColor = ClientColors.Ink,
             title = { Text("Rename File") },
             text = {
                 OutlinedTextField(
@@ -1469,9 +1472,9 @@ private fun FileEditDialogs(
         AlertDialog(
             onDismissRequest = onDismissShare,
             shape = RoundedCornerShape(8.dp),
-            containerColor = Color.White,
-            titleContentColor = Color.Black,
-            textContentColor = Color.Black,
+            containerColor = ClientColors.Card,
+            titleContentColor = ClientColors.Ink,
+            textContentColor = ClientColors.Ink,
             title = { Text("Share ${itemType.replaceFirstChar { it.uppercase() }}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1616,6 +1619,7 @@ fun ProfileScreen(
     onRevokeSession: (String) -> Unit,
     onClearCache: () -> Unit,
     onOpenTransfers: () -> Unit,
+    onOpenWebApp: () -> Unit = {},
     onSignOut: () -> Unit,
     onNotificationsOpened: () -> Unit = {},
 ) {
@@ -1626,6 +1630,9 @@ fun ProfileScreen(
     var showPasswordSection by remember { mutableStateOf(false) }
     var showDevicesSection by remember { mutableStateOf(false) }
     var showNotificationsSection by remember { mutableStateOf(false) }
+    var showAppearanceSection by remember { mutableStateOf(false) }
+    val themeContext = androidx.compose.ui.platform.LocalContext.current
+    val themeMode = PocketThemeState.mode
 
     val u = state.user
     val displayName = (u?.displayName?.ifBlank { u.username } ?: "PocketNode User").replaceFirstChar { it.uppercase() }
@@ -1706,6 +1713,8 @@ fun ProfileScreen(
         ClientPanel(padding = 0.dp) {
             ProfileMenuRow(Icons.Outlined.CloudDone, "Server & Connection", if (state.serverOnline) "Connected" else "Offline") { }
             HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
+            ProfileMenuRow(Icons.Outlined.Language, "Web App", "Open embedded web interface") { onOpenWebApp() }
+            HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
             ProfileMenuRow(Icons.Outlined.Lock, "Change Password", "Update account credentials", expanded = showPasswordSection) {
                 showPasswordSection = !showPasswordSection
             }
@@ -1726,7 +1735,15 @@ fun ProfileScreen(
                         onValueChange = { currentPwd = it },
                         label = { Text("Current Password") },
                         visualTransformation = if (showCurrentPwd) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = { TextButton(onClick = { showCurrentPwd = !showCurrentPwd }) { Text(if (showCurrentPwd) "Hide" else "Show") } },
+                        trailingIcon = {
+                            IconButton(onClick = { showCurrentPwd = !showCurrentPwd }, modifier = Modifier.size(38.dp)) {
+                                Icon(
+                                    imageVector = if (showCurrentPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (showCurrentPwd) "Hide password" else "Show password",
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        },
                         singleLine = true,
                         shape = ClientControlShape,
                         colors = clientTextFieldColors(),
@@ -1737,7 +1754,15 @@ fun ProfileScreen(
                         onValueChange = { newPwd = it },
                         label = { Text("New Password (min. 8 chars)") },
                         visualTransformation = if (showNewPwd) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = { TextButton(onClick = { showNewPwd = !showNewPwd }) { Text(if (showNewPwd) "Hide" else "Show") } },
+                        trailingIcon = {
+                            IconButton(onClick = { showNewPwd = !showNewPwd }, modifier = Modifier.size(38.dp)) {
+                                Icon(
+                                    imageVector = if (showNewPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (showNewPwd) "Hide password" else "Show password",
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        },
                         singleLine = true,
                         shape = ClientControlShape,
                         colors = clientTextFieldColors(),
@@ -1788,6 +1813,55 @@ fun ProfileScreen(
                                 TextButton(onClick = { onRevokeSession(s.id) }) {
                                     Text("Revoke", color = ClientColors.Danger, fontSize = 12.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
+            ProfileMenuRow(
+                Icons.Outlined.Palette,
+                "Appearance",
+                when (themeMode) {
+                    PocketThemeMode.DARK -> "Dark theme"
+                    PocketThemeMode.LIGHT -> "Light theme"
+                    PocketThemeMode.DEFAULT -> "Default (standard light)"
+                },
+                expanded = showAppearanceSection,
+            ) {
+                showAppearanceSection = !showAppearanceSection
+            }
+            AnimatedVisibility(
+                visible = showAppearanceSection,
+                enter = expandVertically(tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ClientColors.Background)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    listOf(
+                        Triple(PocketThemeMode.DEFAULT, "Default", "Standard appearance (unchanged)"),
+                        Triple(PocketThemeMode.LIGHT, "Light", "Always light"),
+                        Triple(PocketThemeMode.DARK, "Dark", "Dark surfaces, bright readable text"),
+                    ).forEach { (mode, label, desc) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { savePocketThemeMode(themeContext, mode) }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = themeMode == mode,
+                                onClick = { savePocketThemeMode(themeContext, mode) },
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = ClientColors.Ink)
+                                Text(desc, style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary)
                             }
                         }
                     }
@@ -1854,6 +1928,15 @@ fun ProfileScreen(
             ProfileMenuRow(Icons.Outlined.SwapVert, "Transfer Queue", "Active, paused & completed") {
                 onOpenTransfers()
             }
+        }
+
+        ClientPanel(padding = 12.dp) {
+            val ctxTheme = androidx.compose.ui.platform.LocalContext.current
+            val currentTheme by com.pocketnode.core.ui.theme.ThemeManager.mode.collectAsState()
+            com.pocketnode.core.ui.theme.ThemeSelectorRow(
+                selected = currentTheme,
+                onSelect = { com.pocketnode.core.ui.theme.ThemeManager.setMode(ctxTheme, it) },
+            )
         }
 
         // Sign Out button matching mockup

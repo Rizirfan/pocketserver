@@ -35,6 +35,9 @@ import com.pocketnode.agent.widget.PocketNodeSmallWidgetProvider
 import com.pocketnode.agent.widget.PocketNodeWidgetUpdater
 import com.pocketnode.core.network.models.UserDto
 import com.pocketnode.core.ui.components.*
+import com.pocketnode.core.ui.theme.PocketThemeMode
+import com.pocketnode.core.ui.theme.PocketThemeState
+import com.pocketnode.core.ui.theme.savePocketThemeMode
 
 private enum class MoreSection { MENU, USERS, DEVICES_AUDIT, SETTINGS, WIDGETS }
 
@@ -193,6 +196,15 @@ private fun MoreMenu(
             }
         }
 
+        AgentPanel(padding = 12.dp) {
+            val ctxTheme = LocalContext.current
+            val currentTheme by com.pocketnode.core.ui.theme.ThemeManager.mode.collectAsState()
+            com.pocketnode.core.ui.theme.ThemeSelectorRow(
+                selected = currentTheme,
+                onSelect = { com.pocketnode.core.ui.theme.ThemeManager.setMode(ctxTheme, it) },
+            )
+        }
+
         // Red Sign Out row matching mockup
         AgentPanel(padding = 0.dp) {
             Row(
@@ -286,9 +298,9 @@ private fun UsersManagementScreen(
         AlertDialog(
             onDismissRequest = { showCreate = false },
             shape = RoundedCornerShape(8.dp),
-            containerColor = androidx.compose.ui.graphics.Color.White,
-            titleContentColor = androidx.compose.ui.graphics.Color.Black,
-            textContentColor = androidx.compose.ui.graphics.Color.Black,
+            containerColor = AgentColors.Card,
+            titleContentColor = AgentColors.Ink,
+            textContentColor = AgentColors.Ink,
             title = { Text("Create User Account") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,7 +311,7 @@ private fun UsersManagementScreen(
                         onValueChange = { pwd = it },
                         label = { Text("Password (min 8 chars)") },
                         visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = { TextButton(onClick = { showPwd = !showPwd }) { Text(if (showPwd) "Hide" else "Show") } },
+                        trailingIcon = { com.pocketnode.core.ui.components.PasswordEyeToggle(visible = showPwd, onToggle = { showPwd = !showPwd }) },
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -356,7 +368,7 @@ private fun UsersManagementScreen(
                         label = { Text("New password (leave blank to keep)") },
                         singleLine = true,
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show") } },
+                        trailingIcon = { com.pocketnode.core.ui.components.PasswordEyeToggle(visible = showPassword, onToggle = { showPassword = !showPassword }) },
                     )
                     OutlinedTextField(
                         value = quotaGb,
@@ -502,6 +514,34 @@ private fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") }
             Text("NAS Settings", style = MaterialTheme.typography.titleMedium)
+        }
+
+        AgentPanel {
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            val themeMode = PocketThemeState.mode
+            listOf(
+                Triple(PocketThemeMode.DEFAULT, "Default", "Standard appearance (unchanged)"),
+                Triple(PocketThemeMode.LIGHT, "Light", "Always light"),
+                Triple(PocketThemeMode.DARK, "Dark", "Dark surfaces, bright readable text"),
+            ).forEach { (mode, label, desc) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { savePocketThemeMode(context, mode) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = themeMode == mode,
+                        onClick = { savePocketThemeMode(context, mode) },
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = AgentColors.Ink)
+                        Text(desc, style = MaterialTheme.typography.bodySmall, color = AgentColors.TextSecondary)
+                    }
+                }
+            }
         }
 
         AgentPanel {

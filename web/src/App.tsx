@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
+  Check,
   Download,
+  Eye,
+  EyeOff,
+  Filter,
   Folder,
   FolderPlus,
   Users,
   Grid,
   Menu,
+  Plus,
+  Settings,
   X,
   MoreVertical,
   Home,
@@ -19,6 +25,9 @@ import {
   User,
   ArrowLeftRight,
   File as FileIcon,
+  Monitor,
+  Sun,
+  Moon,
 } from "lucide-react";
 import {
   PocketNodeClient,
@@ -101,6 +110,29 @@ function QrScanBox({ onResult, onError }: { onResult: (text: string) => void; on
   );
 }
 
+type FileTypeFilter = "all" | "image" | "video" | "audio" | "document" | "other";
+
+function fileCategory(f: FileItem): Exclude<FileTypeFilter, "all"> {
+  const m = f.mime_type.toLowerCase();
+  const n = f.name.toLowerCase();
+  if (m.startsWith("image/")) return "image";
+  if (m.startsWith("video/")) return "video";
+  if (m.startsWith("audio/")) return "audio";
+  if (
+    m.startsWith("text/") ||
+    m.includes("pdf") ||
+    m.includes("word") ||
+    m.includes("officedocument") ||
+    m.includes("spreadsheet") ||
+    m.includes("presentation") ||
+    m.includes("json") ||
+    /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|md|csv|odt|ods|odp)$/.test(n)
+  ) {
+    return "document";
+  }
+  return "other";
+}
+
 export function App() {
   const [session, setSession] = useState<StoredSession | null>(() => loadSession());
   const client = useMemo(
@@ -139,11 +171,21 @@ export function App() {
   const [gridView, setGridView] = useState(false);
   const [sortBy, setSortBy] = useState<"name" | "updated_at" | "size">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [typeFilter, setTypeFilter] = useState<FileTypeFilter>("all");
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState<"default" | "light" | "dark">(() => {
+    try {
+      const saved = localStorage.getItem("pocketnode_theme_mode");
+      return saved === "dark" || saved === "light" ? saved : "default";
+    } catch {
+      return "default";
+    }
+  });
   const [cardMenuId, setCardMenuId] = useState<string | null>(null);
 
   const [currentPwd, setCurrentPwd] = useState("");
@@ -207,6 +249,19 @@ export function App() {
     }
     await refreshDirectory();
   }, [client, refreshDirectory]);
+
+  // Default = no data-theme attribute (shipped light palette, untouched);
+  // light/dark set the attribute explicitly. Choice persists across reloads.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (themeMode === "default") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", themeMode);
+    try {
+      localStorage.setItem("pocketnode_theme_mode", themeMode);
+    } catch {
+      // storage unavailable: theme still applies for this session
+    }
+  }, [themeMode]);
 
   useEffect(() => {
     if (session) {
@@ -460,15 +515,17 @@ export function App() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Password"
                     required
-                    style={{ paddingRight: 64 }}
+                    style={{ paddingRight: 42 }}
                   />
                   <button
                     type="button"
-                    className="btn"
+                    className="pwd-eye-btn"
                     onClick={() => setShowPassword((v) => !v)}
-                    style={{ position: "absolute", right: 6, top: 6, padding: "4px 8px", fontSize: 12 }}
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    title={showPassword ? "Hide password" : "Show password"}
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
                 </div>
               </>
@@ -518,6 +575,33 @@ export function App() {
       ? Math.min(100, (session.user.used_bytes / session.user.quota_bytes) * 100)
       : 0;
 
+  const themeControl = (
+    <div className="theme-switcher" role="group" aria-label="Theme">
+      {(
+        [
+          ["default", "Default", Monitor],
+          ["light", "Light", Sun],
+          ["dark", "Dark", Moon],
+        ] as const
+      ).map(([m, label, Icon]) => (
+        <button
+          key={m}
+          type="button"
+          className={`theme-btn ${themeMode === m ? "active" : ""}`}
+          onClick={() => setThemeMode(m)}
+          aria-pressed={themeMode === m}
+          title={label}
+        >
+          <Icon size={13} /> {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const visibleFiles = typeFilter === "all" ? files : files.filter((f) => fileCategory(f) === typeFilter);
+  const filterActive = typeFilter !== "all" || sortBy !== "name" || sortOrder !== "asc";
+  const sortLabel = ({ name: "Name", updated_at: "Date", size: "Size" } as const)[sortBy];
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -547,6 +631,7 @@ export function App() {
         </nav>
 
         <div style={{ marginTop: "auto", padding: "8px 6px", borderTop: "1px solid var(--border)" }}>
+          {themeControl}
           <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 6 }}>
             {session.user.username} ({session.user.role})
           </div>
@@ -569,7 +654,14 @@ export function App() {
 
       <div className="main-area">
         <header className="topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, maxWidth: 420 }}>
+          <button
+            className="btn topbar-menu-btn mobile-menu-toggle"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open menu"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="topbar-search">
             <Search size={16} color="var(--muted)" />
             <input
               className="input"
@@ -581,7 +673,7 @@ export function App() {
               placeholder="Search files and folders..."
             />
           </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div className="topbar-actions">
             <input
               ref={fileInputRef}
               type="file"
@@ -593,13 +685,13 @@ export function App() {
               }}
             />
             <button
-              className="btn btn-primary"
+              className="btn btn-primary topbar-upload"
               onClick={() => {
                 setTab("files");
                 fileInputRef.current?.click();
               }}
             >
-              <Upload size={15} /> Upload
+              <Upload size={15} /> <span className="upload-label">Upload</span>
             </button>
             <button
               className="btn mobile-hide"
@@ -610,21 +702,86 @@ export function App() {
             >
               <LogOut size={15} /> Sign Out
             </button>
-            <button className="btn mobile-menu-toggle" onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Menu">
-              {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
-            </button>
           </div>
-          {mobileMenuOpen && (
-            <div className="mobile-menu">
-              <button className="nav-btn" onClick={() => { setTab("dashboard"); setMobileMenuOpen(false); }}><Home size={16} /> Home</button>
-              <button className="nav-btn" onClick={() => { setTab("files"); setMobileMenuOpen(false); }}><Folder size={16} /> Files</button>
-              <button className="nav-btn" onClick={() => { setTab("shared"); setMobileMenuOpen(false); }}><Users size={16} /> Shared</button>
-              <button className="nav-btn" onClick={() => { setTab("transfers"); setMobileMenuOpen(false); }}><ArrowLeftRight size={16} /> Transfers</button>
-              <button className="nav-btn" onClick={() => { setTab("profile"); setMobileMenuOpen(false); }}><User size={16} /> Profile</button>
-              <button className="nav-btn" onClick={async () => { await client.logout(); setSession(null); }}><LogOut size={16} /> Sign Out</button>
-            </div>
-          )}
         </header>
+
+        {/* Left drawer menu (mobile): slides in from the left over a dimmed backdrop. */}
+        {mobileMenuOpen && (
+          <>
+            <div className="drawer-backdrop" onClick={() => setMobileMenuOpen(false)} />
+            <aside className="drawer" aria-label="Menu">
+              <div className="brand">
+                <span className="brand-title">PocketNode</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span className={`badge ${health?.status === "healthy" ? "badge-ok" : "badge-warn"}`}>
+                    {health?.status === "healthy" ? "Online" : "Checking"}
+                  </span>
+                  <button className="btn drawer-close" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu">
+                    <X size={16} />
+                  </button>
+                </span>
+              </div>
+
+              <nav className="nav-list">
+                <button
+                  className={`nav-btn ${tab === "dashboard" ? "active" : ""}`}
+                  onClick={() => { setTab("dashboard"); setMobileMenuOpen(false); }}
+                >
+                  <Home size={16} /> Dashboard
+                </button>
+                <button
+                  className={`nav-btn ${tab === "files" ? "active" : ""}`}
+                  onClick={() => { setTab("files"); setMobileMenuOpen(false); }}
+                >
+                  <Folder size={16} /> Files
+                </button>
+                <button
+                  className={`nav-btn ${tab === "shared" ? "active" : ""}`}
+                  onClick={() => { setTab("shared"); setMobileMenuOpen(false); }}
+                >
+                  <Users size={16} /> Shared
+                </button>
+                <button
+                  className={`nav-btn ${tab === "transfers" ? "active" : ""}`}
+                  onClick={() => { setTab("transfers"); setMobileMenuOpen(false); }}
+                >
+                  <ArrowLeftRight size={16} /> Transfers ({transfers.filter((t) => t.status === "in_progress").length})
+                </button>
+                <button
+                  className={`nav-btn ${tab === "profile" ? "active" : ""}`}
+                  onClick={() => { setTab("profile"); setMobileMenuOpen(false); }}
+                >
+                  <User size={16} /> Profile
+                </button>
+              </nav>
+
+              <div className="drawer-footer">
+                {themeControl}
+                <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 6 }}>
+                  {session.user.username} ({session.user.role})
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${quotaPct}%` }} />
+                </div>
+                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                  {formatBytes(session.user.used_bytes)}
+                  {session.user.quota_bytes > 0 ? ` / ${formatBytes(session.user.quota_bytes)}` : " used"}
+                  {(session.user.trash_bytes ?? 0) > 0 ? ` • ${formatBytes(session.user.trash_bytes ?? 0)} trash` : ""}
+                </div>
+                <button
+                  className="btn drawer-signout"
+                  onClick={async () => {
+                    setMobileMenuOpen(false);
+                    await client.logout();
+                    setSession(null);
+                  }}
+                >
+                  <LogOut size={15} /> Sign Out
+                </button>
+              </div>
+            </aside>
+          </>
+        )}
 
         <main className="content">
           {bannerError && (
@@ -769,52 +926,159 @@ export function App() {
                 }
               }}
             >
-              <div className="panel-header" style={{ flexWrap: "wrap" }}>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div className="files-toolbar">
+                <div className="segmented-pills" role="tablist" aria-label="File views">
                   <button
-                    className={`btn ${viewMode === "all" ? "btn-primary" : ""}`}
+                    className={`segmented-pill ${viewMode === "all" ? "active" : ""}`}
+                    role="tab"
+                    aria-selected={viewMode === "all"}
                     onClick={() => {
                       setViewMode("all");
                       setFolderId(null);
                     }}
                   >
-                    All Files
+                    All Files <span className="pill-count">{folders.length + files.length}</span>
                   </button>
                   <button
-                    className={`btn ${viewMode === "starred" ? "btn-primary" : ""}`}
+                    className={`segmented-pill ${viewMode === "starred" ? "active" : ""}`}
+                    role="tab"
+                    aria-selected={viewMode === "starred"}
                     onClick={() => setViewMode("starred")}
                   >
                     <Star size={14} /> Starred
                   </button>
                   <button
-                    className={`btn ${viewMode === "trash" ? "btn-primary" : ""}`}
+                    className={`segmented-pill ${viewMode === "trash" ? "active" : ""}`}
+                    role="tab"
+                    aria-selected={viewMode === "trash"}
                     onClick={() => setViewMode("trash")}
                   >
                     <Trash2 size={14} /> Trash
                   </button>
                 </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+
+                {viewMode === "all" && (
+                  <div className="breadcrumbs files-toolbar-breadcrumb">
+                    {breadcrumbs.map((c, idx) => (
+                      <span key={c.id ?? "root"}>
+                        {idx > 0 && <span className="muted">/</span>}
+                        <button
+                          className={`crumb-btn ${idx === breadcrumbs.length - 1 ? "current" : ""}`}
+                          onClick={() => setFolderId(c.id)}
+                        >
+                          {c.name}
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+              <div className="files-toolbar-secondary">
                   {viewMode === "all" && (
-                    <button className="btn" onClick={() => void handleCreateFolder()}>
+                    <button className="btn btn-primary mobile-hide" onClick={() => void handleCreateFolder()}>
                       <FolderPlus size={14} /> New Folder
                     </button>
                   )}
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      const next = sortBy === "name" ? "updated_at" : sortBy === "updated_at" ? "size" : "name";
-                      setSortBy(next);
-                    }}
-                  >
-                    <ArrowUpDown size={14} /> Sort: {sortBy}
-                  </button>
-                  <button className="btn" onClick={() => setSortOrder((o) => (o === "asc" ? "desc" : "asc"))}>
-                    {sortOrder.toUpperCase()}
-                  </button>
-                  <button className="btn" onClick={() => setGridView((g) => !g)}>
+                  <div className="filter-menu-wrap">
+                    <button
+                      className={`btn filter-btn ${filterActive ? "active" : ""}`}
+                      onClick={() => setFilterMenuOpen((v) => !v)}
+                      aria-label="Filter and sort options"
+                      aria-haspopup="menu"
+                      aria-expanded={filterMenuOpen}
+                    >
+                      <Filter size={14} /> Filter
+                      {filterActive && <span className="filter-dot" />}
+                    </button>
+                    {filterMenuOpen && (
+                      <>
+                        <div className="filter-backdrop" onClick={() => setFilterMenuOpen(false)} />
+                        <div className="filter-menu" role="menu">
+                          <div className="filter-menu-title">Sort</div>
+                          {(
+                            [
+                              ["name", "Name"],
+                              ["updated_at", "Date"],
+                              ["size", "Size"],
+                            ] as const
+                          ).map(([value, label]) => (
+                            <button
+                              key={value}
+                              className={`filter-menu-item ${sortBy === value ? "active" : ""}`}
+                              onClick={() => { setSortBy(value); setFilterMenuOpen(false); }}
+                            >
+                              <span>{label}</span>
+                              {sortBy === value && <Check size={14} />}
+                            </button>
+                          ))}
+
+                          <div className="filter-menu-title">Order</div>
+                          {(
+                            [
+                              ["asc", "↑ Asc"],
+                              ["desc", "↓ Desc"],
+                            ] as const
+                          ).map(([value, label]) => (
+                            <button
+                              key={value}
+                              className={`filter-menu-item ${sortOrder === value ? "active" : ""}`}
+                              onClick={() => { setSortOrder(value); setFilterMenuOpen(false); }}
+                            >
+                              <span>{label}</span>
+                              {sortOrder === value && <Check size={14} />}
+                            </button>
+                          ))}
+
+                          <div className="filter-menu-title">Type</div>
+                          {(
+                            [
+                              ["all", "All"],
+                              ["image", "Images"],
+                              ["video", "Videos"],
+                              ["audio", "Audio"],
+                              ["document", "Docs"],
+                              ["other", "Other"],
+                            ] as const
+                          ).map(([value, label]) => (
+                            <button
+                              key={value}
+                              className={`filter-menu-item ${typeFilter === value ? "active" : ""}`}
+                              onClick={() => { setTypeFilter(value); setFilterMenuOpen(false); }}
+                            >
+                              <span>{label}</span>
+                              {typeFilter === value && <Check size={14} />}
+                            </button>
+                          ))}
+
+                          {filterActive && (
+                            <button
+                              className="filter-menu-item filter-reset"
+                              onClick={() => {
+                                setSortBy("name");
+                                setSortOrder("asc");
+                                setTypeFilter("all");
+                                setFilterMenuOpen(false);
+                              }}
+                            >
+                              <span>Reset filters</span>
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <button className="btn grid-toggle-btn" onClick={() => setGridView((g) => !g)} aria-label="Toggle grid/list view">
                     {gridView ? <LayoutList size={14} /> : <Grid size={14} />}
                   </button>
-                </div>
+                  <button
+                    className="btn sort-btn"
+                    onClick={() => setSortOrder((o) => (o === "asc" ? "desc" : "asc"))}
+                    aria-label={`Sort by ${sortLabel}, ${sortOrder === "asc" ? "ascending" : "descending"}. Click to toggle sort order.`}
+                    title="Toggle sort order (field is in Filter)"
+                  >
+                    <ArrowUpDown size={14} /> <span className="sort-direction">{sortOrder === "asc" ? "↑" : "↓"}</span>
+                  </button>
+              </div>
               </div>
 
               {transfers.some((t) => t.direction === "upload" && (t.status === "in_progress" || t.status === "failed")) && (
@@ -849,29 +1113,13 @@ export function App() {
               )}
 
               {viewMode === "all" && (
-                <div className="breadcrumbs" style={{ marginBottom: 12 }}>
-                  {breadcrumbs.map((c, idx) => (
-                    <span key={c.id ?? "root"}>
-                      {idx > 0 && <span className="muted">/</span>}
-                      <button
-                        className={`crumb-btn ${idx === breadcrumbs.length - 1 ? "current" : ""}`}
-                        onClick={() => setFolderId(c.id)}
-                      >
-                        {c.name}
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {viewMode === "all" && (
                 <div className={`dropzone ${dragOver ? "active" : ""}`} style={{ marginBottom: 12 }}>
                   Drag and drop files here to upload directly to your Oppo NAS
                 </div>
               )}
 
-              {folders.length === 0 && files.length === 0 ? (
-                <p className="muted">No items in this view.</p>
+              {folders.length === 0 && visibleFiles.length === 0 ? (
+                <p className="muted">{typeFilter !== "all" ? "No files match this filter." : "No items in this view."}</p>
               ) : gridView ? (
                 <div className="grid-files">
                   {folders.map((fd) => (
@@ -894,7 +1142,7 @@ export function App() {
                       )}
                     </div>
                   ))}
-                  {files.map((f) => (
+                  {visibleFiles.map((f) => (
                     <div key={f.id} className="file-tile" onClick={() => setPreviewFile(f)} style={{ position: "relative" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                         <FileIcon size={20} color="var(--text-2)" />
@@ -954,7 +1202,7 @@ export function App() {
                         </td>
                       </tr>
                     ))}
-                    {files.map((f) => (
+                    {visibleFiles.map((f) => (
                       <tr key={f.id}>
                         <td>
                           <button className="crumb-btn" onClick={() => setPreviewFile(f)}>
@@ -1198,10 +1446,17 @@ export function App() {
                       onChange={(e) => setCurrentPwd(e.target.value)}
                       placeholder="Current password"
                       required
-                      style={{ paddingRight: 64 }}
+                      style={{ paddingRight: 42 }}
                     />
-                    <button type="button" className="btn" onClick={() => setShowCurrentPwd((v) => !v)} style={{ position: "absolute", right: 6, top: 6, padding: "4px 8px", fontSize: 12 }}>
-                      {showCurrentPwd ? "Hide" : "Show"}
+                    <button
+                      type="button"
+                      className="pwd-eye-btn"
+                      onClick={() => setShowCurrentPwd((v) => !v)}
+                      aria-pressed={showCurrentPwd}
+                      aria-label={showCurrentPwd ? "Hide password" : "Show password"}
+                      title={showCurrentPwd ? "Hide password" : "Show password"}
+                    >
+                      {showCurrentPwd ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
                   <div style={{ position: "relative" }}>
@@ -1213,10 +1468,17 @@ export function App() {
                       onChange={(e) => setNewPwd(e.target.value)}
                       placeholder="New password (min 8 chars)"
                       required
-                      style={{ paddingRight: 64 }}
+                      style={{ paddingRight: 42 }}
                     />
-                    <button type="button" className="btn" onClick={() => setShowNewPwd((v) => !v)} style={{ position: "absolute", right: 6, top: 6, padding: "4px 8px", fontSize: 12 }}>
-                      {showNewPwd ? "Hide" : "Show"}
+                    <button
+                      type="button"
+                      className="pwd-eye-btn"
+                      onClick={() => setShowNewPwd((v) => !v)}
+                      aria-pressed={showNewPwd}
+                      aria-label={showNewPwd ? "Hide password" : "Show password"}
+                      title={showNewPwd ? "Hide password" : "Show password"}
+                    >
+                      {showNewPwd ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
                   <button className="btn btn-primary" type="submit">
@@ -1267,26 +1529,50 @@ export function App() {
         </main>
       </div>
 
-      <nav className="bottom-nav" aria-label="Main navigation">
-        <button className={`bottom-nav-btn ${tab === "dashboard" ? "active" : ""}`} onClick={() => setTab("dashboard")}>
-          <Home size={18} />
-          <span>Home</span>
+      {/* Mobile FAB: thumb-accessible quick upload, bottom-right above the tab bar. */}
+      {(tab === "dashboard" || (tab === "files" && viewMode !== "trash")) && (
+        <button
+          type="button"
+          className="fab-upload"
+          aria-label="Upload files"
+          onClick={() => {
+            setTab("files");
+            if (viewMode !== "all") setViewMode("all");
+            fileInputRef.current?.click();
+          }}
+        >
+          <Plus size={24} />
         </button>
-        <button className={`bottom-nav-btn ${tab === "files" ? "active" : ""}`} onClick={() => setTab("files")}>
-          <Folder size={18} />
+      )}
+
+      <nav className="bottom-nav" aria-label="Main navigation">
+        <button
+          className={`bottom-nav-btn ${tab === "files" && viewMode === "all" ? "active" : ""}`}
+          onClick={() => { setTab("files"); setViewMode("all"); setFolderId(null); }}
+        >
+          <Folder size={20} />
           <span>Files</span>
         </button>
-        <button className={`bottom-nav-btn ${tab === "shared" ? "active" : ""}`} onClick={() => setTab("shared")}>
-          <Users size={18} />
-          <span>Shared</span>
+        <button
+          className={`bottom-nav-btn ${tab === "files" && viewMode === "starred" ? "active" : ""}`}
+          onClick={() => { setTab("files"); setViewMode("starred"); }}
+        >
+          <Star size={20} />
+          <span>Starred</span>
         </button>
-        <button className={`bottom-nav-btn ${tab === "transfers" ? "active" : ""}`} onClick={() => setTab("transfers")}>
-          <ArrowLeftRight size={18} />
-          <span>Transfers</span>
+        <button
+          className={`bottom-nav-btn ${tab === "files" && viewMode === "trash" ? "active" : ""}`}
+          onClick={() => { setTab("files"); setViewMode("trash"); }}
+        >
+          <Trash2 size={20} />
+          <span>Trash</span>
         </button>
-        <button className={`bottom-nav-btn ${tab === "profile" ? "active" : ""}`} onClick={() => setTab("profile")}>
-          <User size={18} />
-          <span>Profile</span>
+        <button
+          className={`bottom-nav-btn ${tab === "profile" ? "active" : ""}`}
+          onClick={() => setTab("profile")}
+        >
+          <Settings size={20} />
+          <span>Settings</span>
         </button>
       </nav>
 

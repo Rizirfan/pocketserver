@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PocketNode Docs — Install, Setup, Features & Errors</title>
+  <meta name="description" content="PocketNode documentation: install and set up the Agent app, Client app, and Web app, with features and troubleshooting." />
+  <style>
+    :root{--bg:#f7f8fb;--card:#fff;--ink:#182033;--muted:#5b667a;--line:#e6e8ee;--accent:#2f6fed;--accent2:#eaf1ff;--good:#1f9d63;--warn:#d9822b;--bad:#d9534f;--code:#f3f5f9;}
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+    a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    .hero{background:linear-gradient(135deg,#1f5fd6,#4a86f7);color:#fff;border-radius:18px;padding:32px 24px;margin:8px 0 20px}
+    .hero h1{margin:0 0 8px;font-size:34px;line-height:1.15}.hero p{margin:0;max-width:820px;color:#eaf1ff}
+    .hero .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    .btn{display:inline-block;padding:10px 16px;border-radius:10px;font-weight:700;font-size:14px}
+    .btn.primary{background:#fff;color:#1f5fd6}.btn.ghost{border:1px solid rgba(255,255,255,.6);color:#fff}
+    .grid{display:grid;grid-template-columns:260px 1fr;gap:20px;align-items:start}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}.toc{position:static}}
+    .toc{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+    .toc h3{margin:0 0 10px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    .toc a{display:block;padding:7px 0;color:var(--ink);font-size:14px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px}
+    h2{margin:0 0 12px;font-size:24px} h3{margin:18px 0 8px;font-size:18px} p{margin:8px 0}
+    .muted{color:var(--muted)} .small{font-size:13px}
+    ul,ol{margin:8px 0 8px 20px;padding:0} li{margin:6px 0}
+    code,.code{background:var(--code);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-family:Consolas,ui-monospace,monospace;font-size:13px}
+    pre{background:#111827;color:#e5e7eb;padding:14px;border-radius:10px;overflow:auto;font-size:13px}
+    pre code{background:transparent;border:0;padding:0;color:inherit}
+    table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+    th,td{border:1px solid var(--line);padding:10px;vertical-align:top;text-align:left}
+    th{background:#f3f6fb}
+    .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+    .good{background:#e9f8f0;color:#157a4d}.warn{background:#fff6e8;color:#a65f00}.bad{background:#fdeeee;color:#c0392b}
+    .note{background:var(--accent2);border:1px solid #cfe0ff;border-radius:10px;padding:12px 14px;margin:10px 0}
+    .warnbox{background:#fff8ed;border:1px solid #f2ddb8;border-radius:10px;padding:12px 14px;margin:10px 0}
+    .apps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    @media (max-width:900px){.apps{grid-template-columns:1fr}}
+    .app{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fbfcff}
+    .app h3{margin-top:0} .footer{padding:20px 0;color:var(--muted);font-size:13px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>PocketNode Documentation</h1>
+      <p>Turn an old phone into your personal NAS. This guide covers the <b>Agent app</b>, <b>Client app</b>, and <b>Web app</b> — how to install, set up, use features, and fix common errors.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/Rizirfan/pocketserver/releases/latest">Download APKs (Latest Release)</a>
+        <a class="btn ghost" href="https://github.com/Rizirfan/pocketserver">GitHub Repository</a>
+      </div>
+    </div>
+    <div class="grid">
+      <nav class="toc">
+        <h3>On this page</h3>
+        <a href="#overview">Overview</a>
+        <a href="#apps">Apps</a>
+        <a href="#install">Install</a>
+        <a href="#setup-agent">Setup: Agent (NAS)</a>
+        <a href="#setup-client">Setup: Client</a>
+        <a href="#setup-web">Setup: Web App</a>
+        <a href="#features">Features</a>
+        <a href="#errors">Errors & Fixes</a>
+        <a href="#security">Security Notes</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <main>
+        <section id="overview" class="card">
+          <h2>Overview</h2>
+          <p>PocketNode is a mobile-first personal NAS system. An old Android phone runs the <b>Agent</b> (the server). Your main phone uses the <b>Client</b> app, and any browser can use the <b>Web app</b> to upload, browse, preview, and share files.</p>
+          <div class="note"><b>Default setup (no PC required):</b> Agent runs an embedded NAS server on the phone. Start the server in the Agent app, sign in, then connect the Client/Web app using the shown server URL or QR code.</div>
+        </section>
+
+        <section id="apps" class="card">
+          <h2>Apps</h2>
+          <div class="apps">
+            <div class="app">
+              <h3>📱 Agent App (Server)</h3>
+              <p class="muted small">Package: <code>com.pocketnode.agent</code></p>
+              <p>Runs on the old phone. Hosts the embedded NAS server, manages users/devices, shows QR/URL for pairing, and serves the web app.</p>
+            </div>
+            <div class="app">
+              <h3>📲 Client App (User)</h3>
+              <p class="muted small">Package: <code>com.pocketnode.client</code></p>
+              <p>Runs on your main phone. Connects to the Agent server to browse files, upload/download, preview media, share, and manage your account.</p>
+            </div>
+            <div class="app">
+              <h3>🌐 Web App</h3>
+              <p class="muted small">Runs in a browser</p>
+              <p>Browser UI for the same NAS. Open the Agent server URL in a browser (or the embedded web entry). Supports login, files, upload/download, and profile actions.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="install" class="card">
+          <h2>Install</h2>
+          <h3>Download APKs</h3>
+          <p>Get the latest APKs from GitHub Releases: <a href="https://github.com/Rizirfan/pocketserver/releases/latest">Latest release</a>.</p>
+          <ul>
+            <li><code>pocketnode-agent-vX.Y.Z.apk</code> — install on the <b>old phone</b> (server).</li>
+            <li><code>pocketnode-client-vX.Y.Z.apk</code> — install on your <b>main phone</b> (user).</li>
+          </ul>
+          <h3>Android install steps</h3>
+          <ol>
+            <li>Download the APK on the phone (or transfer it).</li>
+            <li>Open the APK and allow <b>Install unknown apps</b> if prompted.</li>
+            <li>Install and open the app.</li>
+          </ol>
+          <div class="warnbox"><b>Update note:</b> Release APKs in this repo are debug-signed for easy testing. If Android refuses an update over an existing install, uninstall the old build and install the new one (back up important data first).</div>
+        </section>
+        <section id="setup-agent" class="card">
+          <h2>Setup: Agent (Server Phone)</h2>
+          <ol>
+            <li>Install <b>PocketNode Agent</b> on the old phone.</li>
+            <li>Connect the old phone to Wi‑Fi (or a hotspot) and keep it powered/charging.</li>
+            <li>Open Agent and tap <b>Start</b> (Built-in NAS Server). Wait until status is <span class="pill good">Online</span>.</li>
+            <li>If first run, complete <b>Owner setup</b> (create owner username/password).</li>
+            <li>Sign in to the Agent dashboard.</li>
+            <li>Copy the <b>Server URL</b> or show the <b>QR code</b> (Network/Setup area). Use it to connect Client/Web.</li>
+          </ol>
+          <h3>Permissions (Agent)</h3>
+          <ul>
+            <li><b>Storage / All files access</b> (if requested): needed to index/browse device files and serve NAS storage reliably.</li>
+            <li><b>Notifications</b> (Android 13+): for foreground service/server/transfer status.</li>
+            <li><b>Camera</b>: only for QR scanning features.</li>
+          </ul>
+          <div class="note"><b>Tip:</b> For a reliable server, disable battery optimization for PocketNode Agent and keep the device on Wi‑Fi and charger.</div>
+        </section>
+
+        <section id="setup-client" class="card">
+          <h2>Setup: Client (Main Phone)</h2>
+          <ol>
+            <li>Install <b>PocketNode Client</b> on your main phone.</li>
+            <li>Open the Client app.</li>
+            <li>Enter the <b>Server URL</b> from the Agent (example: <code>http://192.168.1.50:8080</code>) <i>or</i> use <b>QR / URL</b> to scan/paste pairing info.</li>
+            <li>Sign in with the username/password created by the Agent owner (or owner account).</li>
+            <li>Browse Files, upload, preview, and share.</li>
+          </ol>
+          <div class="warnbox"><b>Network rule:</b> the Client must be able to reach the Agent over the network. Easiest: same Wi‑Fi. If using hotspot/mobile data, use a URL that is reachable from the client device.</div>
+        </section>
+
+        <section id="setup-web" class="card">
+          <h2>Setup: Web App</h2>
+          <h3>Option A — Use the Agent-hosted web app (recommended)</h3>
+          <ol>
+            <li>Start the Agent server and make sure it’s <span class="pill good">Online</span>.</li>
+            <li>On another phone/PC on the same network, open a browser.</li>
+            <li>Enter the Agent server URL (the same URL shown in the Agent app).</li>
+            <li>Sign in with your PocketNode username/password.</li>
+          </ol>
+          <h3>Option B — Run the web app locally (developer)</h3>
+          <pre><code>cd web
+npm install
+npm run dev -- --host</code></pre>
+          <p class="muted small">Then open the shown local/network URL (e.g. <code>http://&lt;pc-ip&gt;:5173</code>) from your mobile browser. Point the web app to a reachable PocketNode server URL.</p>
+          <h3>Build web app (for embedding in Agent)</h3>
+          <pre><code>cd web
+npm install
+npm run build</code></pre>
+          <p class="muted small">Built files go to <code>web/dist</code>. The Agent embeds web assets from <code>android/agent/src/main/assets/webapp/</code>.</p>
+        </section>
+        <section id="features" class="card">
+          <h2>Features</h2>
+          <h3>Agent (Server) features</h3>
+          <ul>
+            <li><b>Embedded NAS server</b> — start/stop/restart from the app (no Termux required for default mode).</li>
+            <li><b>Owner bootstrap & sign-in</b> — create the first owner account and manage access.</li>
+            <li><b>User management (CRUD)</b> — create users, edit username/password/role/quota, enable/disable, delete (admin/owner).</li>
+            <li><b>Device/session visibility</b> — see connected devices/sessions and server status.</li>
+            <li><b>QR / URL pairing</b> — share server connection details with clients.</li>
+            <li><b>Embedded web app</b> — serves the PocketNode web UI from the Agent.</li>
+            <li><b>File storage</b> — NAS files are stored on the Agent device (app-managed storage).</li>
+            <li><b>Phone Files (Root) view</b> — browse device folders (requires All files access).</li>
+          </ul>
+
+          <h3>Client features</h3>
+          <ul>
+            <li><b>Connect by URL or QR</b> — pair with the Agent server.</li>
+            <li><b>Files</b> — browse folders, upload files, create folders, rename/move/delete (where permitted).</li>
+            <li><b>In-app preview</b> — images and videos preview inside the app; other file types can be opened with an external app.</li>
+            <li><b>Transfers</b> — upload/download queue with progress and cancel for in-progress transfers.</li>
+            <li><b>Sharing</b> — view “Shared with me” / “Shared by me” and manage shares (as supported by server permissions).</li>
+            <li><b>Profile</b> — view account info, change password (with show/hide), view sessions/devices, sign out, clear cache.</li>
+            <li><b>Offline cache</b> — recently accessed/downloaded items available per app cache behavior.</li>
+          </ul>
+
+          <h3>Web app features</h3>
+          <ul>
+            <li><b>Browser login</b> to the PocketNode server.</li>
+            <li><b>File browser</b> with upload/download and folder navigation.</li>
+            <li><b>Profile/password</b> management (password show/hide toggle).</li>
+            <li><b>Works on mobile browsers</b> when the server URL is reachable.</li>
+          </ul>
+        </section>
+
+        <section id="errors" class="card">
+          <h2>Errors & Fixes</h2>
+          <table>
+            <thead><tr><th>Error / Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>Account temporarily locked. Try again later.</code></td>
+                <td>Too many failed login attempts triggered lockout.</td>
+                <td>Wait for the lock window to expire and try again (expired locks are cleared automatically in newer builds). For immediate unlock, an admin can reset the user password in <b>Agent → More → Users → Edit</b> (password reset clears lockout). Make sure the Agent is running the updated version.</td>
+              </tr>
+              <tr>
+                <td><code>Invalid username or password</code></td>
+                <td>Wrong credentials or wrong server.</td>
+                <td>Confirm the server URL points to the correct Agent. Verify username (case/spacing) and reset password from Agent user management if needed.</td>
+              </tr>
+              <tr>
+                <td>Client can’t connect / server offline</td>
+                <td>Agent server not running, different network, wrong URL/port, firewall/hotspot isolation.</td>
+                <td>On Agent, ensure server is <b>Online</b>. Confirm both devices are on the same network. Use the exact URL/QR shown by Agent. Try opening the URL in a phone browser first.</td>
+              </tr>
+              <tr>
+                <td>Web app doesn’t open on mobile</td>
+                <td>URL not reachable from the mobile device or server stopped.</td>
+                <td>Use the Agent’s LAN URL (not <code>localhost</code>). Keep Agent running. Ensure same Wi‑Fi and that the port is reachable.</td>
+              </tr>
+              <tr>
+                <td><code>ERR_CLEARTEXT_NOT_PERMITTED</code> / HTTP blocked</td>
+                <td>Android/WebView blocks cleartext HTTP in some configs.</td>
+                <td>Use the Agent-provided URL. Prefer the built-in app/web flow. If using a custom build, ensure network security config allows the intended LAN HTTP endpoint.</td>
+              </tr>
+              <tr>
+                <td>Uploads/downloads fail or stall</td>
+                <td>Network drop, server stopped, storage permission/quota issue, large file timeout.</td>
+                <td>Check Agent is online and on stable Wi‑Fi/charger. Retry transfer; use Transfers screen to cancel/retry. Verify free storage and user quota.</td>
+              </tr>
+              <tr>
+                <td>“All files access” / can’t see device folders</td>
+                <td>Storage permission not granted.</td>
+                <td>Grant the requested storage permission in Android settings. On Agent, use <b>Phone Files (Root)</b> after granting access.</td>
+              </tr>
+              <tr>
+                <td>Pairing QR scan fails</td>
+                <td>Camera permission denied or QR not readable.</td>
+                <td>Allow camera permission, increase screen brightness, or use manual URL/paste pairing.</td>
+              </tr>
+              <tr>
+                <td>Install/update blocked</td>
+                <td>Signature mismatch or “unknown app” install disabled.</td>
+                <td>Enable install from the source app. If updating fails due to signature mismatch, uninstall old build and install the new APK (backup data first).</td>
+              </tr>
+              <tr>
+                <td>Server stops in background</td>
+                <td>Battery optimization / OEM background restrictions.</td>
+                <td>Disable battery optimization for Agent, allow background activity/notifications, keep device charging.</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="note"><b>Need details?</b> Check the Agent app logs/status screen and include the exact error message when reporting an issue.</div>
+        </section>
+        <section id="security" class="card">
+          <h2>Security Notes</h2>
+          <ul>
+            <li>Use a <b>strong owner password</b> (min 8+ chars, unique).</li>
+            <li>Only share the server URL/QR with trusted users on trusted networks.</li>
+            <li>Use role/quota controls for non-admin users.</li>
+            <li>Passwords are stored hashed; existing passwords cannot be viewed, only reset/changed.</li>
+            <li>For remote access, use a secure private network/VPN setup (e.g. Tailscale) rather than exposing the server publicly.</li>
+          </ul>
+        </section>
+
+        <section id="faq" class="card">
+          <h2>FAQ</h2>
+          <h3>Where are files stored?</h3>
+          <p>On the Agent device in the app-managed NAS storage. The Client shows NAS files; the Agent “Phone Files (Root)” view is for browsing device folders.</p>
+          <h3>Can I use it without a PC?</h3>
+          <p>Yes. The default flow is Agent app on old phone + Client app on your phone.</p>
+          <h3>Do I need Termux?</h3>
+          <p>No for the embedded NAS server default mode. Termux is only for the legacy/optional backend mode.</p>
+          <h3>How do I reset a user password?</h3>
+          <p>Agent app → <b>More → Users → Edit</b> → set a new password → Save.</p>
+          <h3>How do I report a bug?</h3>
+          <p>Open a GitHub issue with: app (Agent/Client/Web), version, Android version, steps to reproduce, and the exact error message/screenshot.</p>
+        </section>
+
+        <div class="footer">
+          PocketNode — personal NAS on your phone. &nbsp;|&nbsp; <a href="https://github.com/Rizirfan/pocketserver">GitHub</a> &nbsp;|&nbsp; <a href="https://github.com/Rizirfan/pocketserver/releases">Releases</a>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

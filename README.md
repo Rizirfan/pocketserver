@@ -1,5 +1,12 @@
 # PocketNode
 
+## Documentation Website
+
+- Full docs (install, setup, features, errors): `docs/index.html` (GitHub Pages)
+- Web app guide: `docs/web-app.md`
+
+
+
 **Your old phone. Your own private cloud.**
 
 PocketNode is a self-hosted personal NAS/private cloud platform that turns an unused Android phone into a physical storage server. Files are stored on the phone's filesystem (internal storage or SD card) and accessed from other devices over your local network or a private Tailscale network.

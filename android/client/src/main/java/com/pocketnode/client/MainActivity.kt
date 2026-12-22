@@ -46,6 +46,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketnode.client.ui.*
 import com.pocketnode.core.ui.components.PocketSnackbarHost
 import com.pocketnode.core.ui.theme.PocketNodeTheme
+import com.pocketnode.core.ui.theme.PocketThemeState
+import com.pocketnode.core.ui.theme.loadPocketThemeMode
 
 /** Order used to pick the slide direction for tab/transfers transitions. */
 private fun clientScreenIndex(key: String): Int =
@@ -70,12 +72,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PocketThemeState.setMode(loadPocketThemeMode(this))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        com.pocketnode.core.ui.theme.ThemeManager.init(this)
         setContent {
-            PocketNodeTheme {
+            val themeMode by com.pocketnode.core.ui.theme.ThemeManager.mode.collectAsState()
+            PocketNodeTheme(mode = themeMode) {
                 PocketNodeClientApp()
             }
         }
@@ -90,6 +95,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
     var currentTab by remember { mutableStateOf(ClientTab.HOME) }
     var showTransfersScreen by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
+    var showWebApp by remember { mutableStateOf(false) }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) showScanner = true }
@@ -364,6 +370,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         onRevokeSession = vm::revokeSession,
                         onClearCache = vm::clearLocalCache,
                         onOpenTransfers = { showTransfersScreen = true },
+                        onOpenWebApp = { showWebApp = true },
                         onSignOut = vm::signOut,
                         onNotificationsOpened = vm::markNotificationsRead,
                     )
@@ -373,13 +380,20 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
         }
     }
 
+    if (showWebApp) {
+        com.pocketnode.client.ui.ClientWebAppScreen(
+            serverUrl = state.serverUrl,
+            onBack = { showWebApp = false },
+        )
+    }
+
     if (showScanner) {
         AlertDialog(
             onDismissRequest = { showScanner = false },
             shape = RoundedCornerShape(8.dp),
-            containerColor = androidx.compose.ui.graphics.Color.White,
-            titleContentColor = androidx.compose.ui.graphics.Color.Black,
-            textContentColor = androidx.compose.ui.graphics.Color.Black,
+            containerColor = ClientColors.Card,
+            titleContentColor = ClientColors.Ink,
+            textContentColor = ClientColors.Ink,
             title = { Text("Scan PocketNode QR") },
             text = {
                 Column {
@@ -413,6 +427,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
             loading = state.previewLoading,
             onDownload = { vm.enqueueDownload(previewTarget) },
             onDismiss = vm::closePreview,
+            onNoExternalHandler = { vm.showErrorMessage("No default app found for this file type") },
         )
     }
 }
