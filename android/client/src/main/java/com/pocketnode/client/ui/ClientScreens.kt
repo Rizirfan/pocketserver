@@ -1,5 +1,23 @@
 package com.pocketnode.client.ui
 
+import androidx.compose.animation.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.FastOutSlowInEasing
+import androidx.compose.animation.LinearEasing
+import androidx.compose.animation.RepeatMode
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,7 +70,15 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onAddDevice: () -> Unit = {},
     onUploadFiles: () -> Unit = {},
+    onDownloadFile: (FileDto) -> Unit = {},
+    onToggleStar: (FileDto) -> Unit = {},
+    onRenameFile: (FileDto, String) -> Unit = { _, _ -> },
+    onCopyFile: (FileDto) -> Unit = {},
+    onDeleteFile: (FileDto, Boolean) -> Unit = { _, _ -> },
+    onShareItem: (String, String, String, String) -> Unit = { _, _, _, _ -> },
 ) {
+    var renameTarget by remember { mutableStateOf<FileDto?>(null) }
+    var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val activeTransfers = transfers.filter { it.status in listOf("queued", "in_progress", "paused", "failed") }
     val rawName = state.user?.displayName?.ifBlank { state.user?.username ?: "User" } ?: "User"
     val displayName = rawName.replaceFirstChar { it.uppercase() }
@@ -96,7 +123,25 @@ fun HomeScreen(
                             color = ClientColors.Ink,
                             maxLines = 1,
                         )
-                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = ClientColors.TextSecondary, modifier = Modifier.size(16.dp))
+                        // Arrow spins while a refresh is running, rests pointing down otherwise.
+                        val spinTransition = rememberInfiniteTransition(label = "homeRefreshSpin")
+                        val spinAngle by spinTransition.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 900, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart,
+                            ),
+                            label = "homeRefreshAngle",
+                        )
+                        Icon(
+                            Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = ClientColors.TextSecondary,
+                            modifier = Modifier.size(16.dp).graphicsLayer {
+                                rotationZ = if (state.busy) spinAngle else 0f
+                            },
+                        )
                     }
                     Box {
                         IconButton(onClick = onOpenTransfers, modifier = Modifier.size(36.dp)) {
@@ -284,11 +329,11 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Icon(
-                                    if (t.direction.equals("upload", true)) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
-                                    contentDescription = null,
+                                ClientDirectionIcon(
+                                    upload = t.direction.equals("upload", true),
+                                    active = t.status in listOf("queued", "in_progress"),
                                     tint = if (t.direction.equals("upload", true)) ClientColors.Action else ClientColors.Accent,
-                                    modifier = Modifier.size(18.dp),
+                                    size = 18.dp,
                                 )
                                 Column(Modifier.weight(1f)) {
                                     Text(t.filename, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = ClientColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -314,6 +359,7 @@ fun HomeScreen(
                         state.recentFiles.take(5).forEachIndexed { idx, file ->
                             if (idx > 0) HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
                             key(file.id) {
+                                var menuOpen by remember { mutableStateOf(false) }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -339,7 +385,21 @@ fun HomeScreen(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    Icon(Icons.Outlined.MoreHoriz, contentDescription = "Open", tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+                                    Box {
+                                        ClientOverflowButton(expanded = menuOpen, onClick = { menuOpen = true }, horizontal = true)
+                                        FileActionDropdown(
+                                            expanded = menuOpen,
+                                            file = file,
+                                            onDismiss = { menuOpen = false },
+                                            onOpen = { onOpenFile(file) },
+                                            onDownload = { onDownloadFile(file) },
+                                            onToggleStar = { onToggleStar(file) },
+                                            onRename = { renameTarget = file },
+                                            onDuplicate = { onCopyFile(file) },
+                                            onShare = { shareTarget = "file" to file.id },
+                                            onDelete = { onDeleteFile(file, false) },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -375,6 +435,15 @@ fun HomeScreen(
             }
         }
     }
+
+    FileEditDialogs(
+        renameTarget = renameTarget,
+        shareTarget = shareTarget,
+        onDismissRename = { renameTarget = null },
+        onConfirmRename = { file, name -> onRenameFile(file, name); renameTarget = null },
+        onDismissShare = { shareTarget = null },
+        onConfirmShare = { type, id, user, perm -> onShareItem(type, id, user, perm); shareTarget = null },
+    )
 }
 
 // ============================== 2. FILES ==============================
@@ -431,20 +500,42 @@ fun FilesScreen(
                 ) {
                     ClientPageTitle("Files")
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val gridTint by animateColorAsState(
+                            if (state.isGridView) ClientColors.Action else ClientColors.TextMuted,
+                            tween(200), label = "gridViewTint",
+                        )
+                        val listTint by animateColorAsState(
+                            if (!state.isGridView) ClientColors.Action else ClientColors.TextMuted,
+                            tween(200), label = "listViewTint",
+                        )
+                        val gridScale by animateFloatAsState(
+                            if (state.isGridView) 1.18f else 1f,
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            label = "gridViewScale",
+                        )
+                        val listScale by animateFloatAsState(
+                            if (!state.isGridView) 1.18f else 1f,
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            label = "listViewScale",
+                        )
                         IconButton(onClick = { if (!state.isGridView) onToggleGrid() }, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.Outlined.GridView,
                                 contentDescription = "Grid View",
-                                tint = if (state.isGridView) ClientColors.Action else ClientColors.TextMuted,
-                                modifier = Modifier.size(20.dp),
+                                tint = gridTint,
+                                modifier = Modifier.size(20.dp).graphicsLayer {
+                                    scaleX = gridScale; scaleY = gridScale
+                                },
                             )
                         }
                         IconButton(onClick = { if (state.isGridView) onToggleGrid() }, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.Outlined.FormatListBulleted,
                                 contentDescription = "List View",
-                                tint = if (!state.isGridView) ClientColors.Action else ClientColors.TextMuted,
-                                modifier = Modifier.size(20.dp),
+                                tint = listTint,
+                                modifier = Modifier.size(20.dp).graphicsLayer {
+                                    scaleX = listScale; scaleY = listScale
+                                },
                             )
                         }
                     }
@@ -461,6 +552,15 @@ fun FilesScreen(
                         Triple("Trash", state.trashMode, onLoadTrash),
                     )
                     tabs.forEach { (label, active, onClick) ->
+                        val tabColor by animateColorAsState(
+                            if (active) ClientColors.Action else ClientColors.TextSecondary,
+                            tween(200), label = "filesTabColor_$label",
+                        )
+                        val underlineWidth by androidx.compose.animation.animateDpAsState(
+                            targetValue = if (active) 48.dp else 0.dp,
+                            animationSpec = tween(280, easing = FastOutSlowInEasing),
+                            label = "filesTabUnderline_$label",
+                        )
                         Column(
                             modifier = Modifier.clickable { onClick() },
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -471,15 +571,15 @@ fun FilesScreen(
                                     fontSize = 13.sp,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 ),
-                                color = if (active) ClientColors.Action else ClientColors.TextSecondary,
+                                color = tabColor,
                             )
                             Spacer(Modifier.height(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .width(if (active) 48.dp else 0.dp)
+                                    .width(underlineWidth)
                                     .height(2.5.dp)
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(if (active) ClientColors.Action else Color.Transparent),
+                                    .background(ClientColors.Action),
                             )
                         }
                     }
@@ -492,21 +592,24 @@ fun FilesScreen(
                         placeholder = "Search folders, files, drives…",
                         trailingIcon = Icons.Outlined.Tune,
                         onTrailingClick = { showSortMenu = true },
+                        trailingIconExpanded = showSortMenu,
                     )
-                    DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sort by name") }, onClick = { showSortMenu = false; onToggleSort("name") })
-                        DropdownMenuItem(text = { Text("Sort by date") }, onClick = { showSortMenu = false; onToggleSort("updated_at") })
-                        DropdownMenuItem(text = { Text("Sort by size") }, onClick = { showSortMenu = false; onToggleSort("size") })
+                    ClientDropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                        ClientMenuItem(index = 0, text = { Text("Sort by name") }, onClick = { showSortMenu = false; onToggleSort("name") })
+                        ClientMenuItem(index = 1, text = { Text("Sort by date") }, onClick = { showSortMenu = false; onToggleSort("updated_at") })
+                        ClientMenuItem(index = 2, text = { Text("Sort by size") }, onClick = { showSortMenu = false; onToggleSort("size") })
                     }
                 }
 
                 if (!state.starredOnly && !state.trashMode && state.breadcrumbs.size > 1) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .animateContentSize(tween(280, easing = FastOutSlowInEasing)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         state.breadcrumbs.forEachIndexed { idx, crumb ->
-                            if (idx > 0) Icon(Icons.Outlined.ChevronRight, null, tint = ClientColors.TextMuted, modifier = Modifier.size(14.dp))
+                            if (idx > 0) AnimatedBreadcrumbChevron()
                             Text(
                                 crumb.name,
                                 fontSize = 12.sp,
@@ -523,7 +626,11 @@ fun FilesScreen(
             HorizontalDivider(thickness = 1.dp, color = ClientColors.Border)
 
             // Multi-select contextual bar
-            if (state.selectedFileIds.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = state.selectedFileIds.isNotEmpty(),
+                enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -558,8 +665,18 @@ fun FilesScreen(
                 ) {
                     // 2x2 Folder Grid Cards (matches mockup!)
                     if (state.folders.isNotEmpty()) {
-                        items(state.folders.chunked(2)) { pair ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(
+                            items = state.folders.chunked(2),
+                            key = { pair -> "folders:" + pair.joinToString(",") { it.id } },
+                        ) { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().animateItem(
+                                    fadeInSpec = tween(240),
+                                    fadeOutSpec = tween(160),
+                                    placementSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
                                 pair.forEach { folder ->
                                     var menuOpen by remember { mutableStateOf(false) }
                                     Column(
@@ -579,12 +696,10 @@ fun FilesScreen(
                                         ) {
                                             ClientBlueFolderIcon(size = 38.dp)
                                             Box {
-                                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(26.dp)) {
-                                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Actions", tint = ClientColors.TextMuted, modifier = Modifier.size(16.dp))
-                                                }
-                                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                                    DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "folder" to folder.id })
-                                                    DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFolder(folder) })
+                                                ClientOverflowButton(expanded = menuOpen, onClick = { menuOpen = true }, buttonSize = 26.dp, iconSize = 16.dp)
+                                                ClientDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                                    ClientMenuItem(index = 0, text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "folder" to folder.id })
+                                                    ClientMenuItem(index = 1, text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFolder(folder) })
                                                 }
                                             }
                                         }
@@ -613,8 +728,18 @@ fun FilesScreen(
 
                     // Files List / Grid
                     if (state.isGridView && state.files.isNotEmpty()) {
-                        items(state.files.chunked(2)) { pair ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(
+                            items = state.files.chunked(2),
+                            key = { pair -> "grid:" + pair.joinToString(",") { it.id } },
+                        ) { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().animateItem(
+                                    fadeInSpec = tween(240),
+                                    fadeOutSpec = tween(160),
+                                    placementSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
                                 pair.forEach { file ->
                                     val selected = file.id in state.selectedFileIds
                                     var menuOpen by remember { mutableStateOf(false) }
@@ -633,20 +758,19 @@ fun FilesScreen(
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             ClientFileTypeBadge(file.mimeType, file.name, size = 34.dp)
                                             Box {
-                                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(26.dp)) {
-                                                    Icon(Icons.Outlined.MoreVert, null, tint = ClientColors.TextMuted, modifier = Modifier.size(16.dp))
-                                                }
-                                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                                ClientOverflowButton(expanded = menuOpen, onClick = { menuOpen = true }, buttonSize = 26.dp, iconSize = 16.dp)
+                                                ClientDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                                     if (state.trashMode) {
-                                                        DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
-                                                        DropdownMenuItem(text = { Text("Delete Forever", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, true) })
+                                                        ClientMenuItem(index = 0, text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
+                                                        ClientMenuItem(index = 1, text = { Text("Delete Forever", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, true) })
                                                     } else {
-                                                        DropdownMenuItem(text = { Text("Select") }, onClick = { menuOpen = false; onToggleSelect(file.id) })
-                                                        DropdownMenuItem(text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
-                                                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
-                                                        DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
-                                                        DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
-                                                        DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, false) })
+                                                        ClientMenuItem(index = 2, text = { Text("Select") }, onClick = { menuOpen = false; onToggleSelect(file.id) })
+                                                        ClientMenuItem(index = 3, text = { Text(if (file.isStarred) "Unstar" else "Star") }, onClick = { menuOpen = false; onToggleStar(file) })
+                                                        ClientMenuItem(index = 4, text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
+                                                        ClientMenuItem(index = 5, text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
+                                                        ClientMenuItem(index = 6, text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
+                                                        ClientMenuItem(index = 7, text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
+                                                        ClientMenuItem(index = 8, text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, false) })
                                                     }
                                                 }
                                             }
@@ -663,8 +787,22 @@ fun FilesScreen(
                         items(state.files, key = { "fl_${it.id}" }) { file ->
                             val selected = file.id in state.selectedFileIds
                             var menuOpen by remember { mutableStateOf(false) }
+                            // Pop the star whenever it is toggled.
+                            val starScale = remember(file.id) { Animatable(1f) }
+                            LaunchedEffect(file.isStarred) {
+                                starScale.snapTo(0.55f)
+                                starScale.animateTo(
+                                    1f,
+                                    spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+                                )
+                            }
                             Row(
                                 modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = tween(240),
+                                        fadeOutSpec = tween(160),
+                                        placementSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                                    )
                                     .fillMaxWidth()
                                     .clip(ClientCardShape)
                                     .background(if (selected) ClientColors.ActionSoft else ClientColors.Card)
@@ -701,25 +839,25 @@ fun FilesScreen(
                                             if (file.isStarred) Icons.Outlined.Star else Icons.Outlined.StarBorder,
                                             contentDescription = "Star",
                                             tint = if (file.isStarred) ClientColors.Action else ClientColors.TextMuted,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(18.dp).graphicsLayer {
+                                                scaleX = starScale.value; scaleY = starScale.value
+                                            },
                                         )
                                     }
                                 }
                                 Box {
-                                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Outlined.MoreVert, contentDescription = "More", tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
-                                    }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    ClientOverflowButton(expanded = menuOpen, onClick = { menuOpen = true })
+                                    ClientDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                         if (state.trashMode) {
-                                            DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
-                                            DropdownMenuItem(text = { Text("Delete Forever", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, true) })
+                                            ClientMenuItem(index = 0, text = { Text("Restore") }, onClick = { menuOpen = false; onRestoreFile(file) })
+                                            ClientMenuItem(index = 1, text = { Text("Delete Forever", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, true) })
                                         } else {
-                                            DropdownMenuItem(text = { Text("Select") }, onClick = { menuOpen = false; onToggleSelect(file.id) })
-                                            DropdownMenuItem(text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
-                                            DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
-                                            DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
-                                            DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
-                                            DropdownMenuItem(text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, false) })
+                                            ClientMenuItem(index = 2, text = { Text("Select") }, onClick = { menuOpen = false; onToggleSelect(file.id) })
+                                            ClientMenuItem(index = 3, text = { Text("Download") }, onClick = { menuOpen = false; onDownloadFile(file) })
+                                            ClientMenuItem(index = 4, text = { Text("Rename") }, onClick = { menuOpen = false; renameTarget = file })
+                                            ClientMenuItem(index = 5, text = { Text("Duplicate") }, onClick = { menuOpen = false; onCopyFile(file) })
+                                            ClientMenuItem(index = 6, text = { Text("Share") }, onClick = { menuOpen = false; shareTarget = "file" to file.id })
+                                            ClientMenuItem(index = 7, text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { menuOpen = false; onDeleteFile(file, false) })
                                         }
                                     }
                                 }
@@ -737,6 +875,11 @@ fun FilesScreen(
                     .align(Alignment.BottomEnd)
                     .padding(end = 18.dp, bottom = 18.dp),
             ) {
+                val fabRotation by animateFloatAsState(
+                    targetValue = if (showFabMenu) 45f else 0f,
+                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                    label = "fabIconRotation",
+                )
                 FloatingActionButton(
                     onClick = { showFabMenu = true },
                     shape = CircleShape,
@@ -744,20 +887,24 @@ fun FilesScreen(
                     contentColor = Color.White,
                     modifier = Modifier.size(54.dp),
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add", modifier = Modifier.size(26.dp))
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = "Add",
+                        modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = fabRotation },
+                    )
                 }
-                DropdownMenu(expanded = showFabMenu, onDismissRequest = { showFabMenu = false }) {
-                    DropdownMenuItem(
+                ClientDropdownMenu(expanded = showFabMenu, onDismissRequest = { showFabMenu = false }) {
+                    ClientMenuItem(index = 0, 
                         leadingIcon = { Icon(Icons.Outlined.UploadFile, null, tint = ClientColors.Action) },
                         text = { Text("Upload Files") },
                         onClick = { showFabMenu = false; onUploadFiles() },
                     )
-                    DropdownMenuItem(
+                    ClientMenuItem(index = 1, 
                         leadingIcon = { Icon(Icons.Outlined.DriveFolderUpload, null, tint = ClientColors.Action) },
                         text = { Text("Upload Folder") },
                         onClick = { showFabMenu = false; onUploadFolder() },
                     )
-                    DropdownMenuItem(
+                    ClientMenuItem(index = 2, 
                         leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null, tint = ClientColors.Action) },
                         text = { Text("New Folder") },
                         onClick = { showFabMenu = false; showCreateFolder = true },
@@ -922,11 +1069,23 @@ fun SharedScreen(
                 "Shared by Me" to state.sharedByMe.size,
             ).forEachIndexed { idx, (label, count) ->
                 val active = tabIndex == idx
+                val chipBg by animateColorAsState(
+                    if (active) ClientColors.ActionSoft else ClientColors.Card,
+                    tween(220), label = "sharedChipBg_$label",
+                )
+                val chipBorder by animateColorAsState(
+                    if (active) ClientColors.ActionBorder else ClientColors.Border,
+                    tween(220), label = "sharedChipBorder_$label",
+                )
+                val chipFg by animateColorAsState(
+                    if (active) ClientColors.Action else ClientColors.TextSecondary,
+                    tween(220), label = "sharedChipFg_$label",
+                )
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (active) ClientColors.ActionSoft else ClientColors.Card)
-                        .border(1.dp, if (active) ClientColors.ActionBorder else ClientColors.Border, RoundedCornerShape(999.dp))
+                        .background(chipBg)
+                        .border(1.dp, chipBorder, RoundedCornerShape(999.dp))
                         .clickable { tabIndex = idx }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
@@ -934,7 +1093,7 @@ fun SharedScreen(
                         if (count > 0) "$label ($count)" else label,
                         fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) ClientColors.Action else ClientColors.TextSecondary,
+                        color = chipFg,
                         maxLines = 1,
                     )
                 }
@@ -955,6 +1114,7 @@ fun SharedScreen(
         } else {
             items.forEach { share ->
                 val isFolder = share.itemType.equals("folder", ignoreCase = true)
+                var menuOpen by remember { mutableStateOf(false) }
                 ClientPanel(padding = 12.dp) {
                     Row(
                         modifier = Modifier
@@ -991,8 +1151,21 @@ fun SharedScreen(
                                 )
                             }
                         }
-                        TextButton(onClick = { onRevokeShare(share.id) }) {
-                            Text("Revoke", color = ClientColors.Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Box {
+                            ClientOverflowButton(expanded = menuOpen, onClick = { menuOpen = true })
+                            ClientDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                ClientMenuItem(index = 0, 
+                                    text = { Text(if (isFolder) "Open Folder" else "Open File") },
+                                    onClick = {
+                                        menuOpen = false
+                                        if (isFolder) onOpenSharedFolder(share.itemId) else onOpenSharedFile(share.itemId)
+                                    },
+                                )
+                                ClientMenuItem(index = 1, 
+                                    text = { Text("Revoke Access", color = ClientColors.Danger) },
+                                    onClick = { menuOpen = false; onRevokeShare(share.id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -1009,9 +1182,17 @@ fun RecentScreen(
     onSelectMode: (String) -> Unit,
     onOpenFile: (FileDto) -> Unit,
     onGoToFiles: () -> Unit = {},
+    onDownloadFile: (FileDto) -> Unit = {},
+    onToggleStar: (FileDto) -> Unit = {},
+    onRenameFile: (FileDto, String) -> Unit = { _, _ -> },
+    onCopyFile: (FileDto) -> Unit = {},
+    onDeleteFile: (FileDto, Boolean) -> Unit = { _, _ -> },
+    onShareItem: (String, String, String, String) -> Unit = { _, _, _, _ -> },
 ) {
     var query by remember { mutableStateOf("") }
     var showModeMenu by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<FileDto?>(null) }
+    var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val filtered = remember(state.recentFiles, query) {
         if (query.isBlank()) state.recentFiles
@@ -1049,13 +1230,24 @@ fun RecentScreen(
             ) {
                 ClientPageTitle("Recent")
                 Box {
+                    val modeRotation by animateFloatAsState(
+                        targetValue = if (showModeMenu) 180f else 0f,
+                        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
+                        label = "recentModeRotation",
+                    )
                     IconButton(onClick = { showModeMenu = true }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.SwapVert, contentDescription = "Filter", tint = ClientColors.Ink, modifier = Modifier.size(21.dp))
+                        Icon(
+                            Icons.Outlined.SwapVert,
+                            contentDescription = "Filter",
+                            tint = ClientColors.Ink,
+                            modifier = Modifier.size(21.dp).graphicsLayer { rotationZ = modeRotation },
+                        )
                     }
-                    DropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
-                        listOf("all" to "All Activity", "opened" to "Opened", "uploaded" to "Uploaded", "modified" to "Modified").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { showModeMenu = false; onSelectMode(id) })
-                        }
+                    ClientDropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
+                        listOf("all" to "All Activity", "opened" to "Opened", "uploaded" to "Uploaded", "modified" to "Modified")
+                            .forEachIndexed { idx, (id, label) ->
+                                ClientMenuItem(index = idx, text = { Text(label) }, onClick = { showModeMenu = false; onSelectMode(id) })
+                            }
                     }
                 }
             }
@@ -1102,36 +1294,186 @@ fun RecentScreen(
                     }
                     list.forEachIndexed { idx, f ->
                         if (idx > 0) HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider, modifier = Modifier.padding(start = 64.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ClientColors.Card)
-                                .clickable { onOpenFile(f) }
-                                .padding(horizontal = 16.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ClientFileTypeBadge(f.mimeType, f.name, size = 36.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    f.name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-                                    color = ClientColors.Ink,
-                                )
-                                Text(
-                                    "${f.mimeType.substringAfterLast('/').uppercase()} · ${formatBytes(f.sizeBytes)} · ${f.updatedAt.take(10)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ClientColors.TextSecondary,
-                                )
+                        key(f.id) {
+                            var menuOpen by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ClientColors.Card)
+                                    .clickable { onOpenFile(f) }
+                                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                ClientFileTypeBadge(f.mimeType, f.name, size = 36.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        f.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                        color = ClientColors.Ink,
+                                    )
+                                    Text(
+                                        "${f.mimeType.substringAfterLast('/').uppercase()} · ${formatBytes(f.sizeBytes)} · ${f.updatedAt.take(10)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ClientColors.TextSecondary,
+                                    )
+                                }
+                                Box {
+                                    ClientOverflowButton(expanded = menuOpen, onClick = { menuOpen = true }, horizontal = true)
+                                    FileActionDropdown(
+                                        expanded = menuOpen,
+                                        file = f,
+                                        onDismiss = { menuOpen = false },
+                                        onOpen = { onOpenFile(f) },
+                                        onDownload = { onDownloadFile(f) },
+                                        onToggleStar = { onToggleStar(f) },
+                                        onRename = { renameTarget = f },
+                                        onDuplicate = { onCopyFile(f) },
+                                        onShare = { shareTarget = "file" to f.id },
+                                        onDelete = { onDeleteFile(f, false) },
+                                    )
+                                }
                             }
-                            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
         }
+    }
+
+    FileEditDialogs(
+        renameTarget = renameTarget,
+        shareTarget = shareTarget,
+        onDismissRename = { renameTarget = null },
+        onConfirmRename = { file, name -> onRenameFile(file, name); renameTarget = null },
+        onDismissShare = { shareTarget = null },
+        onConfirmShare = { type, id, user, perm -> onShareItem(type, id, user, perm); shareTarget = null },
+    )
+}
+
+/** Breadcrumb separator that fades/slides in when its crumb appears. */
+@Composable
+private fun AnimatedBreadcrumbChevron() {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+    }
+    Icon(
+        Icons.Outlined.ChevronRight,
+        null,
+        tint = ClientColors.TextMuted,
+        modifier = Modifier.size(14.dp).graphicsLayer {
+            alpha = progress.value
+            translationX = (1f - progress.value) * 10f
+        },
+    )
+}
+
+@Composable
+private fun FileActionDropdown(
+    expanded: Boolean,
+    file: FileDto,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onDownload: () -> Unit,
+    onToggleStar: () -> Unit,
+    onRename: () -> Unit,
+    onDuplicate: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    ClientDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        ClientMenuItem(index = 0, text = { Text("Open") }, onClick = { onDismiss(); onOpen() })
+        ClientMenuItem(index = 1, text = { Text("Download") }, onClick = { onDismiss(); onDownload() })
+        ClientMenuItem(index = 2, text = { Text(if (file.isStarred) "Unstar" else "Star") }, onClick = { onDismiss(); onToggleStar() })
+        ClientMenuItem(index = 3, text = { Text("Rename") }, onClick = { onDismiss(); onRename() })
+        ClientMenuItem(index = 4, text = { Text("Duplicate") }, onClick = { onDismiss(); onDuplicate() })
+        ClientMenuItem(index = 5, text = { Text("Share") }, onClick = { onDismiss(); onShare() })
+        ClientMenuItem(index = 6, text = { Text("Move to Trash", color = ClientColors.Danger) }, onClick = { onDismiss(); onDelete() })
+    }
+}
+
+@Composable
+private fun FileEditDialogs(
+    renameTarget: FileDto?,
+    shareTarget: Pair<String, String>?,
+    onDismissRename: () -> Unit,
+    onConfirmRename: (FileDto, String) -> Unit,
+    onDismissShare: () -> Unit,
+    onConfirmShare: (String, String, String, String) -> Unit,
+) {
+    renameTarget?.let { target ->
+        var newName by remember(target.id) { mutableStateOf(target.name) }
+        AlertDialog(
+            onDismissRequest = onDismissRename,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = Color.White,
+            titleContentColor = Color.Black,
+            textContentColor = Color.Black,
+            title = { Text("Rename File") },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    singleLine = true,
+                    shape = ClientControlShape,
+                    colors = clientTextFieldColors(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newName.isNotBlank()) onConfirmRename(target, newName.trim())
+                }) { Text("Rename", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRename) { Text("Cancel", color = ClientColors.TextSecondary) }
+            },
+        )
+    }
+
+    shareTarget?.let { (itemType, itemId) ->
+        var recipient by remember(itemId) { mutableStateOf("") }
+        var permission by remember(itemId) { mutableStateOf("read") }
+        AlertDialog(
+            onDismissRequest = onDismissShare,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = Color.White,
+            titleContentColor = Color.Black,
+            textContentColor = Color.Black,
+            title = { Text("Share ${itemType.replaceFirstChar { it.uppercase() }}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = recipient,
+                        onValueChange = { recipient = it },
+                        label = { Text("Recipient username") },
+                        singleLine = true,
+                        shape = ClientControlShape,
+                        colors = clientTextFieldColors(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("read" to "Read Only", "write" to "Editor").forEach { (id, label) ->
+                            FilterChip(
+                                selected = permission == id,
+                                onClick = { permission = id },
+                                label = { Text(label) },
+                                shape = ClientChipShape,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (recipient.isNotBlank()) onConfirmShare(itemType, itemId, recipient.trim(), permission)
+                }) { Text("Share", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissShare) { Text("Cancel", color = ClientColors.TextSecondary) }
+            },
+        )
     }
 }
 
@@ -1184,12 +1526,20 @@ fun TransfersPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        ClientIconTile(
-                            icon = if (isUpload) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
-                            tint = if (isUpload) ClientColors.Action else ClientColors.Accent,
-                            backgroundColor = if (isUpload) ClientColors.ActionSoft else ClientColors.AccentSoft,
-                            size = 34.dp,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isUpload) ClientColors.ActionSoft else ClientColors.AccentSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ClientDirectionIcon(
+                                upload = isUpload,
+                                active = t.status in listOf("queued", "in_progress"),
+                                tint = if (isUpload) ClientColors.Action else ClientColors.Accent,
+                                size = 18.dp,
+                            )
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(t.filename, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = ClientColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
@@ -1261,8 +1611,18 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ClientPageTitle("Profile")
+            val gearRotation by animateFloatAsState(
+                targetValue = if (showPasswordSection) 90f else 0f,
+                animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
+                label = "profileGearRotation",
+            )
             IconButton(onClick = { showPasswordSection = !showPasswordSection }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = ClientColors.Ink, modifier = Modifier.size(21.dp))
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = "Settings",
+                    tint = ClientColors.Ink,
+                    modifier = Modifier.size(21.dp).graphicsLayer { rotationZ = gearRotation },
+                )
             }
         }
 
@@ -1317,10 +1677,14 @@ fun ProfileScreen(
         ClientPanel(padding = 0.dp) {
             ProfileMenuRow(Icons.Outlined.CloudDone, "Server & Connection", if (state.serverOnline) "Connected" else "Offline") { }
             HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
-            ProfileMenuRow(Icons.Outlined.Lock, "Change Password", "Update account credentials") {
+            ProfileMenuRow(Icons.Outlined.Lock, "Change Password", "Update account credentials", expanded = showPasswordSection) {
                 showPasswordSection = !showPasswordSection
             }
-            if (showPasswordSection) {
+            AnimatedVisibility(
+                visible = showPasswordSection,
+                enter = expandVertically(tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160)),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1364,10 +1728,14 @@ fun ProfileScreen(
                 }
             }
             HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
-            ProfileMenuRow(Icons.Outlined.Devices, "Active Sessions", "${state.sessions.size} enrolled") {
+            ProfileMenuRow(Icons.Outlined.Devices, "Active Sessions", "${state.sessions.size} enrolled", expanded = showDevicesSection) {
                 showDevicesSection = !showDevicesSection
             }
-            if (showDevicesSection) {
+            AnimatedVisibility(
+                visible = showDevicesSection,
+                enter = expandVertically(tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160)),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1427,6 +1795,7 @@ private fun ProfileMenuRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    expanded: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
@@ -1442,6 +1811,6 @@ private fun ProfileMenuRow(
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp), color = ClientColors.Ink)
             Text(subtitle, fontSize = 11.sp, color = ClientColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+        ClientChevron(expanded = expanded)
     }
 }

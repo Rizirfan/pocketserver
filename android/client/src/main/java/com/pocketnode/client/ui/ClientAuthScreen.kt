@@ -3,6 +3,17 @@ package com.pocketnode.client.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.FastOutSlowInEasing
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,14 +119,31 @@ fun ClientAuthScreen(
             FilterChip(selected = useQrMode, onClick = { useQrMode = true }, label = { Text("QR / URL") })
         }
 
-        if (!state.errorMessage.isNullOrBlank()) {
-            Text(state.errorMessage, color = PocketColors.StatusDanger, style = MaterialTheme.typography.bodySmall)
+        AnimatedVisibility(
+            visible = !state.errorMessage.isNullOrBlank(),
+            enter = expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(160)) + fadeOut(tween(120)),
+        ) {
+            Text(state.errorMessage.orEmpty(), color = PocketColors.StatusDanger, style = MaterialTheme.typography.bodySmall)
         }
-        if (!state.feedbackMessage.isNullOrBlank()) {
-            Text(state.feedbackMessage, color = PocketColors.StatusSuccess, style = MaterialTheme.typography.bodySmall)
+        AnimatedVisibility(
+            visible = !state.feedbackMessage.isNullOrBlank(),
+            enter = expandVertically(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(160)) + fadeOut(tween(120)),
+        ) {
+            Text(state.feedbackMessage.orEmpty(), color = PocketColors.StatusSuccess, style = MaterialTheme.typography.bodySmall)
         }
 
-        if (!useQrMode) {
+        AnimatedContent(
+            targetState = useQrMode,
+            transitionSpec = {
+                val dir = if (targetState) 1 else -1
+                (fadeIn(tween(240)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 5 * dir })
+                    .togetherWith(fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -it / 5 * dir })
+            },
+            label = "authModeTransition",
+        ) { qrMode ->
+        if (!qrMode) {
             FlatPanel {
                 Text("Sign In", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
@@ -222,5 +250,6 @@ fun ClientAuthScreen(
                 }
             }
         }
+        } // AnimatedContent
     }
 }

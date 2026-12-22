@@ -1,5 +1,15 @@
 package com.pocketnode.client.ui
 
+import androidx.compose.animation.Animatable
+import androidx.compose.animation.FastOutSlowInEasing
+import androidx.compose.animation.LinearEasing
+import androidx.compose.animation.RepeatMode
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,9 +22,13 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -138,7 +152,13 @@ fun ClientSearchBar(
     onClick: (() -> Unit)? = null,
     trailingIcon: ImageVector? = null,
     onTrailingClick: (() -> Unit)? = null,
+    trailingIconExpanded: Boolean = false,
 ) {
+    val trailingRotation by animateFloatAsState(
+        targetValue = if (trailingIconExpanded) 180f else 0f,
+        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
+        label = "clientSearchTrailingRot",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -201,10 +221,16 @@ fun ClientSearchBar(
                 tint = ClientColors.TextSecondary,
                 modifier = Modifier
                     .size(18.dp)
+                    .graphicsLayer { rotationZ = trailingRotation }
                     .clickable { onTrailingClick() },
             )
         } else if (trailingIcon != null) {
-            Icon(trailingIcon, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+            Icon(
+                trailingIcon,
+                contentDescription = null,
+                tint = ClientColors.TextMuted,
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = trailingRotation },
+            )
         }
     }
 }
@@ -505,6 +531,159 @@ fun clientTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = ClientColors.Action,
     unfocusedLabelColor = ClientColors.TextSecondary,
 )
+
+/** Shared motion timing so dropdowns, arrows and navigation feel consistent. */
+object ClientMotion {
+    const val DROPDOWN_ITEM_STAGGER_MS = 35
+    const val DROPDOWN_ITEM_MS = 200
+    const val STATE_MS = 220
+    const val NAV_MS = 300
+}
+
+/**
+ * Styled dropdown used by every Client menu: rounded card surface with the
+ * platform popup enter/exit animation (fade + scale from the anchor).
+ */
+@Composable
+fun ClientDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        tonalElevation = 0.dp,
+        shadowElevation = 10.dp,
+        containerColor = ClientColors.Card,
+        content = content,
+    )
+}
+
+/**
+ * Dropdown item that fades/slides in with a per-item stagger ([index] from
+ * the top of its menu), so menus open with a cascading motion instead of
+ * appearing all at once.
+ */
+@Composable
+fun ClientMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    index: Int = 0,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = ClientMotion.DROPDOWN_ITEM_MS,
+                delayMillis = index * ClientMotion.DROPDOWN_ITEM_STAGGER_MS,
+                easing = FastOutSlowInEasing,
+            ),
+        )
+    }
+    DropdownMenuItem(
+        text = text,
+        onClick = onClick,
+        modifier = modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * 18f
+        },
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        enabled = enabled,
+    )
+}
+
+/** Chevron that rotates from pointing right (collapsed) to down (expanded). */
+@Composable
+fun ClientChevron(
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    tint: Color = ClientColors.TextMuted,
+    size: Dp = 18.dp,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
+        label = "clientChevron",
+    )
+    Icon(
+        imageVector = Icons.Outlined.ChevronRight,
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier.size(size).graphicsLayer { rotationZ = rotation },
+    )
+}
+
+/**
+ * Overflow (⋮ / ⋯) trigger that rotates and tints while its menu is open,
+ * so the button visibly reflects the menu state.
+ */
+@Composable
+fun ClientOverflowButton(
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    horizontal: Boolean = false,
+    buttonSize: Dp = 30.dp,
+    iconSize: Dp = 18.dp,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = tween(ClientMotion.STATE_MS, easing = FastOutSlowInEasing),
+        label = "clientOverflowRot",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (expanded) ClientColors.Action else ClientColors.TextMuted,
+        animationSpec = tween(180),
+        label = "clientOverflowTint",
+    )
+    IconButton(onClick = onClick, modifier = modifier.size(buttonSize)) {
+        Icon(
+            imageVector = if (horizontal) Icons.Outlined.MoreHoriz else Icons.Outlined.MoreVert,
+            contentDescription = "More actions",
+            tint = tint,
+            modifier = Modifier.size(iconSize).graphicsLayer { rotationZ = rotation },
+        )
+    }
+}
+
+/** Up/down transfer arrow that gently bobs while a transfer is running. */
+@Composable
+fun ClientDirectionIcon(
+    upload: Boolean,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    tint: Color = ClientColors.Action,
+    size: Dp = 18.dp,
+) {
+    val transition = rememberInfiniteTransition(label = "clientDirectionArrow")
+    val bob by transition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "clientDirectionBob",
+    )
+    Icon(
+        imageVector = if (upload) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier.size(size).graphicsLayer {
+            translationY = if (active) bob else 0f
+        },
+    )
+}
 
 @Composable
 fun ClientPageTitle(title: String, modifier: Modifier = Modifier) {

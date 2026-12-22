@@ -7,6 +7,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateDpAsState
+import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +46,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketnode.client.ui.*
 import com.pocketnode.core.ui.components.PocketSnackbarHost
 import com.pocketnode.core.ui.theme.PocketNodeTheme
+
+/** Order used to pick the slide direction for tab/transfers transitions. */
+private fun clientScreenIndex(key: String): Int =
+    if (key == "TRANSFERS") ClientTab.entries.size else ClientTab.valueOf(key).ordinal
 
 private enum class ClientTab(
     val label: String,
@@ -110,7 +131,11 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                     .background(ClientColors.Card)
                     .statusBarsPadding(),
             ) {
-                if (showTransfersScreen) {
+                AnimatedVisibility(
+                    visible = showTransfersScreen,
+                    enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+                ) {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = ClientColors.Card,
@@ -130,7 +155,11 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         },
                     )
                 }
-                if (!state.serverOnline) {
+                AnimatedVisibility(
+                    visible = !state.serverOnline,
+                    enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -170,7 +199,24 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                 ) {
                     ClientTab.entries.forEach { tab ->
                         val selected = !showTransfersScreen && currentTab == tab
-                        val fg = if (selected) ClientColors.Action else ClientColors.TextSecondary
+                        val fg by animateColorAsState(
+                            targetValue = if (selected) ClientColors.Action else ClientColors.TextSecondary,
+                            animationSpec = tween(220),
+                            label = "navTint_${tab.label}",
+                        )
+                        val indicatorWidth by animateDpAsState(
+                            targetValue = if (selected) 32.dp else 0.dp,
+                            animationSpec = tween(300, easing = FastOutSlowInEasing),
+                            label = "navIndicator_${tab.label}",
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.15f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "navIconScale_${tab.label}",
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -180,17 +226,19 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(if (selected) 32.dp else 0.dp)
+                                    .width(indicatorWidth)
                                     .height(3.dp)
                                     .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                                    .background(if (selected) ClientColors.Action else Color.Transparent),
+                                    .background(ClientColors.Action),
                             )
                             Spacer(Modifier.height(6.dp))
                             Icon(
                                 if (selected) tab.filledIcon else tab.icon,
                                 contentDescription = tab.label,
                                 tint = fg,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(21.dp).graphicsLayer {
+                                    scaleX = iconScale; scaleY = iconScale
+                                },
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -217,7 +265,21 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                 .background(ClientColors.Background)
                 .padding(padding),
         ) {
-            if (showTransfersScreen) {
+            AnimatedContent(
+                targetState = if (showTransfersScreen) "TRANSFERS" else currentTab.name,
+                transitionSpec = {
+                    val dir = when {
+                        clientScreenIndex(targetState) > clientScreenIndex(initialState) -> 1
+                        clientScreenIndex(targetState) < clientScreenIndex(initialState) -> -1
+                        else -> 0
+                    }
+                    (fadeIn(tween(260)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 4 * dir })
+                        .togetherWith(fadeOut(tween(170)) + slideOutHorizontally(tween(240)) { -it / 4 * dir })
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "clientScreenTransition",
+            ) { screen ->
+            if (screen == "TRANSFERS") {
                 TransfersPanel(
                     transfers = transfers,
                     onPause = vm::pauseTransfer,
@@ -226,7 +288,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                     onClearCompleted = vm::clearCompletedTransfers,
                 )
             } else {
-                when (currentTab) {
+                when (ClientTab.valueOf(screen)) {
                     ClientTab.HOME -> HomeScreen(
                         state = state,
                         transfers = transfers,
@@ -240,6 +302,12 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         onRefresh = vm::refreshAll,
                         onAddDevice = { cameraLauncher.launch(Manifest.permission.CAMERA) },
                         onUploadFiles = { multiFilePicker.launch(arrayOf("*/*")) },
+                        onDownloadFile = vm::enqueueDownload,
+                        onToggleStar = vm::toggleStar,
+                        onRenameFile = vm::renameFile,
+                        onCopyFile = vm::copyFile,
+                        onDeleteFile = vm::deleteFile,
+                        onShareItem = vm::createShare,
                     )
                     ClientTab.FILES -> FilesScreen(
                         state = state,
@@ -283,6 +351,12 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         onSelectMode = vm::loadRecent,
                         onOpenFile = vm::openPreview,
                         onGoToFiles = { currentTab = ClientTab.FILES },
+                        onDownloadFile = vm::enqueueDownload,
+                        onToggleStar = vm::toggleStar,
+                        onRenameFile = vm::renameFile,
+                        onCopyFile = vm::copyFile,
+                        onDeleteFile = vm::deleteFile,
+                        onShareItem = vm::createShare,
                     )
                     ClientTab.PROFILE -> ProfileScreen(
                         state = state,
@@ -294,6 +368,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                     )
                 }
             }
+            } // AnimatedContent
         }
     }
 
