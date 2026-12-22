@@ -14,17 +14,20 @@ from app.models.entities import FileRecord, Folder, Transfer, User, new_uuid
 from app.schemas.files import BreadcrumbItem, DirectoryListingOut, FileOut, FolderOut
 from app.services.audit_service import log_event
 from app.services.permission_service import assert_file_access, assert_folder_access
+from app.services.usage_service import usage_for_user
 from app.storage.manager import StorageManager, sanitize_filename, split_filename
 
 
-def _remaining_quota_bytes(user: User) -> int | None:
+def _remaining_quota_bytes(db: Session, user: User) -> int | None:
+    # Live value, not the cached counter: the counter drifts (trash, root
+    # deletions, external edits), which made quotas and usage bars wrong.
     if user.quota_bytes <= 0:
         return None
-    return max(0, user.quota_bytes - user.used_bytes)
+    return max(0, user.quota_bytes - usage_for_user(db, user.id).active_bytes)
 
 
-def _check_quota(user: User, incoming_bytes: int) -> None:
-    remaining = _remaining_quota_bytes(user)
+def _check_quota(db: Session, user: User, incoming_bytes: int) -> None:
+    remaining = _remaining_quota_bytes(db, user)
     if remaining is not None and incoming_bytes > remaining:
         raise QuotaExceededError(
             f"Upload of {incoming_bytes} bytes exceeds remaining quota ({remaining} bytes)",
@@ -271,7 +274,7 @@ def upload_file_direct(
         storage_root = folder.storage_root
 
     storage_mgr.get_volume_root(storage_root)
-    remaining = _remaining_quota_bytes(user)
+    remaining = _remaining_quota_bytes(db, user)
     if remaining is not None and remaining <= 0:
         raise QuotaExceededError("Storage quota exceeded", code="QUOTA_EXCEEDED")
 
@@ -329,7 +332,6 @@ def upload_file_direct(
         status="completed",
     )
     db.add(transfer)
-    user.used_bytes += final_size
 
     log_event(
         db,
@@ -368,7 +370,7 @@ def init_chunked_upload(
         assert_folder_access(db, user, folder, "write")
         storage_root = folder.storage_root
 
-    _check_quota(user, total_bytes)
+    _check_quota(db, user, total_bytes)
     storage_mgr.get_volume_root(storage_root)
 
     transfer_id = new_uuid()
@@ -412,7 +414,7 @@ def write_upload_chunk(
     if not transfer.temp_rel_path:
         raise ValidationError("Temporary upload path missing", code="TEMP_NOT_FOUND")
 
-    remaining = _remaining_quota_bytes(user)
+    remaining = _remaining_quota_bytes(db, user)
     max_allowed = transfer.total_bytes
     if remaining is not None:
         max_allowed = min(max_allowed, remaining)
@@ -466,7 +468,7 @@ def complete_chunked_upload(
             code="INCOMPLETE_UPLOAD",
         )
 
-    _check_quota(user, actual_size)
+    _check_quota(db, user, actual_size)
     actual_sha256 = storage_mgr.compute_sha256(temp_path)
     if transfer.sha256_expected and actual_sha256 != transfer.sha256_expected:
         transfer.status = "failed"
@@ -500,7 +502,6 @@ def complete_chunked_upload(
     transfer.transferred_bytes = final_size
     transfer.status = "completed"
     transfer.temp_rel_path = None
-    user.used_bytes += final_size
 
     log_event(
         db,
@@ -601,7 +602,7 @@ def copy_file(
     ip_address: str | None,
 ) -> FileRecord:
     src = get_authorized_file(db, user=user, file_id=file_id, required_level="read")
-    _check_quota(user, src.size_bytes)
+    _check_quota(db, user, src.size_bytes)
 
     target_storage_root = src.storage_root
     if target_folder_id is not None:
@@ -634,7 +635,6 @@ def copy_file(
         sha256=sha256,
     )
     db.add(copied)
-    user.used_bytes += size_bytes
     log_event(
         db,
         action="file.copy",
@@ -748,9 +748,6 @@ def permanently_delete_file(
         raise ForbiddenError("Only the owner can permanently delete this file", code="DELETE_FORBIDDEN")
 
     storage_mgr.delete_physical_file(file_rec.storage_root, file_rec.storage_rel_path)
-    owner = db.get(User, file_rec.owner_id)
-    if owner is not None:
-        owner.used_bytes = max(0, owner.used_bytes - file_rec.size_bytes)
 
     log_event(
         db,

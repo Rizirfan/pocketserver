@@ -147,10 +147,10 @@ fun PocketSnackbarHost(hostState: SnackbarHostState) {
     SnackbarHost(hostState = hostState) { data ->
         Snackbar(
             snackbarData = data,
-            containerColor = Color(0xFFF1F5F9),
-            contentColor = PocketColors.InkBlack,
-            actionColor = PocketColors.PrimaryBlue,
-            shape = RoundedCornerShape(14.dp),
+            containerColor = PocketColors.InkBlack,
+            contentColor = Color.White,
+            actionColor = Color(0xFF60B2F5),
+            shape = RoundedCornerShape(6.dp),
         )
     }
 }

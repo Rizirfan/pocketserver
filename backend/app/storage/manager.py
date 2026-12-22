@@ -31,6 +31,7 @@ class VolumeStatus:
     free_bytes: int
     used_percent: float
     low_storage: bool
+    pocketnode_bytes: int = 0
     error: str | None = None
 
 

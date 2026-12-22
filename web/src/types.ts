@@ -7,6 +7,27 @@ export interface UserSummary {
   is_active: boolean;
   quota_bytes: number;
   used_bytes: number;
+  /** Bytes in trash: on disk, not counted against quota. */
+  trash_bytes?: number;
+}
+
+export interface VolumeStatus {
+  id: string;
+  label: string;
+  total_bytes: number;
+  used_bytes: number;
+  free_bytes: number;
+  used_percent: number;
+  mounted: boolean;
+  /** PocketNode-tracked bytes on this volume (active + trash). */
+  pocketnode_bytes?: number;
+}
+
+export interface StorageStats {
+  volumes: VolumeStatus[];
+  active_bytes: number;
+  total_tracked_bytes: number;
+  trash_bytes: number;
 }
 
 export interface TokenResponse {

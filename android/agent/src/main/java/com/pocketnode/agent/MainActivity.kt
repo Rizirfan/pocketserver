@@ -148,15 +148,15 @@ fun PocketNodeAgentApp(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFFFFBEB))
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .background(AgentColors.WarningBg)
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(Color(0xFFF59E0B)),
+                                .background(AgentColors.Warning),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(

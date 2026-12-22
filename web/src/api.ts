@@ -5,6 +5,7 @@ import type {
   HealthResponse,
   SessionItem,
   ShareItem,
+  StorageStats,
   TokenResponse,
   UserSummary,
 } from "./types";
@@ -117,7 +118,8 @@ export class PocketNodeClient {
       headers.set("Content-Type", "application/json");
     }
 
-    const res = await fetch(`${sess.serverUrl}${path}`, { ...init, headers });
+    // Never serve listings/usage from a stale HTTP cache after an upload.
+    const res = await fetch(`${sess.serverUrl}${path}`, { ...init, headers, cache: "no-store" });
     if (res.status === 401 && retry) {
       const ok = await this.refreshAccessToken();
       if (ok) {
@@ -245,6 +247,10 @@ export class PocketNodeClient {
 
   me(): Promise<UserSummary> {
     return this.request<UserSummary>("/api/v1/auth/me");
+  }
+
+  adminStorage(): Promise<StorageStats> {
+    return this.request<StorageStats>("/api/v1/admin/storage");
   }
 
   changePassword(currentPassword: string, newPassword: string): Promise<void> {

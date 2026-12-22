@@ -9,7 +9,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models.entities import ActivityLog, Device, FileRecord, Transfer, User
+from app.models.entities import ActivityLog, Device, Transfer, User
 from app.schemas.admin import (
     AdminMonitorOut,
     AuditLogOut,
@@ -18,6 +18,12 @@ from app.schemas.admin import (
     SystemMetricsOut,
     UserStorageUsageOut,
     VolumeStatusOut,
+)
+from app.services.usage_service import (
+    UserUsage,
+    reconcile_file_sizes,
+    tracked_bytes_by_volume,
+    usage_for_all_users,
 )
 from app.storage.manager import StorageManager
 
@@ -123,22 +129,27 @@ def get_health(db: Session, settings: Settings, storage_mgr: StorageManager) -> 
     )
 
 
+def _volumes_with_pocketnode(db: Session, storage_mgr: StorageManager) -> list[VolumeStatusOut]:
+    tracked = tracked_bytes_by_volume(db)
+    volumes: list[VolumeStatusOut] = []
+    for root in ("internal", "sd_card"):
+        status = storage_mgr.get_volume_status(root)
+        status.pocketnode_bytes = tracked.get(root, 0)
+        volumes.append(VolumeStatusOut(**status.__dict__))
+    return volumes
+
+
 def get_storage_stats(db: Session, storage_mgr: StorageManager) -> StorageStatsOut:
-    internal = storage_mgr.get_volume_status("internal")
-    sd = storage_mgr.get_volume_status("sd_card")
-    volumes = [
-        VolumeStatusOut(**internal.__dict__),
-        VolumeStatusOut(**sd.__dict__),
-    ]
+    # Reconcile first so externally deleted/resized files stop inflating
+    # usage; this is the screen admins trust for "how much space is used".
+    if reconcile_file_sizes(db, storage_mgr):
+        db.commit()
+
+    volumes = _volumes_with_pocketnode(db, storage_mgr)
 
     users = db.scalars(select(User).order_by(User.username.asc())).all()
-    counts = dict(
-        db.execute(
-            select(FileRecord.owner_id, func.count(FileRecord.id))
-            .where(FileRecord.is_trashed.is_(False))
-            .group_by(FileRecord.owner_id)
-        ).all()
-    )
+    usages = usage_for_all_users(db)
+    empty = UserUsage()
     user_rows = [
         UserStorageUsageOut(
             user_id=u.id,
@@ -146,32 +157,30 @@ def get_storage_stats(db: Session, storage_mgr: StorageManager) -> StorageStatsO
             display_name=u.display_name,
             role=u.role,
             quota_bytes=u.quota_bytes,
-            used_bytes=u.used_bytes,
-            file_count=int(counts.get(u.id, 0)),
+            used_bytes=usages.get(u.id, empty).active_bytes,
+            file_count=usages.get(u.id, empty).active_count,
+            trash_bytes=usages.get(u.id, empty).trash_bytes,
+            trash_file_count=usages.get(u.id, empty).trash_count,
         )
         for u in users
     ]
 
-    total_tracked = db.scalar(select(func.coalesce(func.sum(FileRecord.size_bytes), 0))) or 0
-    trash_bytes = (
-        db.scalar(
-            select(func.coalesce(func.sum(FileRecord.size_bytes), 0)).where(FileRecord.is_trashed.is_(True))
-        )
-        or 0
-    )
+    active_bytes = sum(u.active_bytes for u in usages.values())
+    trash_bytes = sum(u.trash_bytes for u in usages.values())
 
     return StorageStatsOut(
         volumes=volumes,
         users=user_rows,
-        total_tracked_bytes=int(total_tracked),
-        trash_bytes=int(trash_bytes),
+        active_bytes=active_bytes,
+        total_tracked_bytes=active_bytes + trash_bytes,
+        trash_bytes=trash_bytes,
     )
 
 
 def get_admin_monitor(db: Session, storage_mgr: StorageManager) -> AdminMonitorOut:
     internal = storage_mgr.get_volume_status("internal")
     sd = storage_mgr.get_volume_status("sd_card")
-    volumes = [VolumeStatusOut(**internal.__dict__), VolumeStatusOut(**sd.__dict__)]
+    volumes = _volumes_with_pocketnode(db, storage_mgr)
 
     warnings: list[str] = []
     if internal.low_storage:

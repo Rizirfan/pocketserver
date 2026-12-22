@@ -25,6 +25,7 @@ import com.pocketnode.core.network.pairing.QrPairingPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -115,6 +116,9 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     )
     val ui: StateFlow<AgentUiState> = _ui
 
+    private var pollJob: kotlinx.coroutines.Job? = null
+
+
     init {
         if (store.serverUrl.isBlank()) {
             store.serverUrl = "http://127.0.0.1:${store.configuredPort}"
@@ -124,6 +128,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         if (store.isSignedIn()) {
             AgentSupervisorService.start(application)
             refreshAll()
+            startPolling()
         }
     }
 
@@ -271,6 +276,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                     feedbackMessage = "Owner account initialized.",
                 )
                 refreshAll()
+                startPolling()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(busy = false, errorMessage = "Bootstrap failed: ${formatError(ex)}")
             }
@@ -308,6 +314,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                     currentRole = tokens.user.role,
                 )
                 refreshAll()
+                startPolling()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(busy = false, errorMessage = "Sign in failed: ${formatError(ex)}")
             }
@@ -320,6 +327,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.IO) { factory.createApi().logout() }
             } catch (_: Exception) {
             }
+            stopPolling()
             store.clearSession()
             _ui.value = _ui.value.copy(isSignedIn = false, currentUsername = "", currentRole = "")
         }
@@ -330,38 +338,72 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         if (!store.isSignedIn()) return
         viewModelScope.launch {
             val api = factory.createApi()
-            try {
-                val health = withContext(Dispatchers.IO) { api.health() }
-                val monitor = withContext(Dispatchers.IO) { api.adminMonitor() }
-                val storage = withContext(Dispatchers.IO) { api.adminStorage() }
-                val users = withContext(Dispatchers.IO) { api.listUsers() }
-                val devices = withContext(Dispatchers.IO) { api.listDevices(all = true) }
-                val logs = withContext(Dispatchers.IO) { api.adminAuditLogs(100) }
-                val backups = withContext(Dispatchers.IO) { api.listBackups() }
-                val settings = withContext(Dispatchers.IO) { api.adminSettings() }
-                val backendLogs = runCatching {
-                    withContext(Dispatchers.IO) { api.adminLogs(120).lines }
-                }.getOrDefault(emptyList())
+            // Fetch in parallel and publish each section as soon as it lands:
+            // previously 9 sequential requests were applied all-or-nothing,
+            // so one slow/failing endpoint froze the whole screen on stale
+            // data and every refresh felt like a full app reload.
+            suspend fun <T> fetch(block: suspend () -> T): T? = runCatching { block() }.getOrNull()
 
-                _ui.value = _ui.value.copy(
-                    health = health,
-                    monitor = monitor,
-                    storageStats = storage,
-                    users = users,
-                    devices = devices,
-                    auditLogs = logs,
-                    backups = backups,
-                    settingsList = settings,
-                    backendLogs = backendLogs,
-                    agentLogs = AgentLogBuffer.snapshot(),
-                )
-            } catch (ex: Exception) {
-                _ui.value = _ui.value.copy(
-                    agentLogs = AgentLogBuffer.snapshot(),
-                    errorMessage = "Refresh error: ${ex.message}",
-                )
+            val healthD = async(Dispatchers.IO) { fetch { api.health() } }
+            val monitorD = async(Dispatchers.IO) { fetch { api.adminMonitor() } }
+            val storageD = async(Dispatchers.IO) { fetch { api.adminStorage() } }
+            val usersD = async(Dispatchers.IO) { fetch { api.listUsers() } }
+            val devicesD = async(Dispatchers.IO) { fetch { api.listDevices(all = true) } }
+            val logsD = async(Dispatchers.IO) { fetch { api.adminAuditLogs(100) } }
+            val backupsD = async(Dispatchers.IO) { fetch { api.listBackups() } }
+            val settingsD = async(Dispatchers.IO) { fetch { api.adminSettings() } }
+            val backendLogsD = async(Dispatchers.IO) { fetch { api.adminLogs(120).lines } }
+
+            healthD.await()?.let { _ui.value = _ui.value.copy(health = it) }
+            monitorD.await()?.let { _ui.value = _ui.value.copy(monitor = it) }
+            storageD.await()?.let { _ui.value = _ui.value.copy(storageStats = it) }
+            usersD.await()?.let { _ui.value = _ui.value.copy(users = it) }
+            devicesD.await()?.let { _ui.value = _ui.value.copy(devices = it) }
+            logsD.await()?.let { _ui.value = _ui.value.copy(auditLogs = it) }
+            backupsD.await()?.let { _ui.value = _ui.value.copy(backups = it) }
+            settingsD.await()?.let { _ui.value = _ui.value.copy(settingsList = it) }
+            backendLogsD.await()?.let { _ui.value = _ui.value.copy(backendLogs = it) }
+            _ui.value = _ui.value.copy(agentLogs = AgentLogBuffer.snapshot())
+            if (healthD.await() == null && monitorD.await() == null && storageD.await() == null) {
+                _ui.value = _ui.value.copy(errorMessage = "Refresh error: server unreachable at ${store.serverUrl}")
             }
         }
+    }
+
+    /** Lightweight storage/monitor refresh used by the auto-refresh poll. */
+    private fun refreshStorageLight() {
+        if (!store.isSignedIn()) return
+        viewModelScope.launch {
+            val api = factory.createApi()
+            runCatching { withContext(Dispatchers.IO) { api.adminStorage() } }.getOrNull()
+                ?.let { _ui.value = _ui.value.copy(storageStats = it) }
+            runCatching { withContext(Dispatchers.IO) { api.adminMonitor() } }.getOrNull()
+                ?.let { _ui.value = _ui.value.copy(monitor = it) }
+            runCatching { withContext(Dispatchers.IO) { api.listUsers() } }.getOrNull()
+                ?.let { _ui.value = _ui.value.copy(users = it) }
+            runCatching { withContext(Dispatchers.IO) { api.health() } }.getOrNull()
+                ?.let { _ui.value = _ui.value.copy(health = it) }
+        }
+    }
+
+    /**
+     * Auto-refresh while signed in, so uploads made from the Client/Web apps
+     * show up here (storage, users, transfers) without a manual reload.
+     */
+    private fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15_000L)
+                if (!store.isSignedIn()) break
+                refreshStorageLight()
+            }
+        }
+    }
+
+    private fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
     }
 
     /** Post-login Start/Stop/Restart of the embedded server (no Termux). */
@@ -668,6 +710,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _ui.value = _ui.value.copy(feedbackMessage = "Deleted ${entry.name}.")
                 browseRoot()
+                refreshStorageLight()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(rootError = formatError(ex))
             }

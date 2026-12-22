@@ -44,162 +44,282 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onAddDevice: () -> Unit = {},
 ) {
+    val activeTransfers = transfers.filter { it.status in listOf("queued", "in_progress", "paused", "failed") }
+    val activeUploads = activeTransfers.count { it.direction.equals("upload", ignoreCase = true) }
+    val activeDownloads = activeTransfers.count { it.direction.equals("download", ignoreCase = true) }
+    val displayName = (state.user?.displayName?.ifBlank { state.user?.username ?: "Workspace" } ?: "Workspace")
+        .replaceFirstChar { it.uppercase() }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
+        // OneDrive / Fluent 2 minimal search bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(ClientControlShape)
+                .background(ClientColors.Card)
+                .border(1.dp, ClientColors.Border, ClientControlShape)
+                .clickable { onOpenFiles() }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Search files and folders",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ClientColors.TextMuted,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = ClientColors.TextSecondary, modifier = Modifier
+                .size(18.dp)
+                .clickable { onRefresh() })
+        }
+
+        // Enterprise Workspace Summary Card (flat white, Fluent left accent bar)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(ClientCardShape)
-                .background(Color(0xFFEFF6FF))
-                .border(1.dp, ClientColors.Border, ClientCardShape)
-                .padding(12.dp),
+                .background(ClientColors.Card)
+                .border(1.dp, ClientColors.Border, ClientCardShape),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(ClientColors.Action),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp),
             ) {
-                ClientIconTile(
-                    icon = Icons.Outlined.Cloud,
-                    tint = Color(0xFFD97706),
-                    backgroundColor = Color(0xFFFEF3C7),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "POCKETNODE CLOUD",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                            ),
+                            color = ClientColors.Action,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            displayName,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = ClientColors.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     ClientBadge(
                         label = if (state.serverOnline) "Connected" else "Offline",
                         tone = if (state.serverOnline) BadgeTone.SUCCESS else BadgeTone.DANGER,
                     )
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = ClientColors.TextSecondary)
+                }
+
+                state.user?.let { u ->
+                    Spacer(Modifier.height(12.dp))
+                    ClientStorageBar("Storage quota", u.usedBytes, u.quotaBytes)
+                    if (u.trashBytes > 0) {
+                        Text(
+                            "${formatBytes(u.trashBytes)} in trash (not counted against quota)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ClientColors.TextMuted,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = onOpenFiles,
+                        shape = ClientControlShape,
+                        colors = clientPrimaryButtonColors(),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.weight(1f).height(38.dp),
+                    ) {
+                        Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Files",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenTransfers,
+                        shape = ClientControlShape,
+                        colors = clientOutlinedButtonColors(),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.weight(1f).height(38.dp),
+                    ) {
+                        Icon(Icons.Outlined.SwapVert, contentDescription = null, tint = ClientColors.Ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Transfers",
+                            color = ClientColors.Ink,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onAddDevice,
+                        shape = ClientControlShape,
+                        colors = clientOutlinedButtonColors(),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.height(38.dp),
+                    ) {
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(17.dp))
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("YOUR PRIVATE CLOUD", style = MaterialTheme.typography.labelMedium, color = ClientColors.Action)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                (state.user?.displayName?.ifBlank { state.user?.username ?: "PocketNode" } ?: "PocketNode")
-                    .replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.titleMedium,
-                color = ClientColors.Ink,
-            )
-            if (!state.serverOnline) {
-                Spacer(Modifier.height(8.dp))
+        }
+
+        // Enterprise Transfer Status Strip
+        ClientPanel {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Transfers", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+                    if (activeTransfers.isNotEmpty()) {
+                        ClientBadge(label = "${activeTransfers.size} active", tone = BadgeTone.INFO)
+                    }
+                }
                 Text(
-                    "Server offline",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ClientColors.TextSecondary,
+                    "View queue",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = ClientColors.Action,
+                    modifier = Modifier.clickable { onOpenTransfers() },
                 )
             }
-            state.user?.let { u ->
-                Spacer(Modifier.height(12.dp))
-                ClientStorageBar("Storage", u.usedBytes, u.quotaBytes)
-            }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = onOpenFiles,
-                    shape = ClientControlShape,
-                    colors = clientPrimaryButtonColors(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(ClientControlShape)
+                        .background(ClientColors.Background)
+                        .border(1.dp, ClientColors.Border, ClientControlShape)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Browse Files",
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Icon(Icons.Outlined.ArrowUpward, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(16.dp))
+                    Column {
+                        Text("Uploads", style = MaterialTheme.typography.labelSmall, color = ClientColors.TextSecondary)
+                        Text(
+                            if (activeUploads > 0) "$activeUploads active" else "Idle",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = ClientColors.Ink,
+                        )
+                    }
                 }
-                OutlinedButton(
-                    onClick = onOpenTransfers,
-                    shape = ClientControlShape,
-                    colors = clientOutlinedButtonColors(),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(ClientControlShape)
+                        .background(ClientColors.Background)
+                        .border(1.dp, ClientColors.Border, ClientControlShape)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.SwapVert, contentDescription = null, tint = ClientColors.Ink, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Transfers",
-                        color = ClientColors.Ink,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Icon(Icons.Outlined.ArrowDownward, contentDescription = null, tint = ClientColors.Accent, modifier = Modifier.size(16.dp))
+                    Column {
+                        Text("Downloads", style = MaterialTheme.typography.labelSmall, color = ClientColors.TextSecondary)
+                        Text(
+                            if (activeDownloads > 0) "$activeDownloads active" else "Idle",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = ClientColors.Ink,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onAddDevice,
-                shape = ClientControlShape,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ClientColors.Card,
-                    contentColor = ClientColors.Ink,
-                ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text("+ Add Device", color = ClientColors.Ink, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        val activeTransfers = transfers.filter { it.status in listOf("queued", "in_progress", "paused", "failed") }
-        ClientPanel {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Transfer Activity (${activeTransfers.size})", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
-                TextButton(onClick = onOpenTransfers) { Text("View Queue", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
-            }
-            if (activeTransfers.isEmpty()) {
+            if (activeTransfers.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                ClientSlimBar(0f)
-                Spacer(Modifier.height(8.dp))
-                Text("No active or failed transfers.", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
-            } else {
-                activeTransfers.take(3).forEach { t ->
-                    Spacer(Modifier.height(8.dp))
-                    MetricRow(t.filename, "${t.status} • ${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)}")
-                    Spacer(Modifier.height(4.dp))
-                    val pct = if (t.totalBytes > 0) (t.transferredBytes.toFloat() / t.totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
-                    ClientSlimBar(pct)
+                activeTransfers.take(3).forEachIndexed { idx, t ->
+                    if (idx > 0) HairlineDivider()
+                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        MetricRow(t.filename, "${t.status} • ${formatBytes(t.transferredBytes)} / ${formatBytes(t.totalBytes)}")
+                        val pct = if (t.totalBytes > 0) (t.transferredBytes.toFloat() / t.totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+                        ClientSlimBar(
+                            progress = pct,
+                            color = if (t.direction.equals("upload", ignoreCase = true)) ClientColors.Action else ClientColors.Accent,
+                        )
+                    }
                 }
             }
         }
 
         if (state.folders.isNotEmpty()) {
             ClientPanel {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Quick Folders", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
-                    TextButton(onClick = onOpenFiles) { Text("Browse All", color = ClientColors.Action, fontWeight = FontWeight.SemiBold) }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Folders", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+                    Text(
+                        "See all",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = ClientColors.Action,
+                        modifier = Modifier.clickable { onOpenFiles() },
+                    )
                 }
+                Spacer(Modifier.height(6.dp))
                 state.folders.take(4).forEachIndexed { idx, folder ->
                     if (idx > 0) HairlineDivider()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenFolder(folder.id) }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ClientIconTile(icon = Icons.Outlined.Folder)
+                        ClientIconTile(
+                            icon = Icons.Outlined.Folder,
+                            tint = ClientColors.Action,
+                            backgroundColor = ClientColors.ActionSoft,
+                            size = 32.dp,
+                            iconSize = 17.dp,
+                        )
                         Spacer(Modifier.width(12.dp))
-                        Text(folder.name, style = MaterialTheme.typography.bodyMedium, color = ClientColors.Ink)
+                        Text(
+                            folder.name,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = ClientColors.Ink,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -211,16 +331,21 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Recent Files", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
-                ClientIconTile(
-                    icon = Icons.Outlined.FolderCopy,
-                    size = 32.dp,
-                    iconSize = 17.dp,
+                Text("Recent files", style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink)
+                Text(
+                    "${state.recentFiles.size} items",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ClientColors.TextMuted,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             if (state.recentFiles.isEmpty()) {
-                Text("No recent files yet.", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextMuted)
+                Text(
+                    "No recent files yet. Upload or open a file to see it here.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ClientColors.TextMuted,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             } else {
                 state.recentFiles.take(6).forEachIndexed { idx, file ->
                     if (idx > 0) HairlineDivider()
@@ -236,20 +361,28 @@ fun HomeScreen(
                             ClientIconTile(
                                 icon = Icons.Outlined.InsertDriveFile,
                                 tint = ClientColors.TextSecondary,
-                                backgroundColor = Color(0xFFF1F5F9),
+                                backgroundColor = ClientColors.SurfaceMuted,
+                                size = 32.dp,
+                                iconSize = 16.dp,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = ClientColors.Ink)
                                 Text(
-                                    "${formatBytes(file.sizeBytes)} • ${file.updatedAt.take(10)}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    file.name,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = ClientColors.Ink,
+                                )
+                                Text(
+                                    "${formatBytes(file.sizeBytes)} · ${file.updatedAt.take(10)}",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = ClientColors.TextMuted,
                                 )
                             }
                             Box {
-                                IconButton(onClick = { menuOpen = true }) {
-                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Open ${file.name}", tint = ClientColors.TextMuted)
+                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Open ${file.name}", tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
                                 }
                                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                     DropdownMenuItem(
@@ -261,22 +394,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(ClientControlShape)
-                    .background(ClientColors.Background)
-                    .border(1.dp, ClientColors.Border, ClientControlShape)
-                    .clickable { onOpenFiles() }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Search", style = MaterialTheme.typography.bodyMedium, color = ClientColors.TextMuted)
             }
         }
     }
@@ -1246,6 +1363,13 @@ fun ProfileScreen(
                 MetricRow("Server", state.serverUrl)
                 Spacer(Modifier.height(8.dp))
                 ClientStorageBar("Storage Used", u.usedBytes, u.quotaBytes)
+                if (u.trashBytes > 0) {
+                    Text(
+                        "${formatBytes(u.trashBytes)} in trash (not counted against quota)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ClientColors.TextMuted,
+                    )
+                }
             }
         }
 

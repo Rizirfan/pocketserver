@@ -25,6 +25,7 @@ from app.schemas.auth import (
 from app.security.passwords import hash_password, verify_password
 from app.security.tokens import create_access_token, generate_opaque_token, hash_token
 from app.services.audit_service import log_event
+from app.services.usage_service import user_summary
 
 
 def _utc(dt: datetime | None) -> datetime | None:
@@ -116,7 +117,7 @@ def _issue_session_tokens(
         expires_in=expires_in,
         device_id=device.id,
         session_id=session.id,
-        user=UserSummary.model_validate(user),
+        user=user_summary(db, user),
     )
 
 

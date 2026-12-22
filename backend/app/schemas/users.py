@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     is_active: bool
     quota_bytes: int
     used_bytes: int
+    trash_bytes: int = 0
     created_at: datetime
     updated_at: datetime
     last_login_at: datetime | None

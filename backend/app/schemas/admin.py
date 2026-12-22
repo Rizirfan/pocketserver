@@ -27,6 +27,9 @@ class VolumeStatusOut(BaseModel):
     free_bytes: int
     used_percent: float
     low_storage: bool
+    # PocketNode-tracked bytes (active + trash) living on this volume.
+    # Distinct from used_bytes, which is whole-device volume usage.
+    pocketnode_bytes: int = 0
     error: str | None = None
 
 
@@ -38,11 +41,16 @@ class UserStorageUsageOut(BaseModel):
     quota_bytes: int
     used_bytes: int
     file_count: int
+    trash_bytes: int = 0
+    trash_file_count: int = 0
 
 
 class StorageStatsOut(BaseModel):
     volumes: list[VolumeStatusOut]
     users: list[UserStorageUsageOut]
+    # Active (non-trash) tracked bytes across all users.
+    active_bytes: int = 0
+    # Active + trash tracked bytes across all users.
     total_tracked_bytes: int
     trash_bytes: int
 

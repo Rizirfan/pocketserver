@@ -27,6 +27,7 @@ from app.schemas.auth import (
 from app.security.dependencies import AuthContext, get_client_ip, get_current_auth
 from app.security.passwords import hash_password, verify_password
 from app.services.audit_service import log_event
+from app.services.usage_service import user_summary
 from app.services.auth_service import (
     bootstrap_owner,
     create_qr_pairing,
@@ -123,8 +124,15 @@ def logout(
 
 
 @router.get("/me", response_model=UserSummary)
-def get_me(auth: AuthContext = Depends(get_current_auth)) -> UserSummary:
-    return UserSummary.model_validate(auth.user)
+def get_me(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> UserSummary:
+    # Always live: uploads/deletes from any other app are reflected here
+    # immediately instead of waiting for a re-login.
+    summary = user_summary(db, auth.user)
+    db.commit()  # persist any drift repair made while reading
+    return summary
 
 
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT)

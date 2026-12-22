@@ -54,6 +54,8 @@ class NasStore(context: Context) : SQLiteOpenHelper(context.applicationContext, 
     init {
         ensureCategoryDirs(appContext)
         migrateLegacyFiles()
+        // Heal ghost rows/sizes left by files changed outside PocketNode.
+        runCatching { reconcileFileSizes(minIntervalMs = 0L) }
     }
 
     fun categoryDir(category: String): File = File(storageRoot, category).apply { mkdirs() }
@@ -259,6 +261,87 @@ class NasStore(context: Context) : SQLiteOpenHelper(context.applicationContext, 
             "SELECT COALESCE(SUM(size_bytes),0) FROM files WHERE owner_id=? AND is_trashed=0",
             arrayOf(userId),
         ).use { c -> return if (c.moveToFirst()) c.getLong(0) else 0L }
+    }
+
+    /** Live per-user usage: active bytes count against quota; trash is reported separately. */
+    data class Usage(
+        val activeBytes: Long = 0L,
+        val trashBytes: Long = 0L,
+        val activeCount: Int = 0,
+        val trashCount: Int = 0,
+    ) {
+        val totalBytes: Long get() = activeBytes + trashBytes
+    }
+
+    @Synchronized
+    fun usageForUser(userId: String): Usage {
+        readableDatabase.rawQuery(
+            """SELECT
+                COALESCE(SUM(CASE WHEN is_trashed=0 THEN size_bytes ELSE 0 END),0),
+                COALESCE(SUM(CASE WHEN is_trashed=1 THEN size_bytes ELSE 0 END),0),
+                COALESCE(SUM(CASE WHEN is_trashed=0 THEN 1 ELSE 0 END),0),
+                COALESCE(SUM(CASE WHEN is_trashed=1 THEN 1 ELSE 0 END),0)
+               FROM files WHERE owner_id=?""",
+            arrayOf(userId),
+        ).use { c ->
+            return if (c.moveToFirst()) Usage(c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(3)) else Usage()
+        }
+    }
+
+    /** One grouped query for every user's usage (admin storage screen). */
+    @Synchronized
+    fun usageForAllUsers(): Map<String, Usage> {
+        val out = mutableMapOf<String, Usage>()
+        readableDatabase.rawQuery(
+            """SELECT owner_id,
+                COALESCE(SUM(CASE WHEN is_trashed=0 THEN size_bytes ELSE 0 END),0),
+                COALESCE(SUM(CASE WHEN is_trashed=1 THEN size_bytes ELSE 0 END),0),
+                COALESCE(SUM(CASE WHEN is_trashed=0 THEN 1 ELSE 0 END),0),
+                COALESCE(SUM(CASE WHEN is_trashed=1 THEN 1 ELSE 0 END),0)
+               FROM files GROUP BY owner_id""",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                out[c.getString(0)] = Usage(c.getLong(1), c.getLong(2), c.getInt(3), c.getInt(4))
+            }
+        }
+        return out
+    }
+
+    @Volatile private var lastReconcileMs: Long = 0L
+
+    /**
+     * Sync tracked sizes with the bytes actually on disk (throttled).
+     * Files deleted/resized outside PocketNode (phone file manager, the
+     * Agent root browser) otherwise leave ghost rows inflating usage and
+     * showing phantom entries forever. Missing files' rows are removed.
+     * Returns the number of corrections made.
+     */
+    @Synchronized
+    fun reconcileFileSizes(minIntervalMs: Long = 30_000L): Int {
+        val now = System.currentTimeMillis()
+        if (minIntervalMs > 0 && now - lastReconcileMs < minIntervalMs) return 0
+        lastReconcileMs = now
+        val rows = mutableListOf<Triple<String, String, Long>>()
+        readableDatabase.query("files", arrayOf("id", "rel_path", "size_bytes"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) rows += Triple(c.str("id")!!, c.str("rel_path")!!, c.long("size_bytes"))
+        }
+        var corrections = 0
+        for ((id, relPath, size) in rows) {
+            val physical = resolveFile(relPath)
+            when {
+                !physical.isFile -> {
+                    writableDatabase.delete("files", "id=?", arrayOf(id))
+                    corrections++
+                }
+                physical.length() != size -> {
+                    val v = ContentValues().apply { put("size_bytes", physical.length()) }
+                    writableDatabase.update("files", v, "id=?", arrayOf(id))
+                    corrections++
+                }
+            }
+        }
+        return corrections
     }
 
     // ---------- data classes ----------

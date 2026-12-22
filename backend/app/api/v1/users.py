@@ -20,8 +20,30 @@ from app.schemas.users import (
 from app.security.dependencies import AuthContext, get_current_auth, require_roles
 from app.security.passwords import hash_password
 from app.services.audit_service import log_event
+from app.services.usage_service import usage_for_user
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+def _user_out(db: Session, user: User) -> UserOut:
+    usage = usage_for_user(db, user.id)
+    if user.used_bytes != usage.active_bytes:
+        user.used_bytes = usage.active_bytes
+        db.flush()
+    return UserOut(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        display_name=user.display_name,
+        role=user.role,
+        is_active=user.is_active,
+        quota_bytes=user.quota_bytes,
+        used_bytes=usage.active_bytes,
+        trash_bytes=usage.trash_bytes,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+        last_login_at=user.last_login_at,
+    )
 
 
 @router.get("", response_model=list[UserOut])
@@ -30,12 +52,17 @@ def list_users(
     db: Session = Depends(get_db),
 ) -> list[UserOut]:
     users = db.scalars(select(User).order_by(User.created_at.asc())).all()
-    return [UserOut.model_validate(u) for u in users]
+    return [_user_out(db, u) for u in users]
 
 
 @router.get("/me", response_model=UserOut)
-def get_me(auth: AuthContext = Depends(get_current_auth)) -> UserOut:
-    return UserOut.model_validate(auth.user)
+def get_me(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    summary = _user_out(db, auth.user)
+    db.commit()
+    return summary
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -77,7 +104,7 @@ def create_user(
     )
     db.commit()
     db.refresh(user)
-    return UserOut.model_validate(user)
+    return _user_out(db, user)
 
 
 @router.patch("/{user_id}", response_model=UserOut)
@@ -132,7 +159,7 @@ def update_user(
     )
     db.commit()
     db.refresh(target)
-    return UserOut.model_validate(target)
+    return _user_out(db, target)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

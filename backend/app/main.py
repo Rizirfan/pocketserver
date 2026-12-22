@@ -34,6 +34,15 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    @app.middleware("http")
+    async def no_store_api_cache(request: Request, call_next):
+        # Listings/usage must never be served from a stale cache after an
+        # upload from another app; browsers heuristic-cache GETs otherwise.
+        response = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

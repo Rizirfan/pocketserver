@@ -2,6 +2,8 @@ package com.pocketnode.agent.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +15,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pocketnode.agent.server.LiveTransferEntry
+import com.pocketnode.agent.server.LiveTransferSnapshot
+import com.pocketnode.agent.server.LiveTransferStatus
+import com.pocketnode.agent.server.LiveTransferTracker
 import com.pocketnode.agent.server.NasServerAction
+import com.pocketnode.agent.server.TransferDirection
 import com.pocketnode.agent.service.SupervisorState
 import com.pocketnode.agent.service.TermuxBridge
 import com.pocketnode.core.ui.components.*
@@ -29,6 +38,10 @@ fun DashboardScreen(
     supervisor: SupervisorState,
     onRefresh: () -> Unit,
 ) {
+    val liveTransfers by LiveTransferTracker.snapshot.collectAsState()
+    var transferFilter by remember { mutableStateOf(0) } // 0=All, 1=Uploads, 2=Downloads
+    val up = state.health?.status == "healthy" || supervisor.backendReachable
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -36,11 +49,51 @@ fun DashboardScreen(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AgentPageHeader("System Status") {
-            IconButton(onClick = onRefresh) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+        AgentPageHeader("Overview") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AgentBadge(
+                    label = if (up) "Online" else "Offline",
+                    tone = if (up) BadgeTone.SUCCESS else BadgeTone.DANGER,
+                )
+                IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.TextSecondary, modifier = Modifier.size(18.dp))
+                }
             }
         }
+
+        // Enterprise KPI summary row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AgentKpiTile(
+                label = "Active Users",
+                value = "${state.monitor?.activeUsersCount ?: 0}",
+                sub = "of ${state.monitor?.totalUsersCount ?: 0} total",
+                modifier = Modifier.weight(1f),
+            )
+            AgentKpiTile(
+                label = "Devices",
+                value = "${state.monitor?.authorizedDevicesCount ?: 0}",
+                sub = "authorized",
+                modifier = Modifier.weight(1f),
+            )
+            AgentKpiTile(
+                label = "Transfers",
+                value = "${liveTransfers.activeUploads + liveTransfers.activeDownloads}",
+                sub = "live now",
+                accentColor = if (liveTransfers.activeUploads + liveTransfers.activeDownloads > 0) AgentColors.Action else AgentColors.Ink,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // Live Upload & Download Status — right on the same Home screen
+        LiveTransfersDashboardSection(
+            snapshot = liveTransfers,
+            selectedFilter = transferFilter,
+            onFilterChange = { transferFilter = it },
+            onClearHistory = LiveTransferTracker::clearRecent,
+        )
 
         AgentPanel {
             Row(
@@ -49,7 +102,6 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("NAS Backend", style = MaterialTheme.typography.titleMedium)
-                val up = state.health?.status == "healthy" || supervisor.backendReachable
                 AgentBadge(
                     label = if (up) "Running" else "Offline",
                     tone = if (up) BadgeTone.SUCCESS else BadgeTone.DANGER,
@@ -86,12 +138,31 @@ fun DashboardScreen(
         AgentPanel {
             Text("Storage Overview", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
-            val volumes = state.storageStats?.volumes
+            val stats = state.storageStats
+            val volumes = stats?.volumes
             if (!volumes.isNullOrEmpty()) {
+                // PocketNode's own footprint first — the device-wide "used"
+                // number (all phone apps/OS) is shown separately below and
+                // must not be mistaken for PocketNode usage.
+                val deviceTotal = volumes.firstOrNull { it.mounted }?.totalBytes ?: 0L
+                AgentStorageBar("PocketNode files", stats?.activeBytes ?: 0L, deviceTotal)
+                if ((stats?.trashBytes ?: 0L) > 0L) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${formatBytes(stats!!.trashBytes)} in trash (also on disk, not counted above)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AgentColors.TextMuted,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 volumes.forEachIndexed { idx, vol ->
                     if (idx > 0) Spacer(Modifier.height(10.dp))
                     if (vol.mounted) {
-                        AgentStorageBar(vol.label, vol.usedBytes, vol.totalBytes)
+                        MetricRow(
+                            "${vol.label} (device)",
+                            "${formatBytes(vol.usedBytes)} / ${formatBytes(vol.totalBytes)} used • ${formatBytes(vol.freeBytes)} free",
+                        )
+                        MetricRow("↳ PocketNode files on volume", formatBytes(vol.pocketnodeBytes))
                     } else {
                         MetricRow(vol.label, vol.error ?: "Not mounted", valueColor = AgentColors.TextMuted)
                     }
@@ -166,6 +237,358 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AgentKpiTile(
+    label: String,
+    value: String,
+    sub: String,
+    modifier: Modifier = Modifier,
+    accentColor: Color = AgentColors.Ink,
+) {
+    Column(
+        modifier = modifier
+            .clip(AgentCardShape)
+            .background(AgentColors.Card)
+            .border(1.dp, AgentColors.Border, AgentCardShape)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = AgentColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = accentColor,
+            maxLines = 1,
+        )
+        Text(
+            sub,
+            style = MaterialTheme.typography.labelSmall,
+            color = AgentColors.TextMuted,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun LiveTransfersDashboardSection(
+    snapshot: LiveTransferSnapshot,
+    selectedFilter: Int,
+    onFilterChange: (Int) -> Unit,
+    onClearHistory: () -> Unit,
+) {
+    val entries = remember(snapshot, selectedFilter) {
+        val list = snapshot.allEntries
+        when (selectedFilter) {
+            1 -> list.filter { it.direction == TransferDirection.UPLOAD }
+            2 -> list.filter { it.direction == TransferDirection.DOWNLOAD }
+            else -> list
+        }
+    }
+
+    AgentPanel {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Live Transfers", style = MaterialTheme.typography.titleMedium, color = AgentColors.Ink)
+                val liveCount = snapshot.activeUploads + snapshot.activeDownloads
+                if (liveCount > 0) {
+                    AgentBadge(label = "$liveCount active", tone = BadgeTone.INFO)
+                }
+            }
+            if (snapshot.recent.isNotEmpty()) {
+                Text(
+                    "Clear",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = AgentColors.Action,
+                    modifier = Modifier
+                        .clip(AgentChipShape)
+                        .clickable { onClearHistory() }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Side-by-side Upload / Download live throughput strip
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TransferMetricBox(
+                title = "Uploads",
+                icon = Icons.Outlined.ArrowUpward,
+                tint = AgentColors.Action,
+                softBg = AgentColors.ActionSoft,
+                speedBps = snapshot.uploadSpeedBps,
+                activeCount = snapshot.activeUploads,
+                totalBytes = snapshot.totalUploadedBytes,
+                completedCount = snapshot.completedUploads,
+                modifier = Modifier.weight(1f),
+            )
+            TransferMetricBox(
+                title = "Downloads",
+                icon = Icons.Outlined.ArrowDownward,
+                tint = AgentColors.Accent,
+                softBg = AgentColors.AccentSoft,
+                speedBps = snapshot.downloadSpeedBps,
+                activeCount = snapshot.activeDownloads,
+                totalBytes = snapshot.totalDownloadedBytes,
+                completedCount = snapshot.completedDownloads,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Fluent segmented filter tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(AgentControlShape)
+                .background(AgentColors.SurfaceMuted)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val labels = listOf(
+                "All (${snapshot.allEntries.size})",
+                "Up (${snapshot.allEntries.count { it.direction == TransferDirection.UPLOAD }})",
+                "Down (${snapshot.allEntries.count { it.direction == TransferDirection.DOWNLOAD }})",
+            )
+            labels.forEachIndexed { idx, label ->
+                val active = selectedFilter == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(AgentChipShape)
+                        .background(if (active) AgentColors.Card else Color.Transparent)
+                        .border(
+                            width = if (active) 1.dp else 0.dp,
+                            color = if (active) AgentColors.Border else Color.Transparent,
+                            shape = AgentChipShape,
+                        )
+                        .clickable { onFilterChange(idx) }
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (active) AgentColors.Ink else AgentColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        if (entries.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    Icons.Outlined.SwapVert,
+                    contentDescription = null,
+                    tint = AgentColors.TextMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "No upload or download activity yet",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = AgentColors.TextSecondary,
+                )
+                Text(
+                    "Live progress from connected phones & web appears here automatically.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AgentColors.TextMuted,
+                )
+            }
+        } else {
+            entries.take(8).forEachIndexed { idx, entry ->
+                if (idx > 0) HairlineDivider()
+                LiveTransferRow(entry)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransferMetricBox(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    softBg: Color,
+    speedBps: Long,
+    activeCount: Int,
+    totalBytes: Long,
+    completedCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(AgentControlShape)
+            .background(AgentColors.Background)
+            .border(1.dp, AgentColors.Border, AgentControlShape)
+            .padding(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(AgentChipShape)
+                        .background(softBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+                }
+                Text(title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+            }
+            if (activeCount > 0) {
+                Text(
+                    "$activeCount",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = tint,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (speedBps > 0L) "${formatBytes(speedBps)}/s" else "Idle",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = if (speedBps > 0L) tint else AgentColors.TextSecondary,
+        )
+        Text(
+            "${formatBytes(totalBytes)} · $completedCount done",
+            style = MaterialTheme.typography.labelSmall,
+            color = AgentColors.TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun LiveTransferRow(entry: LiveTransferEntry) {
+    val isUpload = entry.direction == TransferDirection.UPLOAD
+    val accent = if (isUpload) AgentColors.Action else AgentColors.Accent
+    val softBg = if (isUpload) AgentColors.ActionSoft else AgentColors.AccentSoft
+    val icon = if (isUpload) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward
+    val statusTone = when (entry.status) {
+        LiveTransferStatus.ACTIVE -> if (isUpload) BadgeTone.INFO else BadgeTone.NEUTRAL
+        LiveTransferStatus.COMPLETED -> BadgeTone.SUCCESS
+        LiveTransferStatus.FAILED -> BadgeTone.DANGER
+        LiveTransferStatus.CANCELLED -> BadgeTone.WARNING
+    }
+    val statusLabel = when (entry.status) {
+        LiveTransferStatus.ACTIVE -> "${(entry.progress * 100f).toInt()}%"
+        LiveTransferStatus.COMPLETED -> "Done"
+        LiveTransferStatus.FAILED -> "Failed"
+        LiveTransferStatus.CANCELLED -> "Cancelled"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(AgentControlShape)
+                    .background(softBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    entry.fileName,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = AgentColors.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val meta = buildString {
+                    append(if (isUpload) "Upload" else "Download")
+                    append(" · ")
+                    append(entry.username)
+                    if (entry.clientIp.isNotBlank()) {
+                        append(" · ")
+                        append(entry.clientIp)
+                    }
+                }
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AgentColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AgentBadge(label = statusLabel, tone = statusTone)
+        }
+        Spacer(Modifier.height(6.dp))
+        AgentSlimBar(
+            progress = if (entry.status == LiveTransferStatus.COMPLETED) 1f else entry.progress,
+            color = when (entry.status) {
+                LiveTransferStatus.FAILED -> AgentColors.Danger
+                LiveTransferStatus.COMPLETED -> AgentColors.Success
+                else -> accent
+            },
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                if (entry.totalBytes > 0L) "${formatBytes(entry.bytesTransferred)} / ${formatBytes(entry.totalBytes)}"
+                else formatBytes(entry.bytesTransferred),
+                style = MaterialTheme.typography.labelSmall,
+                color = AgentColors.TextSecondary,
+            )
+            Text(
+                when {
+                    entry.status == LiveTransferStatus.FAILED && !entry.errorMessage.isNullOrBlank() -> entry.errorMessage
+                    entry.speedBytesPerSec > 0L -> "${formatBytes(entry.speedBytesPerSec)}/s"
+                    else -> ""
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (entry.status == LiveTransferStatus.FAILED) AgentColors.Danger else AgentColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -642,9 +1065,13 @@ fun StorageScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     if (vol.mounted) {
-                        AgentStorageBar("Usage", vol.usedBytes, vol.totalBytes)
+                        // Whole-device volume usage (all apps + OS)...
+                        AgentStorageBar("Device volume", vol.usedBytes, vol.totalBytes)
                         Spacer(Modifier.height(6.dp))
                         MetricRow("Free Space", formatBytes(vol.freeBytes))
+                        HairlineDivider()
+                        // ...vs PocketNode's own tracked footprint on it.
+                        MetricRow("PocketNode files", formatBytes(vol.pocketnodeBytes))
                     } else {
                         Text(vol.error ?: "Volume unavailable", style = MaterialTheme.typography.bodySmall, color = AgentColors.TextMuted)
                     }
@@ -675,6 +1102,23 @@ fun StorageScreen(
             }
         }
 
+        state.storageStats?.let { stats ->
+            AgentPanel {
+                Text("PocketNode Usage", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                MetricRow("Active files", formatBytes(stats.activeBytes))
+                HairlineDivider()
+                MetricRow("In trash", formatBytes(stats.trashBytes))
+                HairlineDivider()
+                MetricRow("Total tracked on disk", formatBytes(stats.totalTrackedBytes))
+                Text(
+                    "Trash is excluded from quotas but still uses disk until permanently deleted.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AgentColors.TextMuted,
+                )
+            }
+        }
+
         AgentPanel {
             Text("Per-User Storage Usage", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
@@ -685,6 +1129,13 @@ fun StorageScreen(
                 userRows.forEachIndexed { idx, u ->
                     if (idx > 0) Spacer(Modifier.height(10.dp))
                     AgentStorageBar("${u.username} (${u.fileCount} files)", u.usedBytes, u.quotaBytes)
+                    if (u.trashBytes > 0) {
+                        Text(
+                            "${formatBytes(u.trashBytes)} in trash (${u.trashFileCount} files)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AgentColors.TextMuted,
+                        )
+                    }
                 }
             }
         }

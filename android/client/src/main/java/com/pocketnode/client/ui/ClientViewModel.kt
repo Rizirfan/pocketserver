@@ -83,9 +83,13 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     )
     val ui: StateFlow<ClientUiState> = _ui
 
+    private var pollJob: kotlinx.coroutines.Job? = null
+
+
     init {
         if (store.isSignedIn()) {
             refreshAll()
+            startPolling()
         }
         recomputeCacheSize()
         observeCompletedUploads()
@@ -93,16 +97,57 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun observeCompletedUploads() {
         viewModelScope.launch {
+            var initialized = false
             var seen = setOf<String>()
             transfers.collect { list ->
                 val completedUploads = list.filter { it.direction == "upload" && it.status == "completed" }.map { it.localId }.toSet()
-                val newlyDone = completedUploads - seen
-                if (seen.isNotEmpty() && newlyDone.isNotEmpty()) {
-                    loadDirectory(_ui.value.currentFolderId)
+                if (!initialized) {
+                    // First emission is the baseline (uploads finished before
+                    // this VM started); initial loadDirectory already shows them.
+                    initialized = true
+                    seen = completedUploads
+                    return@collect
                 }
+                val newlyDone = completedUploads - seen
                 seen = completedUploads
+                if (newlyDone.isNotEmpty()) {
+                    // Show the new file(s) right away and update the quota bar
+                    // (previously only the directory refreshed, and only when
+                    // an earlier completion had already been seen).
+                    refreshUserQuota()
+                    when {
+                        _ui.value.trashMode -> loadTrash()
+                        _ui.value.starredOnly -> loadStarred()
+                        _ui.value.searchQuery.isBlank() -> loadDirectory(_ui.value.currentFolderId)
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * Lightweight polling while signed in: quota + current listing, so files
+     * uploaded from the Agent app, web app, or another phone appear without
+     * restarting this app or manually refreshing.
+     */
+    private fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(20_000L)
+                if (!store.isSignedIn()) break
+                refreshUserQuota()
+                val s = _ui.value
+                if (!s.trashMode && !s.starredOnly && s.searchQuery.isBlank() && s.selectedFileIds.isEmpty()) {
+                    loadDirectory(s.currentFolderId)
+                }
+            }
+        }
+    }
+
+    private fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
     }
 
     fun clearMessages() {
@@ -146,6 +191,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                     serverOnline = true,
                 )
                 refreshAll()
+                startPolling()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(
                     busy = false,
@@ -213,6 +259,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                     feedbackMessage = "Paired as ${tokens.user.username}",
                 )
                 refreshAll()
+                startPolling()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(
                     busy = false,
@@ -228,6 +275,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 withContext(Dispatchers.IO) { factory.createApi().logout() }
             } catch (_: Exception) {
             }
+            stopPolling()
             store.clearSession()
             _ui.value = ClientUiState(isSignedIn = false, serverUrl = store.serverUrl)
         }
@@ -535,6 +583,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             }
             _ui.value = _ui.value.copy(selectedFileIds = emptySet(), feedbackMessage = "Moved ${ids.size} item(s) to trash.")
             loadDirectory(_ui.value.currentFolderId)
+            refreshUserQuota()
         }
     }
 
@@ -543,6 +592,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 withContext(Dispatchers.IO) { factory.createApi().restoreFile(file.id) }
                 loadTrash()
+                refreshUserQuota()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(errorMessage = "Restore failed: ${ex.message}")
             }
@@ -554,6 +604,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 withContext(Dispatchers.IO) { factory.createApi().deleteFolder(folder.id) }
                 loadDirectory(_ui.value.currentFolderId)
+                refreshUserQuota()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(errorMessage = "Delete folder failed: ${ex.message}")
             }

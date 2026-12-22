@@ -30,31 +30,34 @@ import com.pocketnode.core.ui.components.BadgeTone
 import com.pocketnode.core.ui.components.formatBytes
 import kotlin.math.roundToInt
 
-/** Agent-app-only design tokens (mirrors the User app spec palette). */
+/** Agent-app design tokens — Microsoft Fluent 2 Enterprise palette. */
 object AgentColors {
-    val Ink = Color(0xFF1E293B)
-    val Action = Color(0xFF2563EB)
-    val ActionSoft = Color(0xFFDBEAFE)
-    val Accent = Color(0xFF0EA5E9)
-    val AccentSoft = Color(0xFFE0F2FE)
-    val Background = Color(0xFFF8FAFC)
+    val Ink = Color(0xFF201F1E)
+    val Action = Color(0xFF0078D4)
+    val ActionDark = Color(0xFF005A9E)
+    val ActionSoft = Color(0xFFEFF6FC)
+    val ActionBorder = Color(0xFFC7E0F4)
+    val Accent = Color(0xFF038387)
+    val AccentSoft = Color(0xFFE6F4F4)
+    val Background = Color(0xFFF5F5F5)
     val Card = Color(0xFFFFFFFF)
-    val Border = Color(0xFFE2E8F0)
-    val SurfaceMuted = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFF64748B)
-    val TextMuted = Color(0xFF94A3B8)
-    val Danger = Color(0xFFDC2626)
-    val DangerBg = Color(0xFFFEF2F2)
-    val DangerBorder = Color(0xFFFECACA)
-    val Success = Color(0xFF15803D)
-    val SuccessBg = Color(0xFFDCFCE7)
-    val Warning = Color(0xFFB45309)
-    val WarningBg = Color(0xFFFEF3C7)
+    val Border = Color(0xFFE1DFDD)
+    val Divider = Color(0xFFEDEBE9)
+    val SurfaceMuted = Color(0xFFF3F2F1)
+    val TextSecondary = Color(0xFF605E5C)
+    val TextMuted = Color(0xFF8A8886)
+    val Danger = Color(0xFFC50F1F)
+    val DangerBg = Color(0xFFFDE7E9)
+    val DangerBorder = Color(0xFFF1BBBC)
+    val Success = Color(0xFF107C10)
+    val SuccessBg = Color(0xFFDFF6DD)
+    val Warning = Color(0xFF9D5D00)
+    val WarningBg = Color(0xFFFFF4CE)
 }
 
-val AgentCardShape = RoundedCornerShape(12.dp)
-val AgentControlShape = RoundedCornerShape(12.dp)
-val AgentChipShape = RoundedCornerShape(999.dp)
+val AgentCardShape = RoundedCornerShape(8.dp)
+val AgentControlShape = RoundedCornerShape(6.dp)
+val AgentChipShape = RoundedCornerShape(4.dp)
 
 /** Flat white card: 12dp radius, 1px border, 12dp padding. */
 @Composable

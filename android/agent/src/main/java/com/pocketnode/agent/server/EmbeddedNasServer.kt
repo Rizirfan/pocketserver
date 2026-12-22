@@ -319,6 +319,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             422 -> "Unprocessable Entity"; 500 -> "Internal Server Error"; else -> "OK"
         }
         val head = "HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\n" +
+            "Cache-Control: no-store\r\n" +
             "Content-Length: ${body.size}\r\nAccess-Control-Allow-Origin: *\r\n" +
             "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n" +
             "Access-Control-Allow-Headers: Authorization, Content-Type, Range\r\n" +
@@ -327,16 +328,17 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         socket.getOutputStream().apply { write(head.toByteArray(Charsets.ISO_8859_1)); write(body); flush() }
     }
 
-    private fun writeFileResponse(socket: Socket, req: Request, fileRow: NasStore.FileRow, inline: Boolean) {
+    private fun writeFileResponse(socket: Socket, req: Request, fileRow: NasStore.FileRow, inline: Boolean, username: String = "user") {
         val file = store.filePath(fileRow.relPath)
         if (!file.exists()) err(404, "FILE_NOT_FOUND", "Stored file is missing on disk")
-        streamDownload(socket, req, file, fileRow.mimeType, fileRow.name, inline, fileRow.sha256)
+        streamDownload(socket, req, file, fileRow.mimeType, fileRow.name, inline, fileRow.sha256, username)
         store.touchFileAccessed(fileRow.id)
     }
 
     /** Streams any file (NAS-managed or Agent root browsing) with Range support. */
     private fun streamDownload(
         socket: Socket, req: Request, file: File, mime: String, displayName: String, inline: Boolean, etag: String?,
+        username: String = "user",
     ) {
         val total = file.length()
         val range = req.header("range")
@@ -349,7 +351,16 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             "Access-Control-Expose-Headers: Content-Disposition, Content-Range, Accept-Ranges, ETag\r\n" +
             "Connection: close\r\n"
 
+        val trackId = LiveTransferTracker.start(
+            fileName = displayName,
+            direction = TransferDirection.DOWNLOAD,
+            totalBytes = total,
+            username = username,
+            clientIp = req.remoteIp,
+        )
+
         fun streamTo(out: OutputStream, start: Long, length: Long) {
+            var sent = 0L
             FileInputStream(file).use { input ->
                 var toSkip = start
                 while (toSkip > 0) { val s = input.skip(toSkip); if (s <= 0) break; toSkip -= s }
@@ -358,39 +369,49 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 while (remaining > 0) {
                     val n = input.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
                     if (n <= 0) break
-                    out.write(buf, 0, n); remaining -= n
+                    out.write(buf, 0, n)
+                    remaining -= n
+                    sent += n
+                    LiveTransferTracker.update(trackId, sent, length)
                 }
             }
         }
 
         val out = BufferedOutputStream(socket.getOutputStream())
-        if (range != null && range.startsWith("bytes=") && total > 0) {
-            val spec = range.removePrefix("bytes=").split(",")[0].trim()
-            val dash = spec.indexOf('-')
-            if (dash < 0) err(400, "INVALID_RANGE", "Malformed Range header")
-            val (startRaw, endRaw) = spec.substring(0, dash) to spec.substring(dash + 1)
-            var start: Long; var end: Long
-            if (startRaw.isEmpty()) {
-                val suffix = endRaw.toLongOrNull() ?: err(400, "INVALID_RANGE", "Malformed Range header")
-                start = maxOf(0L, total - suffix); end = total - 1
+        try {
+            if (range != null && range.startsWith("bytes=") && total > 0) {
+                val spec = range.removePrefix("bytes=").split(",")[0].trim()
+                val dash = spec.indexOf('-')
+                if (dash < 0) err(400, "INVALID_RANGE", "Malformed Range header")
+                val (startRaw, endRaw) = spec.substring(0, dash) to spec.substring(dash + 1)
+                var start: Long; var end: Long
+                if (startRaw.isEmpty()) {
+                    val suffix = endRaw.toLongOrNull() ?: err(400, "INVALID_RANGE", "Malformed Range header")
+                    start = maxOf(0L, total - suffix); end = total - 1
+                } else {
+                    start = startRaw.toLongOrNull() ?: err(400, "INVALID_RANGE", "Malformed Range header")
+                    end = if (endRaw.isEmpty()) total - 1 else endRaw.toLongOrNull() ?: (total - 1)
+                }
+                if (start < 0 || start >= total || end < start) err(416, "RANGE_NOT_SATISFIABLE", "Requested range not satisfiable")
+                end = minOf(end, total - 1)
+                val length = end - start + 1
+                val head = "HTTP/1.1 206 Partial Content\r\nContent-Type: $mime\r\n" +
+                    "Content-Length: $length\r\nContent-Range: bytes $start-$end/$total\r\n$common\r\n"
+                out.write(head.toByteArray(Charsets.ISO_8859_1))
+                streamTo(out, start, length)
+                out.flush()
+                LiveTransferTracker.finish(trackId, LiveTransferStatus.COMPLETED, length)
             } else {
-                start = startRaw.toLongOrNull() ?: err(400, "INVALID_RANGE", "Malformed Range header")
-                end = if (endRaw.isEmpty()) total - 1 else endRaw.toLongOrNull() ?: (total - 1)
+                val head = "HTTP/1.1 200 OK\r\nContent-Type: $mime\r\n" +
+                    "Content-Length: $total\r\n$common\r\n"
+                out.write(head.toByteArray(Charsets.ISO_8859_1))
+                streamTo(out, 0, total)
+                out.flush()
+                LiveTransferTracker.finish(trackId, LiveTransferStatus.COMPLETED, total)
             }
-            if (start < 0 || start >= total || end < start) err(416, "RANGE_NOT_SATISFIABLE", "Requested range not satisfiable")
-            end = minOf(end, total - 1)
-            val length = end - start + 1
-            val head = "HTTP/1.1 206 Partial Content\r\nContent-Type: $mime\r\n" +
-                "Content-Length: $length\r\nContent-Range: bytes $start-$end/$total\r\n$common\r\n"
-            out.write(head.toByteArray(Charsets.ISO_8859_1))
-            streamTo(out, start, length)
-            out.flush()
-        } else {
-            val head = "HTTP/1.1 200 OK\r\nContent-Type: $mime\r\n" +
-                "Content-Length: $total\r\n$common\r\n"
-            out.write(head.toByteArray(Charsets.ISO_8859_1))
-            streamTo(out, 0, total)
-            out.flush()
+        } catch (ex: Exception) {
+            LiveTransferTracker.finish(trackId, LiveTransferStatus.FAILED, errorMessage = ex.message)
+            throw ex
         }
     }
 
@@ -408,15 +429,19 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         }
 
     private fun userSummary(u: NasStore.UserRow): JsonObject = JsonObject().apply {
+        val usage = store.usageForUser(u.id)
         addProperty("id", u.id); addProperty("username", u.username); addProperty("display_name", u.displayName)
         add("email", jstr(u.email)); addProperty("role", u.role); add("is_active", jbool(u.isActive))
-        addProperty("quota_bytes", u.quotaBytes); addProperty("used_bytes", store.usedBytes(u.id))
+        addProperty("quota_bytes", u.quotaBytes); addProperty("used_bytes", usage.activeBytes)
+        addProperty("trash_bytes", usage.trashBytes)
     }
 
     private fun userDto(u: NasStore.UserRow): JsonObject = JsonObject().apply {
+        val usage = store.usageForUser(u.id)
         addProperty("id", u.id); addProperty("username", u.username); add("email", jstr(u.email))
         addProperty("display_name", u.displayName); addProperty("role", u.role); add("is_active", jbool(u.isActive))
-        addProperty("quota_bytes", u.quotaBytes); addProperty("used_bytes", store.usedBytes(u.id))
+        addProperty("quota_bytes", u.quotaBytes); addProperty("used_bytes", usage.activeBytes)
+        addProperty("trash_bytes", usage.trashBytes)
         addProperty("created_at", u.createdAt); addProperty("updated_at", u.updatedAt); add("last_login_at", jstr(u.lastLoginAt))
     }
 
@@ -484,22 +509,29 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             add("user", userSummary(user))
         }
 
-    private fun volumeDto(label: String, total: Long, free: Long, mounted: Boolean, path: String?): JsonObject =
+    private fun volumeDto(
+        label: String, total: Long, free: Long, mounted: Boolean, path: String?,
+        pocketnodeBytes: Long = 0L,
+    ): JsonObject =
         JsonObject().apply {
-            addProperty("id", if (label.contains("SD", true)) "sd" else "internal")
+            addProperty("id", if (label.contains("SD", true)) "sd_card" else "internal")
             addProperty("label", label); add("path", jstr(path))
             add("configured", jbool(mounted)); add("mounted", jbool(mounted)); add("writable", jbool(mounted))
             addProperty("total_bytes", total)
+            // Whole-device volume usage — NOT PocketNode's footprint (pocketnode_bytes below).
             addProperty("used_bytes", maxOf(0L, total - free)); addProperty("free_bytes", free)
             addProperty("used_percent", if (total > 0) ((total - free) * 10000 / total) / 100.0 else 0.0)
+            addProperty("pocketnode_bytes", pocketnodeBytes)
             add("low_storage", jbool(total > 0 && free < total * 0.05))
             add("error", if (mounted) jstr(null) else jstr("Not mounted"))
         }
 
     private fun volumesJson(): JsonArray {
         val arr = JsonArray()
+        // All embedded files live on the internal volume; SD is browse-only here.
+        val pocketnodeBytes = store.usageForAllUsers().values.sumOf { it.totalBytes }
         store.storageVolumes().forEach { (label, total, free) ->
-            arr.add(volumeDto(label, total, free, total > 0, store.storageRoot.absolutePath))
+            arr.add(volumeDto(label, total, free, total > 0, store.storageRoot.absolutePath, pocketnodeBytes))
         }
         val sdPath = store.getSetting("sd_card_path", "")
         if (sdPath.isNotBlank()) {
@@ -1046,11 +1078,23 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     ?: err(422, "VALIDATION_ERROR", "No file part in upload")
                 val folderId = parts.firstOrNull { it.name == "folder_id" }?.text?.takeIf { it.isNotBlank() && it != "null" }
                 val tmp = File.createTempFile("pn-upload-", ".part", store.tmpDir)
+                val trackId = LiveTransferTracker.start(
+                    fileName = filePart.filename!!,
+                    direction = TransferDirection.UPLOAD,
+                    totalBytes = filePart.data.size.toLong(),
+                    username = auth.user.username,
+                    clientIp = req.remoteIp,
+                )
                 try {
                     tmp.writeBytes(filePart.data)
+                    LiveTransferTracker.update(trackId, filePart.data.size.toLong(), filePart.data.size.toLong())
                     val row = storeUploadedFile(auth, tmp, filePart.filename!!, folderId, filePart.contentType)
+                    LiveTransferTracker.finish(trackId, LiveTransferStatus.COMPLETED, row.sizeBytes)
                     store.logAudit(auth.user.id, auth.device.id, "file.upload", "file", row.id, detail = row.name, ip = req.remoteIp)
                     writeJson(socket, 201, fileDto(row))
+                } catch (ex: Exception) {
+                    LiveTransferTracker.finish(trackId, LiveTransferStatus.FAILED, errorMessage = ex.message)
+                    throw ex
                 } finally { tmp.delete() }
             }
             rest == listOf("search") && req.method == "GET" -> {
@@ -1096,7 +1140,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 if (file.isTrashed && file.ownerId != auth.user.id && !isAdmin(auth.user)) err(404, "NOT_FOUND", "File not found")
                 if (!canReadFile(auth.user, file)) err(403, "FORBIDDEN", "No read access to this file")
                 val inline = req.q("inline") == "true"
-                writeFileResponse(socket, req, file, inline)
+                writeFileResponse(socket, req, file, inline, auth.user.username)
             }
             rest.size == 1 && req.method == "PATCH" -> {
                 val body = bodyJson(req)
@@ -1247,6 +1291,14 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     body.longOrNull("chunk_size") ?: (512L * 1024),
                     tmp.absolutePath, body.strOrNull("mime_type"), body.strOrNull("sha256_expected"),
                 )
+                LiveTransferTracker.start(
+                    fileName = filename,
+                    direction = TransferDirection.UPLOAD,
+                    totalBytes = total,
+                    username = auth.user.username,
+                    clientIp = req.remoteIp,
+                    id = row.id,
+                )
                 writeJson(socket, 201, transferDto(row))
             }
             rest.size == 2 && rest[1] == "chunk" && req.method == "PUT" -> {
@@ -1267,10 +1319,12 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                         }
                     }
                 }
+                val currentLen = tmp.length()
+                LiveTransferTracker.update(transfer.id, currentLen, transfer.totalBytes)
                 val updated = store.transferById(transfer.id)!!
                 writeJson(socket, 200, JsonObject().apply {
                     addProperty("transfer_id", transfer.id); addProperty("offset", offset)
-                    addProperty("transferred_bytes", tmp.length()); addProperty("status", updated.status)
+                    addProperty("transferred_bytes", currentLen); addProperty("status", updated.status)
                 })
             }
             rest.size == 2 && rest[1] == "pause" && req.method == "POST" -> {
@@ -1282,6 +1336,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val transfer = store.transferById(rest[0]) ?: err(404, "NOT_FOUND", "Transfer not found")
                 transfer.tmpPath?.let { runCatching { File(it).delete() } }
                 store.updateTransfer(transfer.id, "cancelled", null, "Cancelled by user")
+                LiveTransferTracker.finish(transfer.id, LiveTransferStatus.CANCELLED, errorMessage = "Cancelled by user")
                 writeJson(socket, 200, transferDto(store.transferById(rest[0])!!))
             }
             rest.size == 2 && rest[1] == "complete" && req.method == "POST" -> {
@@ -1296,10 +1351,12 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val expected = transfer.sha256Expected
                 if (!expected.isNullOrBlank() && !expected.equals(sha, true)) {
                     store.updateTransfer(transfer.id, "failed", null, "SHA-256 mismatch")
+                    LiveTransferTracker.finish(transfer.id, LiveTransferStatus.FAILED, errorMessage = "SHA-256 mismatch")
                     err(422, "VALIDATION_ERROR", "File integrity check failed (SHA-256 mismatch)")
                 }
                 val row = storeUploadedFile(auth, tmp, transfer.filename, transfer.folderId, transfer.mimeType)
                 store.updateTransfer(transfer.id, "completed", row.id, null)
+                LiveTransferTracker.finish(transfer.id, LiveTransferStatus.COMPLETED, row.sizeBytes)
                 tmp.delete()
                 store.logAudit(auth.user.id, auth.device.id, "file.upload", "file", row.id, detail = row.name, ip = req.remoteIp)
                 writeJson(socket, 200, fileDto(row))
@@ -1487,19 +1544,29 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 writeJson(socket, 200, json)
             }
             rest == listOf("storage") && req.method == "GET" -> {
+                // Heal sizes/ghost rows from files changed outside PocketNode,
+                // then report one grouped live-usage pass (same semantics as
+                // the Python backend: active vs trash vs total tracked).
+                store.reconcileFileSizes()
+                val usages = store.usageForAllUsers()
+                val empty = NasStore.Usage()
                 val usersArr = JsonArray()
                 store.listUsers().forEach { u ->
-                    val files = store.filesByOwner(u.id, trashed = false, starred = null)
+                    val usage = usages[u.id] ?: empty
                     usersArr.add(JsonObject().apply {
                         addProperty("user_id", u.id); addProperty("username", u.username)
-                        addProperty("display_name", u.displayName); addProperty("quota_bytes", u.quotaBytes)
-                        addProperty("used_bytes", files.sumOf { it.sizeBytes }); addProperty("file_count", files.size)
+                        addProperty("display_name", u.displayName); addProperty("role", u.role)
+                        addProperty("quota_bytes", u.quotaBytes)
+                        addProperty("used_bytes", usage.activeBytes); addProperty("file_count", usage.activeCount)
+                        addProperty("trash_bytes", usage.trashBytes); addProperty("trash_file_count", usage.trashCount)
                     })
                 }
-                val trashBytes = store.listUsers().sumOf { u -> store.filesByOwner(u.id, trashed = true, starred = null).sumOf { it.sizeBytes } }
+                val activeBytes = usages.values.sumOf { it.activeBytes }
+                val trashBytes = usages.values.sumOf { it.trashBytes }
                 writeJson(socket, 200, JsonObject().apply {
                     add("volumes", volumesJson()); add("users", usersArr)
-                    addProperty("total_tracked_bytes", store.listUsers().sumOf { store.usedBytes(it.id) })
+                    addProperty("active_bytes", activeBytes)
+                    addProperty("total_tracked_bytes", activeBytes + trashBytes)
                     addProperty("trash_bytes", trashBytes)
                 })
             }

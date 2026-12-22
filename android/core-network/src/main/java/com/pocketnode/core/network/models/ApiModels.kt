@@ -43,6 +43,7 @@ data class UserSummaryDto(
     @SerializedName("is_active") val isActive: Boolean,
     @SerializedName("quota_bytes") val quotaBytes: Long,
     @SerializedName("used_bytes") val usedBytes: Long,
+    @SerializedName("trash_bytes") val trashBytes: Long = 0L,
 )
 
 data class TokenResponseDto(
@@ -107,6 +108,7 @@ data class UserDto(
     @SerializedName("is_active") val isActive: Boolean,
     @SerializedName("quota_bytes") val quotaBytes: Long,
     @SerializedName("used_bytes") val usedBytes: Long,
+    @SerializedName("trash_bytes") val trashBytes: Long = 0L,
     @SerializedName("created_at") val createdAt: String,
     @SerializedName("updated_at") val updatedAt: String,
     @SerializedName("last_login_at") val lastLoginAt: String?,
@@ -279,7 +281,8 @@ data class VolumeStatusDto(
     @SerializedName("free_bytes") val freeBytes: Long,
     @SerializedName("used_percent") val usedPercent: Double,
     @SerializedName("low_storage") val lowStorage: Boolean,
-    val error: String?,
+    @SerializedName("pocketnode_bytes") val pocketnodeBytes: Long = 0L,
+    val error: String? = null,
 )
 
 data class UserStorageUsageDto(
@@ -290,11 +293,14 @@ data class UserStorageUsageDto(
     @SerializedName("quota_bytes") val quotaBytes: Long,
     @SerializedName("used_bytes") val usedBytes: Long,
     @SerializedName("file_count") val fileCount: Int,
+    @SerializedName("trash_bytes") val trashBytes: Long = 0L,
+    @SerializedName("trash_file_count") val trashFileCount: Int = 0,
 )
 
 data class StorageStatsDto(
     val volumes: List<VolumeStatusDto>,
     val users: List<UserStorageUsageDto>,
+    @SerializedName("active_bytes") val activeBytes: Long = 0L,
     @SerializedName("total_tracked_bytes") val totalTrackedBytes: Long,
     @SerializedName("trash_bytes") val trashBytes: Long,
 )

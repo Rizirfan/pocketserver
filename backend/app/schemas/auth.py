@@ -42,6 +42,8 @@ class UserSummary(BaseModel):
     is_active: bool
     quota_bytes: int
     used_bytes: int
+    # Bytes held in trash: on disk, but not counted against quota.
+    trash_bytes: int = 0
 
     model_config = {"from_attributes": True}
 

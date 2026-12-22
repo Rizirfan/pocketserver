@@ -35,6 +35,7 @@ import type {
   LocalTransfer,
   SessionItem,
   ShareItem,
+  StorageStats,
 } from "./types";
 
 type NavTab = "dashboard" | "files" | "shared" | "transfers" | "profile";
@@ -130,6 +131,7 @@ export function App() {
   const [sharedWithMe, setSharedWithMe] = useState<ShareItem[]>([]);
   const [sharedByMe, setSharedByMe] = useState<ShareItem[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
   const [transfers, setTransfers] = useState<LocalTransfer[]>([]);
 
   const [viewMode, setViewMode] = useState<"all" | "starred" | "trash">("all");
@@ -189,6 +191,10 @@ export function App() {
       ]);
       setHealth(h);
       setSession((prev) => (prev ? { ...prev, user: me } : prev));
+      if (me.role === "owner" || me.role === "admin") {
+        const stats = await client.adminStorage().catch(() => null);
+        if (stats) setStorageStats(stats);
+      }
       setRecentFiles(rec);
       setSharedWithMe(swm);
       setSharedByMe(sbm);
@@ -210,6 +216,36 @@ export function App() {
       void refreshDirectory(folderId, viewMode);
     }
   }, [folderId, viewMode, sortBy, sortOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Poll while signed in so uploads made from the Agent/Client apps (or a
+  // second browser) appear here — files, quota and server storage alike —
+  // without reloading the page. Skipped while searching or hidden.
+  const pollRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    pollRef.current = async () => {
+      if (!loadSession() || document.visibilityState !== "visible") return;
+      try {
+        const me = await client.me();
+        setSession((prev) => (prev ? { ...prev, user: me } : prev));
+        if (me.role === "owner" || me.role === "admin") {
+          const stats = await client.adminStorage().catch(() => null);
+          if (stats) setStorageStats(stats);
+        }
+      } catch {
+        return;
+      }
+      if (!searchQuery.trim()) {
+        await refreshDirectory();
+      }
+    };
+  });
+  useEffect(() => {
+    if (!session) return;
+    const id = setInterval(() => {
+      void pollRef.current();
+    }, 15000);
+    return () => clearInterval(id);
+  }, [session?.accessToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -263,6 +299,9 @@ export function App() {
             t.id === localId ? { ...t, transferredBytes: t.totalBytes, status: "completed" } : t,
           ),
         );
+        // Reflect this file (and the new usage) immediately instead of
+        // waiting for every remaining file in the batch to finish.
+        await refreshAll();
       } catch (err) {
         const cancelled = ctrl.signal.aborted;
         setTransfers((prev) =>
@@ -503,6 +542,7 @@ export function App() {
           <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
             {formatBytes(session.user.used_bytes)}
             {session.user.quota_bytes > 0 ? ` / ${formatBytes(session.user.quota_bytes)}` : " used"}
+            {(session.user.trash_bytes ?? 0) > 0 ? ` • ${formatBytes(session.user.trash_bytes ?? 0)} trash` : ""}
           </div>
         </div>
       </aside>
@@ -589,8 +629,39 @@ export function App() {
                 <div className="muted">
                   Used {formatBytes(session.user.used_bytes)}
                   {session.user.quota_bytes > 0 ? ` of ${formatBytes(session.user.quota_bytes)}` : " (unlimited quota)"}
+                  {(session.user.trash_bytes ?? 0) > 0
+                    ? ` • ${formatBytes(session.user.trash_bytes ?? 0)} in trash (not counted against quota)`
+                    : ""}
                   {health ? ` • SD Card: ${health.sd_card_mounted ? "Mounted" : "Offline"}` : ""}
                 </div>
+                {storageStats && (
+                  <div style={{ marginTop: 10 }}>
+                    <div className="muted" style={{ marginBottom: 4 }}>
+                      PocketNode files on server: {formatBytes(storageStats.active_bytes)} active
+                      {storageStats.trash_bytes > 0 ? ` • ${formatBytes(storageStats.trash_bytes)} trash` : ""}
+                      {" "}• {formatBytes(storageStats.total_tracked_bytes)} total tracked
+                    </div>
+                    {storageStats.volumes
+                      .filter((v) => v.mounted)
+                      .map((v) => (
+                        <div className="muted" key={v.id} style={{ fontSize: 12 }}>
+                          {v.label} (device): {formatBytes(v.used_bytes)} / {formatBytes(v.total_bytes)} used
+                          {" "}• {formatBytes(v.free_bytes)} free
+                          {" "}• PocketNode files: {formatBytes(v.pocketnode_bytes ?? 0)}
+                        </div>
+                      ))}
+                    <button
+                      className="btn"
+                      style={{ marginTop: 6 }}
+                      onClick={async () => {
+                        const stats = await client.adminStorage().catch(() => null);
+                        if (stats) setStorageStats(stats);
+                      }}
+                    >
+                      Refresh storage
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="panel">
