@@ -104,74 +104,38 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
         containerColor = ClientColors.Background,
         snackbarHost = { PocketSnackbarHost(snackbarHostState) },
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = ClientColors.Background,
-                        scrolledContainerColor = ClientColors.Background,
-                        titleContentColor = ClientColors.Ink,
-                    ),
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_nas_user),
-                                contentDescription = "PocketNode",
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ClientColors.Card)
+                    .statusBarsPadding(),
+            ) {
+                if (showTransfersScreen) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = ClientColors.Card,
+                            scrolledContainerColor = ClientColors.Card,
+                            titleContentColor = ClientColors.Ink,
+                        ),
+                        title = {
                             Column {
-                                Text(
-                                    if (showTransfersScreen) "Transfers" else "PocketNode",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ClientColors.Ink,
-                                )
-                                Text(
-                                    if (showTransfersScreen) "Uploads & downloads"
-                                    else if (state.serverOnline) "Private cloud · Connected" else "Private cloud · Offline",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ClientColors.TextSecondary,
-                                )
+                                Text("Transfers", style = MaterialTheme.typography.titleMedium, color = ClientColors.Ink)
+                                Text("Uploads & downloads", style = MaterialTheme.typography.labelSmall, color = ClientColors.TextSecondary)
                             }
-                        }
-                    },
-                    actions = {
-                        if (showTransfersScreen) {
+                        },
+                        actions = {
                             TextButton(onClick = { showTransfersScreen = false }) {
                                 Text("Close", color = ClientColors.Action, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                             }
-                        } else {
-                            if (currentTab == ClientTab.PROFILE) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(ClientColors.Border),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        (state.user?.username?.firstOrNull()?.uppercase() ?: "P"),
-                                        color = ClientColors.Ink,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                    )
-                                }
-                                Spacer(Modifier.width(4.dp))
-                            }
-                            IconButton(onClick = { showTransfersScreen = true }) {
-                                Icon(Icons.Outlined.SwapVert, contentDescription = "Transfers", tint = ClientColors.Ink)
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
                 if (!state.serverOnline) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(ClientColors.WarningBg)
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -182,7 +146,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Offline (Local Sync Only)",
+                            "Offline — showing local synced data",
                             style = MaterialTheme.typography.labelMedium,
                             color = ClientColors.Warning,
                         )
@@ -210,27 +174,25 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(ClientControlShape)
-                                .background(if (selected) ClientColors.ActionSoft else Color.Transparent)
                                 .clickable { showTransfersScreen = false; currentTab = tab }
-                                .padding(vertical = 6.dp, horizontal = 2.dp),
+                                .padding(bottom = 6.dp, start = 2.dp, end = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(if (selected) 20.dp else 0.dp)
-                                    .height(2.dp)
-                                    .clip(RoundedCornerShape(999.dp))
+                                    .width(if (selected) 32.dp else 0.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
                                     .background(if (selected) ClientColors.Action else Color.Transparent),
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(6.dp))
                             Icon(
                                 if (selected) tab.filledIcon else tab.icon,
                                 contentDescription = tab.label,
                                 tint = fg,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(21.dp),
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 tab.label,
                                 fontSize = 10.sp,
@@ -277,6 +239,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         onOpenTransfers = { showTransfersScreen = true },
                         onRefresh = vm::refreshAll,
                         onAddDevice = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+                        onUploadFiles = { multiFilePicker.launch(arrayOf("*/*")) },
                     )
                     ClientTab.FILES -> FilesScreen(
                         state = state,

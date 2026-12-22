@@ -2,25 +2,15 @@ package com.pocketnode.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,86 +18,90 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pocketnode.core.ui.components.BadgeTone
 import com.pocketnode.core.ui.components.formatBytes
 import kotlin.math.roundToInt
 
-/** User-app design tokens — Microsoft Fluent 2 / OneDrive Enterprise palette. */
+/** Enterprise Cloud design tokens matching the redesigned 5-screen Client UI. */
 object ClientColors {
-    val Ink = Color(0xFF201F1E)
-    val Action = Color(0xFF0078D4)
-    val ActionDark = Color(0xFF005A9E)
-    val ActionSoft = Color(0xFFEFF6FC)
-    val ActionBorder = Color(0xFFC7E0F4)
-    val Accent = Color(0xFF038387)
-    val AccentSoft = Color(0xFFE6F4F4)
-    val Background = Color(0xFFF5F5F5)
+    val Ink = Color(0xFF111827)
+    val Action = Color(0xFF2557D6)
+    val ActionDark = Color(0xFF1D44B8)
+    val ActionSoft = Color(0xFFEEF3FD)
+    val ActionBorder = Color(0xFFD6E2FA)
+    val Accent = Color(0xFF0E8A7E)
+    val AccentSoft = Color(0xFFE6F6F4)
+    val Purple = Color(0xFF7C3AED)
+    val PurpleSoft = Color(0xFFF3EEFF)
+    val Amber = Color(0xFFD97706)
+    val AmberSoft = Color(0xFFFEF3C7)
+    val PdfRed = Color(0xFFD9383A)
+    val PdfRedSoft = Color(0xFFFDECEC)
+    val ExcelGreen = Color(0xFF15803D)
+    val ExcelGreenSoft = Color(0xFFE7F6EC)
+    val PptOrange = Color(0xFFEA580C)
+    val PptOrangeSoft = Color(0xFFFFF0E6)
+    val Background = Color(0xFFF7F9FC)
     val Card = Color(0xFFFFFFFF)
-    val Border = Color(0xFFE1DFDD)
-    val Divider = Color(0xFFEDEBE9)
-    val SurfaceMuted = Color(0xFFF3F2F1)
-    val TextSecondary = Color(0xFF605E5C)
-    val TextMuted = Color(0xFF8A8886)
-    val Danger = Color(0xFFC50F1F)
-    val DangerBg = Color(0xFFFDE7E9)
-    val DangerBorder = Color(0xFFF1BBBC)
-    val Success = Color(0xFF107C10)
-    val SuccessBg = Color(0xFFDFF6DD)
-    val Warning = Color(0xFF9D5D00)
-    val WarningBg = Color(0xFFFFF4CE)
+    val Border = Color(0xFFE5E9F0)
+    val Divider = Color(0xFFEEF1F5)
+    val SurfaceMuted = Color(0xFFF1F4F9)
+    val TextSecondary = Color(0xFF64748B)
+    val TextMuted = Color(0xFF94A3B8)
+    val Danger = Color(0xFFDC2626)
+    val DangerBg = Color(0xFFFEF2F2)
+    val DangerBorder = Color(0xFFFECACA)
+    val Success = Color(0xFF15803D)
+    val SuccessBg = Color(0xFFDCFCE7)
+    val Warning = Color(0xFFB45309)
+    val WarningBg = Color(0xFFFEF3C7)
 }
 
-val ClientCardShape = RoundedCornerShape(10.dp)
-val ClientControlShape = RoundedCornerShape(6.dp)
-val ClientChipShape = RoundedCornerShape(4.dp)
+val ClientCardShape = RoundedCornerShape(12.dp)
+val ClientControlShape = RoundedCornerShape(8.dp)
+val ClientChipShape = RoundedCornerShape(6.dp)
 
-/** Modern elevated Fluent 2 surface card with subtle ambient shadow and hairline border. */
+val ClientCanvasBrush: Brush = Brush.verticalGradient(
+    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFC), Color(0xFFF4F6FA)),
+)
+
+val ClientHeroBrush: Brush = Brush.linearGradient(
+    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF5F8FE)),
+)
+
+/** Clean enterprise white card with subtle shadow and hairline border. */
 @Composable
 fun ClientPanel(
     modifier: Modifier = Modifier,
+    padding: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 3.dp,
+                elevation = 2.dp,
                 shape = ClientCardShape,
-                ambientColor = Color(0x140F172A),
-                spotColor = Color(0x140F172A),
+                ambientColor = Color(0x0D0F172A),
+                spotColor = Color(0x0D0F172A),
             )
             .clip(ClientCardShape)
             .background(ClientColors.Card)
             .border(1.dp, ClientColors.Border, ClientCardShape)
-            .padding(14.dp),
+            .padding(padding),
         content = content,
     )
 }
 
-/** Soft layered Fluent canvas gradient giving cards natural visual depth. */
-val ClientCanvasBrush: Brush = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFEDF2F9),
-        Color(0xFFF4F6FA),
-        Color(0xFFF8F9FB),
-    ),
-)
-
-/** Subtle blue-to-white hero card gradient for the workspace summary. */
-val ClientHeroBrush: Brush = Brush.linearGradient(
-    colors = listOf(
-        Color(0xFFFFFFFF),
-        Color(0xFFF3F8FE),
-        Color(0xFFE8F2FC),
-    ),
-)
-
-/** Static status text badge — soft tint, no dot. */
+/** Static status/permission chip — crisp soft tint. */
 @Composable
 fun ClientBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
     val (bg, fg) = when (tone) {
@@ -121,18 +115,253 @@ fun ClientBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(ClientChipShape)
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 7.dp, vertical = 2.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
             color = fg,
             maxLines = 1,
         )
     }
 }
 
-/** Centered empty state: subtle slate icon tile, title, helper, optional 48dp CTA. */
+/** Clean rounded search bar matching the mockup. */
+@Composable
+fun ClientSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    trailingIcon: ImageVector? = null,
+    onTrailingClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .clip(ClientControlShape)
+            .background(ClientColors.SurfaceMuted)
+            .border(1.dp, ClientColors.Border, ClientControlShape)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Search, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        if (readOnly) {
+            Text(
+                text = value.ifEmpty { placeholder },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (value.isEmpty()) ClientColors.TextMuted else ClientColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = ClientColors.Ink),
+                cursorBrush = SolidColor(ClientColors.Action),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) {
+                        Text(
+                            placeholder,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ClientColors.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                },
+            )
+        }
+        if (value.isNotEmpty() && !readOnly) {
+            Icon(
+                Icons.Outlined.Close,
+                contentDescription = "Clear",
+                tint = ClientColors.TextMuted,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable { onValueChange("") },
+            )
+            if (trailingIcon != null) Spacer(Modifier.width(6.dp))
+        }
+        if (trailingIcon != null && onTrailingClick != null) {
+            Icon(
+                trailingIcon,
+                contentDescription = "Options",
+                tint = ClientColors.TextSecondary,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable { onTrailingClick() },
+            )
+        } else if (trailingIcon != null) {
+            Icon(trailingIcon, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Multi-color segmented storage pool bar with legend dots matching the mockup. */
+@Composable
+fun ClientSegmentedStorageBar(
+    usedBytes: Long,
+    totalBytes: Long,
+    modifier: Modifier = Modifier,
+) {
+    val ratio = if (totalBytes > 0L) (usedBytes.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+    val seg1 = (ratio * 0.44f).coerceAtLeast(if (usedBytes > 0) 0.04f else 0f)
+    val seg2 = (ratio * 0.28f)
+    val seg3 = (ratio * 0.16f)
+    val seg4 = (ratio * 0.12f)
+    val pct = (ratio * 1000f).roundToInt() / 10f
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    formatBytes(usedBytes),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = ClientColors.Ink,
+                )
+                if (totalBytes > 0L) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "of ${formatBytes(totalBytes)} used",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ClientColors.TextSecondary,
+                    )
+                }
+            }
+            if (totalBytes > 0L) {
+                Text(
+                    "($pct%)",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = ClientColors.TextSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFFE9EDF3)),
+        ) {
+            if (seg1 > 0f) Box(Modifier.fillMaxHeight().weight(seg1).background(Color(0xFF2557D6)))
+            if (seg2 > 0f) Box(Modifier.fillMaxHeight().weight(seg2).background(Color(0xFF3B82F6)))
+            if (seg3 > 0f) Box(Modifier.fillMaxHeight().weight(seg3).background(Color(0xFF0E8A7E)))
+            if (seg4 > 0f) Box(Modifier.fillMaxHeight().weight(seg4).background(Color(0xFFF59E0B)))
+            val rest = (1f - (seg1 + seg2 + seg3 + seg4)).coerceAtLeast(0f)
+            if (rest > 0f) Box(Modifier.fillMaxHeight().weight(rest))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LegendDot("Photos", Color(0xFF2557D6))
+            LegendDot("Documents", Color(0xFF3B82F6))
+            LegendDot("Media", Color(0xFF0E8A7E))
+            LegendDot("Archive", Color(0xFFF59E0B))
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+        Text(label, fontSize = 10.sp, color = ClientColors.TextSecondary, maxLines = 1)
+    }
+}
+
+/** Crisp colored file-type badge icon matching the mockup (PDF red, DOC blue, XLS green, etc.). */
+@Composable
+fun ClientFileTypeBadge(
+    mimeType: String,
+    fileName: String,
+    size: Dp = 36.dp,
+    modifier: Modifier = Modifier,
+) {
+    val m = mimeType.lowercase()
+    val n = fileName.lowercase()
+    val (bg, fg, label, icon) = when {
+        n.endsWith(".pdf") || m.contains("pdf") ->
+            Quad(ClientColors.PdfRed, Color.White, "PDF", null)
+        n.endsWith(".doc") || n.endsWith(".docx") || m.contains("word") ->
+            Quad(ClientColors.Action, Color.White, "W", null)
+        n.endsWith(".xls") || n.endsWith(".xlsx") || n.endsWith(".csv") || m.contains("sheet") || m.contains("excel") ->
+            Quad(ClientColors.ExcelGreen, Color.White, "X", null)
+        n.endsWith(".ppt") || n.endsWith(".pptx") || m.contains("presentation") ->
+            Quad(ClientColors.PptOrange, Color.White, "P", null)
+        n.endsWith(".zip") || n.endsWith(".rar") || n.endsWith(".7z") || n.endsWith(".tar") || m.contains("zip") ->
+            Quad(Color(0xFFF59E0B), Color.White, "ZIP", null)
+        m.startsWith("image/") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp") ->
+            Quad(ClientColors.ActionSoft, ClientColors.Action, null, Icons.Outlined.Image)
+        m.startsWith("video/") || n.endsWith(".mp4") || n.endsWith(".mkv") || n.endsWith(".mov") ->
+            Quad(ClientColors.PurpleSoft, ClientColors.Purple, null, Icons.Outlined.VideoLibrary)
+        m.startsWith("audio/") || n.endsWith(".mp3") || n.endsWith(".wav") || n.endsWith(".flac") ->
+            Quad(ClientColors.PptOrangeSoft, ClientColors.PptOrange, null, Icons.Outlined.AudioFile)
+        n.endsWith(".fig") ->
+            Quad(ClientColors.PurpleSoft, ClientColors.Purple, "FIG", null)
+        else ->
+            Quad(ClientColors.SurfaceMuted, ClientColors.TextSecondary, null, Icons.Outlined.Description)
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(size * 0.54f))
+        } else if (label != null) {
+            Text(
+                text = label,
+                color = fg,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = if (label.length >= 3) 9.sp else 13.sp,
+                letterSpacing = (-0.2).sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+/** Filled royal-blue folder icon matching the mockup's crisp folder style. */
+@Composable
+fun ClientBlueFolderIcon(
+    size: Dp = 36.dp,
+    tint: Color = ClientColors.Action,
+    modifier: Modifier = Modifier,
+) {
+    Icon(
+        imageVector = Icons.Filled.Folder,
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier.size(size),
+    )
+}
+
+/** Centered empty state. */
 @Composable
 fun ClientEmptyState(
     icon: ImageVector,
@@ -146,21 +375,21 @@ fun ClientEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 20.dp),
+            .padding(horizontal = 16.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(ClientCardShape)
-                .background(ClientColors.SurfaceMuted),
+                .size(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(ClientColors.ActionSoft),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = ClientColors.TextMuted, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = ClientColors.Action, modifier = Modifier.size(24.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, color = ClientColors.Ink, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ClientColors.Ink, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
         Text(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -168,7 +397,7 @@ fun ClientEmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             if (primaryAction) {
                 Button(
                     onClick = onAction,
@@ -183,37 +412,38 @@ fun ClientEmptyState(
                     onClick = onAction,
                     shape = ClientControlShape,
                     colors = clientOutlinedButtonColors(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ClientColors.Border),
                     modifier = Modifier.height(40.dp),
                 ) {
-                    Text(actionLabel, fontWeight = FontWeight.SemiBold)
+                    Text(actionLabel, color = ClientColors.Ink, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
 }
 
-/** Slim progress bar without Material3's end stop-dot (which looked like a stray dot at 0%). */
+/** Slim progress bar. */
 @Composable
 fun ClientSlimBar(progress: Float, modifier: Modifier = Modifier, color: Color = ClientColors.Action) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(4.dp)
-            .clip(ClientChipShape)
-            .background(ClientColors.Border),
+            .height(5.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xFFE9EDF3)),
     ) {
         if (progress > 0f) {
             Box(
                 Modifier
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .height(4.dp)
+                    .height(5.dp)
                     .background(color),
             )
         }
     }
 }
 
-/** Slim storage/cache usage bar (4dp track). */
+/** Slim storage usage bar. */
 @Composable
 fun ClientStorageBar(label: String, usedBytes: Long, totalBytes: Long, modifier: Modifier = Modifier) {
     val ratio = if (totalBytes > 0) (usedBytes.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
@@ -233,18 +463,18 @@ fun ClientStorageBar(label: String, usedBytes: Long, totalBytes: Long, modifier:
     }
 }
 
-/** Small identity icon tile (accent sky by default, slate for documents). */
+/** Small tinted icon tile. */
 @Composable
 fun ClientIconTile(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    tint: Color = ClientColors.Accent,
-    backgroundColor: Color = ClientColors.AccentSoft,
-    size: androidx.compose.ui.unit.Dp = 34.dp,
-    iconSize: androidx.compose.ui.unit.Dp = 17.dp,
+    tint: Color = ClientColors.Action,
+    backgroundColor: Color = ClientColors.ActionSoft,
+    size: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
 ) {
     Box(
-        modifier = modifier.size(size).clip(RoundedCornerShape(10.dp)).background(backgroundColor),
+        modifier = modifier.size(size).clip(RoundedCornerShape(8.dp)).background(backgroundColor),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
@@ -266,7 +496,7 @@ fun clientOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
 )
 
 @Composable
-fun clientTextFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+fun clientTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = ClientColors.Card,
     unfocusedContainerColor = ClientColors.Card,
     focusedBorderColor = ClientColors.Action,
@@ -280,7 +510,7 @@ fun clientTextFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaul
 fun ClientPageTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp),
         color = ClientColors.Ink,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
