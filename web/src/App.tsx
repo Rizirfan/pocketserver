@@ -115,6 +115,7 @@ export function App() {
   const [serverUrl, setServerUrl] = useState<string>(() => session?.serverUrl || defaultServerUrl());
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [qrPayload, setQrPayload] = useState("");
   const [qrMode, setQrMode] = useState(false);
   const [qrScanning, setQrScanning] = useState(false);
@@ -146,6 +147,8 @@ export function App() {
   const [cardMenuId, setCardMenuId] = useState<string | null>(null);
 
   const [currentPwd, setCurrentPwd] = useState("");
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
   const [newPwd, setNewPwd] = useState("");
   const [pwdMessage, setPwdMessage] = useState<string | null>(null);
 
@@ -449,14 +452,25 @@ export function App() {
                   placeholder="Username"
                   required
                 />
-                <input
-                  className="input"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  required
-                />
+                <div style={{ position: "relative" }}>
+                  <input
+                    className="input"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                    required
+                    style={{ paddingRight: 64 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setShowPassword((v) => !v)}
+                    style={{ position: "absolute", right: 6, top: 6, padding: "4px 8px", fontSize: 12 }}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </>
             ) : (
               <>
@@ -538,6 +552,12 @@ export function App() {
           </div>
           <div className="progress-track">
             <div className="progress-fill" style={{ width: `${quotaPct}%` }} />
+          </div>
+          <div className="storage-legend">
+            <span><i className="storage-dot" style={{ background: "#2557d6" }} />Photos</span>
+            <span><i className="storage-dot" style={{ background: "#3b82f6" }} />Docs</span>
+            <span><i className="storage-dot" style={{ background: "#0e8a7e" }} />Media</span>
+            <span><i className="storage-dot" style={{ background: "#f59e0b" }} />Archive</span>
           </div>
           <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
             {formatBytes(session.user.used_bytes)}
@@ -1170,23 +1190,35 @@ export function App() {
                     }
                   }}
                 >
-                  <input
-                    className="input"
-                    type="password"
-                    value={currentPwd}
-                    onChange={(e) => setCurrentPwd(e.target.value)}
-                    placeholder="Current password"
-                    required
-                  />
-                  <input
-                    className="input"
-                    type="password"
-                    minLength={8}
-                    value={newPwd}
-                    onChange={(e) => setNewPwd(e.target.value)}
-                    placeholder="New password (min 8 chars)"
-                    required
-                  />
+                  <div style={{ position: "relative" }}>
+                    <input
+                      className="input"
+                      type={showCurrentPwd ? "text" : "password"}
+                      value={currentPwd}
+                      onChange={(e) => setCurrentPwd(e.target.value)}
+                      placeholder="Current password"
+                      required
+                      style={{ paddingRight: 64 }}
+                    />
+                    <button type="button" className="btn" onClick={() => setShowCurrentPwd((v) => !v)} style={{ position: "absolute", right: 6, top: 6, padding: "4px 8px", fontSize: 12 }}>
+                      {showCurrentPwd ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                  <div style={{ position: "relative" }}>
+                    <input
+                      className="input"
+                      type={showNewPwd ? "text" : "password"}
+                      minLength={8}
+                      value={newPwd}
+                      onChange={(e) => setNewPwd(e.target.value)}
+                      placeholder="New password (min 8 chars)"
+                      required
+                      style={{ paddingRight: 64 }}
+                    />
+                    <button type="button" className="btn" onClick={() => setShowNewPwd((v) => !v)} style={{ position: "absolute", right: 6, top: 6, padding: "4px 8px", fontSize: 12 }}>
+                      {showNewPwd ? "Hide" : "Show"}
+                    </button>
+                  </div>
                   <button className="btn btn-primary" type="submit">
                     Update Password
                   </button>

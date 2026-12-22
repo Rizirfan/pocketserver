@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pocketnode.core.ui.components.FlatPanel
 import com.pocketnode.core.ui.theme.PocketColors
@@ -46,6 +47,7 @@ fun ClientAuthScreen(
     var serverInput by remember(state.serverUrl) { mutableStateOf(state.serverUrl) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var qrPayload by remember { mutableStateOf("") }
     var useQrMode by remember { mutableStateOf(state.serverUrl.isBlank()) }
     var showScanner by remember { mutableStateOf(false) }
@@ -181,7 +183,12 @@ fun ClientAuthScreen(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { showPassword = !showPassword }) {
+                            Text(if (showPassword) "Hide" else "Show")
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,

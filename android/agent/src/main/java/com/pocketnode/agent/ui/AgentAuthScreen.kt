@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.core.ui.components.BadgeTone
@@ -40,6 +41,7 @@ fun AgentAuthScreen(
     }
     var displayName by remember { mutableStateOf("NAS Owner") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -218,7 +220,8 @@ fun AgentAuthScreen(
                     autoCorrectEnabled = false,
                     keyboardType = KeyboardType.Password,
                 ),
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show") } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

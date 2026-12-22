@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1620,6 +1621,8 @@ fun ProfileScreen(
 ) {
     var currentPwd by remember { mutableStateOf("") }
     var newPwd by remember { mutableStateOf("") }
+    var showCurrentPwd by remember { mutableStateOf(false) }
+    var showNewPwd by remember { mutableStateOf(false) }
     var showPasswordSection by remember { mutableStateOf(false) }
     var showDevicesSection by remember { mutableStateOf(false) }
     var showNotificationsSection by remember { mutableStateOf(false) }
@@ -1722,7 +1725,8 @@ fun ProfileScreen(
                         value = currentPwd,
                         onValueChange = { currentPwd = it },
                         label = { Text("Current Password") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showCurrentPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { TextButton(onClick = { showCurrentPwd = !showCurrentPwd }) { Text(if (showCurrentPwd) "Hide" else "Show") } },
                         singleLine = true,
                         shape = ClientControlShape,
                         colors = clientTextFieldColors(),
@@ -1732,7 +1736,8 @@ fun ProfileScreen(
                         value = newPwd,
                         onValueChange = { newPwd = it },
                         label = { Text("New Password (min. 8 chars)") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showNewPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { TextButton(onClick = { showNewPwd = !showNewPwd }) { Text(if (showNewPwd) "Hide" else "Show") } },
                         singleLine = true,
                         shape = ClientControlShape,
                         colors = clientTextFieldColors(),

@@ -1,10 +1,16 @@
 package com.pocketnode.agent.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,14 +21,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pocketnode.agent.server.LiveTransferTracker
+import com.pocketnode.agent.widget.PocketNodeMediumWidgetProvider
+import com.pocketnode.agent.widget.PocketNodeSmallWidgetProvider
+import com.pocketnode.agent.widget.PocketNodeWidgetUpdater
 import com.pocketnode.core.network.models.UserDto
 import com.pocketnode.core.ui.components.*
 
-private enum class MoreSection { MENU, USERS, DEVICES_AUDIT, SETTINGS }
+private enum class MoreSection { MENU, USERS, DEVICES_AUDIT, SETTINGS, WIDGETS }
 
 @Composable
 fun MoreScreen(
@@ -63,6 +77,10 @@ fun MoreScreen(
             onBack = { section = MoreSection.MENU },
             onSaveSetting = onSaveSetting,
         )
+        MoreSection.WIDGETS -> WidgetsGalleryScreen(
+            state = state,
+            onBack = { section = MoreSection.MENU },
+        )
     }
 }
 
@@ -75,74 +93,119 @@ private fun MoreMenu(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(AgentCanvasBrush)
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AgentPageHeader("Administration")
+        AgentPageHeader("Agent Settings")
 
-        AgentPanel {
-            MetricRow("Signed In", "${state.currentUsername} (${state.currentRole})")
-            HairlineDivider()
-            MetricRow("Endpoint", state.serverUrl)
+        // Server/Admin identity card matching mockup
+        AgentPanel(padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AgentIconTile(
+                    icon = Icons.Outlined.AdminPanelSettings,
+                    tint = androidx.compose.ui.graphics.Color.White,
+                    backgroundColor = AgentColors.Action,
+                    size = 42.dp,
+                    iconSize = 22.dp,
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        state.currentUsername.ifBlank { "Owner" }.replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = AgentColors.Ink,
+                    )
+                    Text(
+                        "${state.currentRole.replaceFirstChar { it.uppercase() }} · ${state.serverUrl}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AgentColors.TextSecondary,
+                    )
+                }
+                AgentStatusDotBadge(label = if (state.serverReachable) "Online" else "Offline", online = state.serverReachable)
+            }
         }
 
-        AgentPanel {
+        // Grouped settings menu matching mockup
+        AgentPanel(padding = 0.dp) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onNavigate(MoreSection.USERS) }
-                    .padding(vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AgentIconTile(icon = Icons.Outlined.Group)
+                Icon(Icons.Outlined.Group, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Users & Quotas", style = MaterialTheme.typography.titleMedium)
-                    Text("Create accounts, roles, quotas and access", style = MaterialTheme.typography.bodySmall)
+                    Text("Users & Quotas", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                    Text("Accounts, roles, quotas and access (${state.users.size})", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
-            HairlineDivider()
+            HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onNavigate(MoreSection.DEVICES_AUDIT) }
-                    .padding(vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AgentIconTile(icon = Icons.Outlined.Security)
+                Icon(Icons.Outlined.Security, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Devices & Audit Logs", style = MaterialTheme.typography.titleMedium)
-                    Text("Authorized devices, logins and security events", style = MaterialTheme.typography.bodySmall)
+                    Text("Devices & Audit Logs", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                    Text("Authorized devices and security events (${state.devices.size})", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
-            HairlineDivider()
+            HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigate(MoreSection.WIDGETS) }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Widgets, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Home Screen Widgets", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                    Text("Add dark 2×2 & 4×2 live telemetry widgets", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
+                }
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
+            }
+            HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onNavigate(MoreSection.SETTINGS) }
-                    .padding(vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AgentIconTile(icon = Icons.Outlined.Settings)
+                Icon(Icons.Outlined.Tune, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("NAS Settings", style = MaterialTheme.typography.titleMedium)
-                    Text("Storage paths, security and battery optimization", style = MaterialTheme.typography.bodySmall)
+                    Text("NAS Settings", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
+                    Text("Storage paths, security and battery optimization", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
         }
 
-        OutlinedButton(
-            onClick = onSignOut,
-            shape = RoundedCornerShape(6.dp),
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-        ) {
-            Text("Sign Out of Agent", color = AgentColors.Danger)
+        // Red Sign Out row matching mockup
+        AgentPanel(padding = 0.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSignOut() }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.PowerSettingsNew, contentDescription = null, tint = AgentColors.Danger, modifier = Modifier.size(20.dp))
+                Text("Sign Out of Agent", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Danger)
+            }
         }
     }
 }
@@ -216,6 +279,7 @@ private fun UsersManagementScreen(
         var uName by remember { mutableStateOf("") }
         var dName by remember { mutableStateOf("") }
         var pwd by remember { mutableStateOf("") }
+        var showPwd by remember { mutableStateOf(false) }
         var role by remember { mutableStateOf("user") }
         var quotaGb by remember { mutableStateOf("10") }
 
@@ -234,7 +298,8 @@ private fun UsersManagementScreen(
                         value = pwd,
                         onValueChange = { pwd = it },
                         label = { Text("Password (min 8 chars)") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { TextButton(onClick = { showPwd = !showPwd }) { Text(if (showPwd) "Hide" else "Show") } },
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -267,6 +332,7 @@ private fun UsersManagementScreen(
     editingUser?.let { target ->
         var username by remember(target.id) { mutableStateOf(target.username) }
         var password by remember(target.id) { mutableStateOf("") }
+        var showPassword by remember(target.id) { mutableStateOf(false) }
         var role by remember(target.id) { mutableStateOf(target.role) }
         var quotaGb by remember(target.id) {
             mutableStateOf((target.quotaBytes / (1024L * 1024L * 1024L)).toString())
@@ -289,7 +355,8 @@ private fun UsersManagementScreen(
                         onValueChange = { password = it },
                         label = { Text("New password (leave blank to keep)") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show") } },
                     )
                     OutlinedTextField(
                         value = quotaGb,
@@ -479,6 +546,198 @@ private fun SettingsScreen(
             ) {
                 Text("Save Threshold")
             }
+        }
+    }
+}
+
+@Composable
+private fun WidgetsGalleryScreen(
+    state: AgentUiState,
+    onBack: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val live by LiveTransferTracker.snapshot.collectAsState()
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    val ramPct = (state.localTelemetry?.ramUsedPercent ?: 0f).toInt().coerceIn(0, 100)
+    val disk = state.localTelemetry?.volumes?.firstOrNull { it.mounted }
+    val diskPct = if (disk != null && disk.totalBytes > 0L) {
+        ((disk.usedBytes.toDouble() / disk.totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+    } else 0
+    val running = state.embeddedRunning || state.serverReachable
+
+    fun pinWidget(cls: Class<*>, label: String) {
+        PocketNodeWidgetUpdater.updateAll(ctx)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val mgr = AppWidgetManager.getInstance(ctx)
+            val provider = ComponentName(ctx, cls)
+            if (mgr.isRequestPinAppWidgetSupported) {
+                mgr.requestPinAppWidget(provider, null, null)
+                statusMsg = "Pin prompt opened for $label."
+            } else {
+                statusMsg = "Long-press your home screen → Widgets → PocketNode Agent to add $label."
+            }
+        } else {
+            statusMsg = "Long-press your home screen → Widgets → PocketNode Agent to add $label."
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AgentCanvasBrush)
+            .verticalScroll(rememberScrollState())
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = AgentColors.Ink)
+            }
+            AgentPageHeader("Home Screen Widgets")
+        }
+
+        statusMsg?.let { msg ->
+            AgentPanel(padding = 10.dp) {
+                Text(msg, style = MaterialTheme.typography.bodySmall, color = AgentColors.Action)
+            }
+        }
+
+        // 2x2 Small Widget Preview
+        Text("SMALL WIDGET (2×2) · QUICK HEALTH", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AgentColors.TextSecondary)
+        Column(
+            modifier = Modifier
+                .width(196.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF0F172A))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (running) Color(0xFF10B981) else Color(0xFFEF4444)))
+                    Text("PocketNode", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(if (running) "ONLINE" else "OFFLINE", color = Color(0xFF94A3B8), fontSize = 9.sp)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("$ramPct%", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("RAM Used", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Disk $diskPct%", color = Color(0xFFE2E8F0), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${live.activeUploads + live.activeDownloads} live", color = Color(0xFF60A5FA), fontSize = 10.sp)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (running) Color(0xFF052E16) else Color(0xFF450A0A))
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (running) "HEALTHY · 0 Alerts" else "SERVER OFFLINE",
+                    color = if (running) Color(0xFF34D399) else Color(0xFFF87171),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Button(
+            onClick = { pinWidget(PocketNodeSmallWidgetProvider::class.java, "Status (2×2)") },
+            shape = AgentControlShape,
+            colors = agentPrimaryButtonColors(),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Add 2×2 Widget to Home Screen", color = Color.White, fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        // 4x2 Medium Widget Preview
+        Text("MEDIUM WIDGET (4×2) · TELEMETRY & CONTROLS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AgentColors.TextSecondary)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF0F172A))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (running) Color(0xFF10B981) else Color(0xFFEF4444)))
+                    Column {
+                        Text("PocketNode NAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (running) "ONLINE · Monitoring active" else "OFFLINE · Tap Restart NAS",
+                            color = if (running) Color(0xFF34D399) else Color(0xFFF87171),
+                            fontSize = 9.sp,
+                        )
+                    }
+                }
+                Text("↑ ${live.activeUploads}  ↓ ${live.activeDownloads}", color = Color(0xFF60A5FA), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("RAM", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text("$ramPct%", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                AgentSlimBar(ramPct / 100f, color = Color(0xFF2563EB))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Storage", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text("$diskPct%", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                AgentSlimBar(diskPct / 100f, color = Color(0xFF10B981))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Open Console" to Color(0xFFE2E8F0), "Restart NAS" to Color(0xFFE2E8F0), "Refresh" to Color(0xFF60A5FA)).forEach { (label, fg) ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1E293B))
+                            .border(1.dp, Color(0xFF334155), RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = { pinWidget(PocketNodeMediumWidgetProvider::class.java, "Telemetry (4×2)") },
+            shape = AgentControlShape,
+            colors = agentPrimaryButtonColors(),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Add 4×2 Widget to Home Screen", color = Color.White, fontWeight = FontWeight.SemiBold)
+        }
+
+        OutlinedButton(
+            onClick = {
+                PocketNodeWidgetUpdater.updateAll(ctx)
+                statusMsg = "All placed widgets refreshed with live telemetry."
+            },
+            shape = AgentControlShape,
+            colors = agentOutlinedButtonColors(),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+        ) {
+            Icon(Icons.Outlined.Refresh, contentDescription = null, tint = AgentColors.Ink, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Refresh All Placed Widgets", color = AgentColors.Ink, fontWeight = FontWeight.SemiBold)
         }
     }
 }
