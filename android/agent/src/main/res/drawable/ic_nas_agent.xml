@@ -5,6 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <group android:translateY="10">
     <path android:pathData="M 34,12 H 74 C 88,12 96,20 96,34 V 74 C 96,88 88,96 74,96 H 34 C 20,96 12,88 12,74 V 34 C 12,20 20,12 34,12 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="12" android:startY="12" android:endX="96" android:endY="96">
@@ -37,5 +38,6 @@
         <path android:fillColor="#8BB2F8" android:pathData="M 1,7 H 9 C 9.5,7 10,7.5 10,8 C 10,8.5 9.5,9 9,9 H 1 C 0.5,9 0,8.5 0,8 C 0,7.5 0.5,7 1,7 Z" />
         <path android:fillColor="#FFFFFF" android:pathData="M 1.5,7.75 A 0.5,0.5 0 1 1 1.5,8.75 A 0.5,0.5 0 1 1 1.5,7.75 Z" />
         <path android:fillColor="#FFFFFF" android:pathData="M 2.75,7.75 A 0.5,0.5 0 1 1 2.75,8.75 A 0.5,0.5 0 1 1 2.75,7.75 Z" />
+    </group>
     </group>
 </vector>
