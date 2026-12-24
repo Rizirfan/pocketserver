@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.exceptions import AuthError, NotFoundError
+from app.core.exceptions import AuthError, ForbiddenError, NotFoundError
 from app.core.rate_limit import rate_limiter
 from app.database.session import get_db
 from app.models.entities import SessionRecord
@@ -18,6 +18,8 @@ from app.schemas.auth import (
     QRCreateRequest,
     QRCreateResponse,
     QRExchangeRequest,
+    RecoveryAccountOut,
+    RecoveryResetRequest,
     RefreshRequest,
     SessionOut,
     SetupStatusOut,
@@ -36,6 +38,7 @@ from app.services.auth_service import (
     needs_bootstrap,
     rotate_refresh_token,
 )
+from app.services.recovery_service import is_loopback_peer, list_accounts, reset_credentials
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -201,6 +204,57 @@ def revoke_session(
             ip_address=auth.client_ip,
         )
         db.commit()
+
+
+def _require_local_recovery(request: Request) -> str:
+    """Local recovery is only for someone physically on the server device.
+
+    The direct peer must be loopback and no proxy header may be present
+    (X-Forwarded-For could be spoofed by a remote client). Using the
+    direct peer — not get_client_ip() — is deliberate.
+    """
+    peer = request.client.host if request.client else None
+    if request.headers.get("X-Forwarded-For") or not is_loopback_peer(peer):
+        raise ForbiddenError(
+            "Account recovery is only available on the server device itself "
+            "(PocketNode Agent app on the server phone, or the recovery CLI). "
+            "It cannot be used remotely.",
+            code="RECOVERY_LOCAL_ONLY",
+        )
+    return peer or "127.0.0.1"
+
+
+@router.get("/recovery/accounts", response_model=list[RecoveryAccountOut])
+def recovery_accounts(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> list[RecoveryAccountOut]:
+    """List usernames — recover a forgotten username (this device only)."""
+    _require_local_recovery(request)
+    return list_accounts(db)
+
+
+@router.post("/recovery/reset", response_model=RecoveryAccountOut)
+def recovery_reset(
+    req: RecoveryResetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> RecoveryAccountOut:
+    """Reset a forgotten password/username (owner, admin or client user).
+
+    Local-device only; see _require_local_recovery. The account is
+    unlocked and all of its sessions are revoked.
+    """
+    ip = _require_local_recovery(request)
+    rate_limiter.check(f"recovery_reset:{ip}", max_requests=5, window_seconds=60)
+    return reset_credentials(
+        db,
+        username=req.username,
+        new_password=req.new_password,
+        new_username=req.new_username,
+        ip_address=ip,
+        source="local HTTP recovery (loopback)",
+    )
 
 
 @router.post("/qr-pairing", response_model=QRCreateResponse)

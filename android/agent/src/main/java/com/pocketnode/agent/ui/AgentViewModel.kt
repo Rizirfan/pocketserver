@@ -12,7 +12,6 @@ import com.pocketnode.agent.service.DeviceTelemetry
 import com.pocketnode.agent.service.LocalDeviceTelemetry
 import com.pocketnode.agent.server.EmbeddedNasServer
 import com.pocketnode.agent.server.NasServerAction
-import com.pocketnode.agent.service.TermuxBridge
 import com.pocketnode.core.network.api.ApiErrors
 import com.pocketnode.core.network.api.PocketNodeClientFactory
 import com.pocketnode.core.network.api.ServerUrls
@@ -37,6 +36,15 @@ data class DiagnosticReport(
     val tcpLatencyMs: Long,
     val healthOk: Boolean,
     val healthDetail: String,
+)
+
+/** One account as shown by the on-device recovery flow (username recovery). */
+data class LocalRecoveryAccount(
+    val username: String,
+    val displayName: String,
+    val role: String,
+    val isActive: Boolean,
+    val isLocked: Boolean,
 )
 
 data class AgentUiState(
@@ -75,8 +83,6 @@ data class AgentUiState(
     /** True when NAS files go to the visible PocketNode/ folder in phone storage. */
     val allFilesAccess: Boolean = false,
     val storageRootPath: String? = null,
-    val termuxInstalled: Boolean = false,
-    val termuxPermissionGranted: Boolean = false,
     val qrBitmap: Bitmap? = null,
     val qrResponse: QRCreateResponseDto? = null,
     val diagnostics: DiagnosticReport? = null,
@@ -88,6 +94,12 @@ data class AgentUiState(
     val rootBusy: Boolean = false,
     val rootError: String? = null,
     val rootDownloadedFile: File? = null,
+
+    // On-device recovery (forgotten username/password, factory reset).
+    // Populated by reading the embedded store directly on this phone —
+    // never fetched over the network, so LAN clients can't enumerate users.
+    val recoveryAccounts: List<LocalRecoveryAccount> = emptyList(),
+    val recoveryBusy: Boolean = false,
 )
 
 class AgentViewModel(application: Application) : AndroidViewModel(application) {
@@ -144,8 +156,6 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val telemetry = withContext(Dispatchers.IO) { DeviceTelemetry.collect(ctx) }
             val net = withContext(Dispatchers.IO) { NetworkInspector.inspect() }
-            val termux = TermuxBridge.isTermuxInstalled(ctx)
-            val termuxPerm = TermuxBridge.hasRunCommandPermission(ctx)
             // Create PocketNode/{Images,Videos,Audio,Documents,Others} wherever
             // writable right now — e.g. immediately after the user grants
             // All-files access in Settings and returns to the app.
@@ -158,8 +168,6 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 embeddedRunning = EmbeddedNasServer.state.value.running,
                 allFilesAccess = com.pocketnode.agent.server.NasStore.hasAllFilesAccess(ctx),
                 storageRootPath = com.pocketnode.agent.server.NasStore.primaryRoot(ctx).absolutePath,
-                termuxInstalled = termux,
-                termuxPermissionGranted = termuxPerm,
                 agentLogs = AgentLogBuffer.snapshot(),
             )
         }
@@ -279,6 +287,157 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 startPolling()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(busy = false, errorMessage = "Bootstrap failed: ${formatError(ex)}")
+            }
+        }
+    }
+
+    // ---------- On-device recovery & factory reset ----------
+    // This Agent app runs ON the server phone, so holding it unlocked is
+    // the proof of physical access. Recovery therefore talks to the
+    // embedded NasStore directly (server stopped first), never over the
+    // LAN — a remote client can never reset a password or wipe the server.
+    // Passwords are hashed, so recovery sets a NEW password; the account
+    // list above is how a forgotten username is recovered.
+
+    /** Load every account username/role stored on this phone. */
+    fun loadRecoveryAccounts() {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(recoveryBusy = true, errorMessage = null)
+            try {
+                val accounts = withContext(Dispatchers.IO) {
+                    val store = com.pocketnode.agent.server.NasStore(ctx)
+                    val now = System.currentTimeMillis()
+                    store.listUsers().map { u ->
+                        LocalRecoveryAccount(
+                            username = u.username,
+                            displayName = u.displayName,
+                            role = u.role,
+                            isActive = u.isActive,
+                            isLocked = store.lockedUntilMs(u.id) > now,
+                        )
+                    }
+                }
+                _ui.value = _ui.value.copy(
+                    recoveryBusy = false,
+                    recoveryAccounts = accounts,
+                    feedbackMessage = if (accounts.isEmpty()) {
+                        "No accounts on this server yet."
+                    } else {
+                        "Found ${accounts.size} account(s) on this phone. Pick one to reset its password."
+                    },
+                )
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(recoveryBusy = false, errorMessage = "Could not load accounts: ${formatError(ex)}")
+            }
+        }
+    }
+
+    /** Stop server (if running) -> mutate store locally -> restart server. */
+    private suspend fun withServerStopped(block: () -> Unit) {
+        val ctx = getApplication<Application>()
+        val wasRunning = EmbeddedNasServer.state.value.running
+        if (wasRunning) {
+            AgentSupervisorService.controlServer(ctx, NasServerAction.STOP)
+            // Give the supervisor a moment to stop the HTTP server so no
+            // request is in flight while the store is mutated.
+            repeat(10) {
+                kotlinx.coroutines.delay(200L)
+                if (!EmbeddedNasServer.state.value.running) return@repeat
+            }
+        }
+        try {
+            withContext(Dispatchers.IO) { block() }
+        } finally {
+            if (wasRunning) {
+                kotlinx.coroutines.delay(300L)
+                AgentSupervisorService.controlServer(ctx, NasServerAction.RESTART)
+                kotlinx.coroutines.delay(1200L)
+            }
+        }
+    }
+
+    fun localResetCredentials(currentUsername: String, newUsername: String?, newPassword: String) {
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(recoveryBusy = true, errorMessage = null)
+            try {
+                var updatedName: String? = null
+                withServerStopped {
+                    val store = com.pocketnode.agent.server.NasStore(getApplication())
+                    val updated = store.resetCredentialsLocal(
+                        currentUsername.trim(),
+                        newUsername?.trim()?.takeIf { it.isNotBlank() },
+                        newPassword,
+                    )
+                    updatedName = updated?.username
+                }
+                val name = updatedName
+                if (name == null) {
+                    _ui.value = _ui.value.copy(
+                        recoveryBusy = false,
+                        errorMessage = "No account named '$currentUsername' on this server. Load the account list and pick one.",
+                    )
+                    return@launch
+                }
+                // If we just reset the signed-in account, its sessions were
+                // revoked server-side — drop the stale local session too.
+                val wasSignedInAsResetUser = _ui.value.isSignedIn &&
+                    (_ui.value.currentUsername.equals(currentUsername.trim(), true) ||
+                        _ui.value.currentUsername.equals(name, true))
+                if (wasSignedInAsResetUser) {
+                    stopPolling()
+                    store.clearSession()
+                }
+                _ui.value = _ui.value.copy(
+                    recoveryBusy = false,
+                    isSignedIn = if (wasSignedInAsResetUser) false else _ui.value.isSignedIn,
+                    currentUsername = if (wasSignedInAsResetUser) "" else _ui.value.currentUsername,
+                    currentRole = if (wasSignedInAsResetUser) "" else _ui.value.currentRole,
+                    feedbackMessage = "Password reset for '$name'. Sign in with the new username/password — all old sessions were revoked.",
+                )
+                loadRecoveryAccounts()
+                checkServerSetup()
+                if (!wasSignedInAsResetUser && store.isSignedIn()) refreshAll()
+            } catch (ex: IllegalArgumentException) {
+                _ui.value = _ui.value.copy(recoveryBusy = false, errorMessage = ex.message ?: "Username already exists")
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(recoveryBusy = false, errorMessage = "Reset failed: ${formatError(ex)}")
+            }
+        }
+    }
+
+    /** Erase ALL data on this phone and create a fresh owner (admin) account. */
+    fun localFactoryReset(newUsername: String, displayName: String, newPassword: String) {
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(recoveryBusy = true, errorMessage = null)
+            try {
+                var createdName = ""
+                withServerStopped {
+                    val nasStore = com.pocketnode.agent.server.NasStore(getApplication())
+                    createdName = nasStore.factoryResetLocal(
+                        newUsername.trim(),
+                        displayName.trim(),
+                        newPassword,
+                    ).username
+                }
+                stopPolling()
+                store.clearSession()
+                _ui.value = _ui.value.copy(
+                    recoveryBusy = false,
+                    isSignedIn = false,
+                    needsBootstrap = false,
+                    currentUsername = "",
+                    currentRole = "",
+                    users = emptyList(),
+                    recoveryAccounts = listOf(
+                        LocalRecoveryAccount(createdName, displayName.ifBlank { createdName }, "owner", true, false)
+                    ),
+                    feedbackMessage = "Factory reset complete: all users, files and backups on this phone were erased. " +
+                        "Sign in with the new admin account '$createdName'.",
+                )
+                checkServerSetup()
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(recoveryBusy = false, errorMessage = "Factory reset failed: ${formatError(ex)}")
             }
         }
     }
@@ -422,18 +581,6 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             refreshLocalState()
             refreshAll()
         }
-    }
-
-    /** @deprecated Termux control is no longer used; kept for source compatibility. */
-    @Deprecated("Embedded NAS server replaces Termux; use controlServer(NasServerAction)")
-    fun triggerTermuxAction(action: TermuxBridge.AllowedAction) {
-        controlServer(
-            when (action) {
-                TermuxBridge.AllowedAction.START, TermuxBridge.AllowedAction.STATUS -> NasServerAction.START
-                TermuxBridge.AllowedAction.STOP -> NasServerAction.STOP
-                TermuxBridge.AllowedAction.RESTART -> NasServerAction.RESTART
-            }
-        )
     }
 
     fun runDiagnostics() {

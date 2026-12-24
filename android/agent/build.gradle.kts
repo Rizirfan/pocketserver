@@ -11,8 +11,8 @@ android {
         applicationId = "com.pocketnode.agent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "0.2.20"
+        versionCode = 26
+        versionName = "0.2.21"
     }
 
     buildTypes {
@@ -48,5 +48,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
     testImplementation(libs.junit)
 }

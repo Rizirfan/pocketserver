@@ -1,13 +1,39 @@
 # PocketNode
 
+**Your old phone. Your own private cloud.**
+
+<p>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/github/v/release/Rizirfan/pocketserver?label=Latest%20Release&color=111111&style=for-the-badge" alt="Latest Release" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.24"><img src="https://img.shields.io/badge/Client-v0.2.24-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.24" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.24"><img src="https://img.shields.io/badge/Agent-v0.2.21-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.21" /></a>
+  <a href="https://rizirfan.github.io/pocketserver/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white" alt="Documentation" /></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+  <img src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Media3-ExoPlayer-000000?style=flat-square" alt="Media3 ExoPlayer" />
+  <img src="https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLite-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Web-React%20%2B%20Vite-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React + Vite" />
+  <a href="https://github.com/Rizirfan/pocketserver/stargazers"><img src="https://img.shields.io/github/stars/Rizirfan/pocketserver?style=flat-square&color=111111" alt="GitHub Stars" /></a>
+</p>
+
+## Download APKs (Latest: v0.2.24)
+
+<p>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.24/pocketnode-client-v0.2.24.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.24-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
+  &nbsp;
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.24/pocketnode-agent-v0.2.21.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.21-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
+  &nbsp;
+  <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/badge/All%20Releases-GitHub-555555?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
+</p>
+
 ## Documentation Website
 
-- Full docs (install, setup, features, errors): `docs/index.html` (GitHub Pages)
-- Web app guide: `docs/web-app.md`
-
-
-
-**Your old phone. Your own private cloud.**
+- Full docs (install, setup, features, errors): [`docs/index.html`](docs/index.html) ([GitHub Pages](https://rizirfan.github.io/pocketserver/))
+- Web app guide: [`docs/web-app.md`](docs/web-app.md)
+- Recovery & factory reset guide: [`docs/recovery.md`](docs/recovery.md)
 
 PocketNode is a self-hosted personal NAS/private cloud platform that turns an unused Android phone into a physical storage server. Files are stored on the phone's filesystem (internal storage or SD card) and accessed from other devices over your local network or a private Tailscale network.
 
@@ -35,6 +61,10 @@ PocketNode is a self-hosted personal NAS/private cloud platform that turns an un
 - **Storage management:** internal storage + optional SD card root, quota enforcement, usage stats, low-space warnings.
 - **Admin:** health/monitor endpoints, audit logs, backups, settings, device/session management.
 - **Safety:** path sanitization/traversal protection, rate limiting, password hashing, no arbitrary remote command execution.
+- **Automatic LAN reconnect (no rescan):** Agent advertises `_pocketnode._tcp.` via mDNS/NSD with a stable `server_id`; Client auto-discovers changed Wi-Fi IPs and reconnects immediately when returning home or resuming the app.
+- **Fast media streaming & B/W gallery viewers:** Client streams videos directly via Media3 ExoPlayer (HTTP Range seeking with `RandomAccessFile.seek()` on server) and loads images via authenticated Coil with memory + 128 MB disk cache. Both Agent and Client feature full-screen monochrome black & white image/video viewers with pinch-to-zoom, double-tap seek, playback speed (`0.5×`–`2×`), fullscreen landscape toggle, and info sheets.
+- **Pill bottom navigation:** Smooth Material 3–style expanding pill indicator with haptic feedback in both Agent and Client apps.
+- **Recovery & factory reset:** forgotten usernames can be listed and passwords reset (owner/admin/client) **only on the server device** (Agent app “Forgot username or password?”, loopback API, or `python -m app.recovery_cli`), and an owner-only factory reset erases all data and creates a fresh admin server account. See [docs/recovery.md](docs/recovery.md).
 
 ## Architecture
 
@@ -146,7 +176,9 @@ Important settings:
 ## Documentation
 
 - **Web Docs Site (GitHub Pages)**: https://rizirfan.github.io/pocketserver/
-- [All Features (v0.5.3)](docs/features.md)
+- [Recovery & Factory Reset](docs/recovery.md)
+- [Embedded NAS Server Guide](docs/embedded-nas.md)
+- [All Features](docs/features.md)
 - [Troubleshooting & Error Reference](docs/troubleshooting.md)
 - [Getting Started](docs/getting-started.md)
 - [Architecture](docs/architecture.md)

@@ -11,13 +11,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from app.core.exceptions import (
+    AuthError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.database.session import get_db
 from app.models.entities import ActivityLog, SystemSetting
 from app.schemas.admin import (
     AdminMonitorOut,
     AuditLogOut,
     BackupOut,
+    FactoryResetRequest,
     HealthOut,
     RootBrowseOut,
     RootDeleteRequest,
@@ -28,9 +35,12 @@ from app.schemas.admin import (
     SettingUpdateRequest,
     StorageStatsOut,
 )
+from app.schemas.auth import RecoveryAccountOut, RecoveryResetRequest, TokenResponse
 from app.security.dependencies import AuthContext, require_roles
+from app.security.passwords import verify_password
 from app.security.tokens import decode_access_token
 from app.services.admin_service import get_admin_monitor, get_health, get_storage_stats
+from app.services.recovery_service import factory_reset, find_user_by_username, reset_credentials
 from app.services.audit_service import log_event
 from app.storage.manager import StorageManager, sanitize_filename
 
@@ -362,6 +372,65 @@ def download_backup(
     if not target.is_relative_to(settings.backups_dir.resolve()) or not target.exists():
         raise NotFoundError("Backup file not found")
     return FileResponse(path=target, media_type="application/zip", filename=safe_name)
+
+
+@router.post("/admin/recovery/reset", response_model=RecoveryAccountOut)
+def admin_recovery_reset(
+    req: RecoveryResetRequest,
+    auth: AuthContext = Depends(require_roles("owner", "admin")),
+    db: Session = Depends(get_db),
+) -> RecoveryAccountOut:
+    """Signed-in owner/admin resetting a forgotten username/password.
+
+    Mirrors the local recovery flow for when an admin is signed in but a
+    client (or another admin) is locked out. An admin cannot reset the
+    owner's credentials — only an owner can.
+    """
+    target = find_user_by_username(db, req.username)
+    if target is None:
+        raise NotFoundError("No account with that username", code="USER_NOT_FOUND")
+    if target.role == "owner" and auth.user.role != "owner":
+        raise ForbiddenError("Only the owner can reset the owner account's credentials")
+    return reset_credentials(
+        db,
+        username=req.username,
+        new_password=req.new_password,
+        new_username=req.new_username,
+        ip_address=auth.client_ip,
+        source=f"signed-in admin recovery by '{auth.user.username}'",
+    )
+
+
+@router.post("/admin/factory-reset", response_model=TokenResponse)
+def admin_factory_reset(
+    req: FactoryResetRequest,
+    auth: AuthContext = Depends(require_roles("owner")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    """Erase ALL data and create a fresh owner (admin) server account.
+
+    Owner-only, and requires the owner's current password plus the RESET
+    confirmation, so a borrowed/unlocked signed-in session alone cannot
+    wipe the server. Returns a fresh login for the new owner account;
+    every old account, session, file record and stored file is gone.
+    """
+    if req.confirmation.strip() != "RESET":
+        raise ValidationError('Type RESET to confirm wiping all data', code="CONFIRMATION_REQUIRED")
+    if not verify_password(req.current_password, auth.user.password_hash):
+        raise AuthError("Current password is incorrect", code="INVALID_PASSWORD")
+    return factory_reset(
+        db,
+        settings,
+        new_username=req.new_username,
+        new_password=req.new_password,
+        new_display_name=req.new_display_name,
+        new_email=req.new_email,
+        device_identifier=req.device_identifier,
+        delete_backups=req.delete_backups,
+        ip_address=auth.client_ip,
+        source="signed-in owner factory-reset",
+    )
 
 
 @router.websocket("/ws/events")

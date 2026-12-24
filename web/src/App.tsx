@@ -564,6 +564,14 @@ export function App() {
             <button className="btn btn-primary" type="submit" disabled={authBusy}>
               {authBusy ? "Connecting..." : qrMode ? "Pair Device" : "Sign In"}
             </button>
+            {!qrMode && (
+              <p className="muted" style={{ fontSize: 13 }}>
+                Forgot your username or password? Passwords can&apos;t be shown (they&apos;re
+                stored hashed) — recover them on the server phone itself: open the PocketNode
+                Agent app there → &quot;Forgot username or password?&quot;, or run the recovery
+                CLI on the server. For security this can never be done remotely.
+              </p>
+            )}
           </form>
         </div>
       </div>

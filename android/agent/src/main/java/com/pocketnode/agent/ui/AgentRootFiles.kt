@@ -209,7 +209,7 @@ fun RootFilesScreen(
     }
 
     state.rootDownloadedFile?.let { file ->
-        RootPreviewDialog(file = file, onDismiss = onClearDownload)
+        AgentMediaViewerDialog(file = file, onDismiss = onClearDownload)
     }
 }
 

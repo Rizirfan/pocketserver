@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +109,9 @@ fun PocketNodeAgentApp(
             },
             onBootstrap = vm::bootstrapOwner,
             onSignIn = vm::signIn,
+            onLoadRecoveryAccounts = vm::loadRecoveryAccounts,
+            onLocalResetCredentials = vm::localResetCredentials,
+            onLocalFactoryReset = vm::localFactoryReset,
         )
         return
     }
@@ -157,33 +161,77 @@ fun PocketNodeAgentApp(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
                     AgentTab.entries.forEach { tab ->
                         val selected = currentTab == tab
-                        val fg = if (selected) AgentColors.Action else AgentColors.TextSecondary
+                        val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        val fg by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (selected) AgentColors.Action else AgentColors.TextSecondary,
+                            animationSpec = androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            label = "agentNavTint_${tab.label}",
+                        )
+                        val pillWidth by androidx.compose.animation.core.animateDpAsState(
+                            targetValue = if (selected) 48.dp else 24.dp,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                            ),
+                            label = "agentNavPillW_${tab.label}",
+                        )
+                        val pillAlpha by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (selected) 1f else 0f,
+                            animationSpec = androidx.compose.animation.core.tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            label = "agentNavPillA_${tab.label}",
+                        )
+                        val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (selected) 1.06f else 1f,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = 0.72f,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                            ),
+                            label = "agentNavScale_${tab.label}",
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { currentTab = tab }
-                                .padding(bottom = 6.dp, start = 2.dp, end = 2.dp),
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                ) {
+                                    if (currentTab != tab) {
+                                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    }
+                                    currentTab = tab
+                                }
+                                .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(if (selected) 26.dp else 0.dp)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                                    .background(if (selected) AgentColors.Action else Color.Transparent),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Icon(
-                                if (selected) tab.filledIcon else tab.icon,
-                                contentDescription = tab.label,
-                                tint = fg,
-                                modifier = Modifier.size(20.dp),
-                            )
+                                    .width(48.dp)
+                                    .height(30.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(pillWidth)
+                                        .height(30.dp)
+                                        .graphicsLayer { alpha = pillAlpha }
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(AgentColors.ActionSoft),
+                                )
+                                Icon(
+                                    if (selected) tab.filledIcon else tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = fg,
+                                    modifier = Modifier.size(20.dp).graphicsLayer {
+                                        scaleX = iconScale; scaleY = iconScale
+                                    },
+                                )
+                            }
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 tab.label,
@@ -254,6 +302,7 @@ fun PocketNodeAgentApp(
                 )
                 AgentTab.MORE -> MoreScreen(
                     state = state,
+                    onLocalFactoryReset = vm::localFactoryReset,
                     onCreateUser = vm::createUser,
                     onToggleUserActive = vm::toggleUserActive,
                     onUpdateUserAccount = vm::updateUserAccount,

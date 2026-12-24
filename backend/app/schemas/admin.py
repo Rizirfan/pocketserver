@@ -141,3 +141,24 @@ class RootRenameRequest(BaseModel):
 class RootDeleteRequest(BaseModel):
     path: str
     recursive: bool = False
+
+
+class FactoryResetRequest(BaseModel):
+    """Owner-only factory reset: wipe ALL data, create a fresh owner account.
+
+    Requires the owner's current password plus typing RESET, so a stolen
+    session token alone cannot wipe the server. The response is a fresh
+    login for the new owner account.
+    """
+
+    current_password: str = Field(min_length=1, max_length=128)
+    confirmation: str = Field(min_length=1, max_length=16, description='Must be exactly "RESET"')
+    new_username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    new_password: str = Field(min_length=8, max_length=128)
+    new_display_name: str = Field(default="Owner", max_length=128)
+    new_email: str | None = Field(default=None, max_length=255)
+    device_identifier: str = Field(default="pocketnode-factory-reset", min_length=4, max_length=128)
+    delete_backups: bool = Field(
+        default=True,
+        description="Also delete existing backups/logs so nothing can be restored from them",
+    )

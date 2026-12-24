@@ -210,25 +210,35 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
                     ClientTab.entries.forEach { tab ->
                         val selected = !showTransfersScreen && currentTab == tab
+                        val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         val fg by animateColorAsState(
                             targetValue = if (selected) ClientColors.Action else ClientColors.TextSecondary,
-                            animationSpec = tween(220),
+                            animationSpec = tween(220, easing = FastOutSlowInEasing),
                             label = "navTint_${tab.label}",
                         )
-                        val indicatorWidth by animateDpAsState(
-                            targetValue = if (selected) 32.dp else 0.dp,
-                            animationSpec = tween(300, easing = FastOutSlowInEasing),
-                            label = "navIndicator_${tab.label}",
+                        val pillWidth by animateDpAsState(
+                            targetValue = if (selected) 56.dp else 28.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "navPillW_${tab.label}",
+                        )
+                        val pillAlpha by animateFloatAsState(
+                            targetValue = if (selected) 1f else 0f,
+                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                            label = "navPillA_${tab.label}",
                         )
                         val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.15f else 1f,
+                            targetValue = if (selected) 1.06f else 1f,
                             animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                dampingRatio = 0.72f,
                                 stiffness = Spring.StiffnessMedium,
                             ),
                             label = "navIconScale_${tab.label}",
@@ -236,26 +246,42 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { showTransfersScreen = false; currentTab = tab }
-                                .padding(bottom = 6.dp, start = 2.dp, end = 2.dp),
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                ) {
+                                    if (showTransfersScreen || currentTab != tab) {
+                                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    }
+                                    showTransfersScreen = false
+                                    currentTab = tab
+                                }
+                                .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(indicatorWidth)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                                    .background(ClientColors.Action),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Icon(
-                                if (selected) tab.filledIcon else tab.icon,
-                                contentDescription = tab.label,
-                                tint = fg,
-                                modifier = Modifier.size(21.dp).graphicsLayer {
-                                    scaleX = iconScale; scaleY = iconScale
-                                },
-                            )
+                                    .width(56.dp)
+                                    .height(32.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(pillWidth)
+                                        .height(32.dp)
+                                        .graphicsLayer { alpha = pillAlpha }
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(ClientColors.ActionSoft),
+                                )
+                                Icon(
+                                    if (selected) tab.filledIcon else tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = fg,
+                                    modifier = Modifier.size(22.dp).graphicsLayer {
+                                        scaleX = iconScale; scaleY = iconScale
+                                    },
+                                )
+                            }
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 tab.label,

@@ -52,6 +52,7 @@ fun MoreScreen(
     onAuthorizeDevice: (String) -> Unit,
     onSaveSetting: (String, String) -> Unit,
     onSignOut: () -> Unit,
+    onLocalFactoryReset: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     var section by remember { mutableStateOf(MoreSection.MENU) }
 
@@ -79,6 +80,7 @@ fun MoreScreen(
             state = state,
             onBack = { section = MoreSection.MENU },
             onSaveSetting = onSaveSetting,
+            onLocalFactoryReset = onLocalFactoryReset,
         )
         MoreSection.WIDGETS -> WidgetsGalleryScreen(
             state = state,
@@ -496,6 +498,7 @@ private fun SettingsScreen(
     state: AgentUiState,
     onBack: () -> Unit,
     onSaveSetting: (String, String) -> Unit,
+    onLocalFactoryReset: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     val context = LocalContext.current
     val pm = remember { context.getSystemService(PowerManager::class.java) }
@@ -586,6 +589,15 @@ private fun SettingsScreen(
             ) {
                 Text("Save Threshold")
             }
+        }
+
+        // Owner-only: wipe this server back to fresh and create a new admin.
+        // (Also available pre-login if the owner is locked out entirely.)
+        if (state.currentRole == "owner") {
+            FactoryResetPanel(
+                busy = state.recoveryBusy,
+                onFactoryReset = onLocalFactoryReset,
+            )
         }
     }
 }

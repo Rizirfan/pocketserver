@@ -1123,6 +1123,123 @@ class NasStore(context: Context) : SQLiteOpenHelper(context.applicationContext, 
         return out
     }
 
+    // ---------- local recovery & factory reset (server device only) ----------
+    //
+    // These run IN-PROCESS inside the Agent app on the server phone (or via
+    // a loopback-only HTTP route) — physical possession of the server phone
+    // is the credential. They are deliberately NOT reachable from the LAN:
+    // a remote client must never be able to reset the owner password or
+    // wipe the server. Passwords are stored as PBKDF2 hashes, so recovery
+    // always means choosing a NEW password; usernames can be listed with
+    // [listUsers] to recover a forgotten one.
+
+    /**
+     * Reset the password (and optionally username) of any account — owner,
+     * admin or regular client user. Unlocks and re-activates the account
+     * and revokes all of its sessions. Returns the updated user, or null
+     * when no account has [username]. Throws IllegalArgumentException when
+     * [newUsername] already belongs to another account.
+     */
+    @Synchronized
+    fun resetCredentialsLocal(
+        username: String,
+        newUsername: String?,
+        newPassword: String,
+        source: String = "Agent app on server phone",
+    ): UserRow? {
+        val user = userByUsername(username.trim()) ?: return null
+        val cleanNew = newUsername?.trim()?.takeIf { it.isNotBlank() }
+        if (cleanNew != null && !cleanNew.equals(user.username, ignoreCase = true)) {
+            val clash = userByUsername(cleanNew)
+            if (clash != null && clash.id != user.id) {
+                throw IllegalArgumentException("New username already exists")
+            }
+        }
+        val updated = updateUser(user.id, null, null, true, null, newPassword, cleanNew)
+            ?: return null
+        // updateUser already clears failed_attempts/lockout on password
+        // change; also drop the embedded server's __fail_ counter.
+        setSetting("__fail_${user.id}", "0")
+        listSessions(user.id).filter { it.revokedAt == null }.forEach { revokeSession(it.id) }
+        logAudit(
+            user.id, null, "auth.recovery_reset", "user", user.id,
+            detail = "Credentials reset locally ($source); username now '${updated.username}'",
+            ip = null,
+        )
+        return updated
+    }
+
+    /** Delete every child of [dir] (best effort); the directory itself stays. */
+    private fun wipeDirContents(dir: File) {
+        dir.listFiles()?.forEach { child ->
+            runCatching {
+                if (child.isDirectory) child.deleteRecursively() else child.delete()
+            }
+        }
+    }
+
+    /**
+     * Remove all PocketNode-owned files from disk in every root this store
+     * may use (visible `/sdcard/PocketNode`, app-files fallback): category
+     * folders, trash, temp uploads, backups and per-user internal areas.
+     * Nothing outside those PocketNode directories is touched.
+     */
+    fun wipePhysicalPocketNodeData() {
+        val roots = listOf(storageRoot, appStorageRoot, visibleRoot)
+            .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+        for (root in roots) {
+            StorageCategories.ALL.forEach { wipeDirContents(File(root, it)) }
+            wipeDirContents(File(root, ".pocketnode/trash"))
+            wipeDirContents(File(root, ".pocketnode/tmp"))
+            wipeDirContents(File(root, ".pocketnode/backups"))
+            wipeDirContents(File(root, ".pocketnode/users"))
+        }
+        ensureCategoryDirs(appContext)
+        tmpDir.mkdirs(); trashDir.mkdirs(); backupsDir.mkdirs()
+    }
+
+    /**
+     * Factory reset: erase ALL data (every user/device/session/file/folder/
+     * share/transfer/setting/audit row and every stored file) and create a
+     * fresh owner (admin) server account. Returns the new owner row.
+     * Callers must stop the embedded server first (the Agent ViewModel
+     * does) so no request is in flight while the store is wiped.
+     */
+    @Synchronized
+    fun factoryResetLocal(newUsername: String, displayName: String, newPassword: String): UserRow {
+        val db = writableDatabase
+        var newUser: UserRow? = null
+        db.beginTransaction()
+        try {
+            for (table in listOf(
+                "sessions", "qr_codes", "transfers", "shares", "files", "folders",
+                "devices", "audit_logs", "settings", "users",
+            )) {
+                db.delete(table, null, null)
+            }
+            newUser = insertUser(
+                newUsername.trim(),
+                displayName.ifBlank { newUsername.trim() },
+                null, newPassword, "owner", 0L,
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        wipePhysicalPocketNodeData()
+        val owner = newUser!!
+        logAudit(
+            owner.id, null, "auth.bootstrap", "user", owner.id,
+            detail = "Fresh owner created by factory reset (embedded server)", ip = null,
+        )
+        logAudit(
+            owner.id, null, "admin.factory_reset", "user", owner.id,
+            detail = "All data wiped; fresh owner '${owner.username}' created locally in Agent app",
+            ip = null,
+        )
+        return owner
+    }
+
     @Synchronized
     fun storageVolumes(): List<Triple<String, Long, Long>> {
         // (label, total, free) for internal storage root volume.

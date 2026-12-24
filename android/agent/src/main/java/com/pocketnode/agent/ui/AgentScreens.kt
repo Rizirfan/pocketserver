@@ -29,7 +29,6 @@ import com.pocketnode.agent.server.LiveTransferTracker
 import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.agent.server.TransferDirection
 import com.pocketnode.agent.service.SupervisorState
-import com.pocketnode.agent.service.TermuxBridge
 import com.pocketnode.core.ui.components.*
 
 @Composable

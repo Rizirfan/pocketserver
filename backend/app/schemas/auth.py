@@ -108,3 +108,35 @@ class SessionOut(BaseModel):
 class SetupStatusOut(BaseModel):
     needs_bootstrap: bool
     app_name: str
+
+
+class RecoveryResetRequest(BaseModel):
+    """Reset a forgotten username/password from the server device itself.
+
+    Only accepted from a loopback (this-device) request or by the recovery
+    CLI — never from the LAN — so a remote client cannot take over an
+    account. Passwords are stored hashed, so they can never be *shown*;
+    recovery always means choosing a new password.
+    """
+
+    username: str = Field(min_length=1, max_length=64, description="Current username of the account to recover")
+    new_username: str | None = Field(
+        default=None,
+        min_length=3,
+        max_length=64,
+        pattern=r"^[a-zA-Z0-9_.-]+$",
+        description="Optional replacement username",
+    )
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class RecoveryAccountOut(BaseModel):
+    """One account as listed by the *local* recovery flow (username recovery)."""
+
+    id: str
+    username: str
+    display_name: str
+    email: str | None
+    role: str
+    is_active: bool
+    is_locked: bool = False
