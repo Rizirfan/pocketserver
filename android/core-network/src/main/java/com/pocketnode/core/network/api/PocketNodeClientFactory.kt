@@ -5,6 +5,7 @@ import com.pocketnode.core.network.auth.SecureSessionStore
 import com.pocketnode.core.network.models.RefreshRequestDto
 import com.pocketnode.core.network.models.TokenResponseDto
 import okhttp3.Authenticator
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,6 +14,7 @@ import okhttp3.Response
 import okhttp3.Route
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class PocketNodeClientFactory(
@@ -21,23 +23,17 @@ class PocketNodeClientFactory(
 ) {
     private val gson = GsonBuilder().create()
     private val refreshLock = Any()
+    private val apiCache = ConcurrentHashMap<String, PocketNodeApi>()
+    private val connectionPool = ConnectionPool(8, 5, TimeUnit.MINUTES)
 
-    private fun normalizeBaseUrl(raw: String): String {
-        val normalized = ServerUrls.normalize(raw)
-        require(normalized.isNotBlank()) {
-            "Server URL is blank — paste the connect URL from PocketNode Agent (Network tab)."
-        }
-        return normalized
-    }
-
-    fun buildOkHttpClient(includeAuth: Boolean = true): OkHttpClient {
-        val builder = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
+    private val sharedAuthClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(connectionPool)
+            .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
-
-        if (includeAuth) {
-            builder.addInterceptor { chain ->
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
                 val token = sessionStore.accessToken
                 val req = if (!token.isNullOrBlank()) {
                     chain.request().newBuilder()
@@ -48,16 +44,71 @@ class PocketNodeClientFactory(
                 }
                 chain.proceed(req)
             }
-            builder.authenticator(TokenRefreshAuthenticator())
+            .authenticator(TokenRefreshAuthenticator())
+            .build()
+    }
+
+    private val sharedProbeClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /** Shared authenticated OkHttpClient for Coil image loading and Media3 video streaming. */
+    val okHttpClient: OkHttpClient get() = sharedAuthClient
+
+    /** Drops idle/stale sockets immediately after switching Wi-Fi/cellular networks. */
+    fun evictConnections() {
+        connectionPool.evictAll()
+    }
+
+    fun mediaUrlFor(fileId: String, inline: Boolean = true): String {
+        val baseUrl = normalizeBaseUrl(sessionStore.serverUrl)
+        return "${baseUrl}api/v1/files/$fileId/download?inline=$inline"
+    }
+
+    fun thumbnailUrlFor(fileId: String): String {
+        val baseUrl = normalizeBaseUrl(sessionStore.serverUrl)
+        return "${baseUrl}api/v1/files/$fileId/thumbnail"
+    }
+
+    private fun normalizeBaseUrl(raw: String): String {
+        val normalized = ServerUrls.normalize(raw)
+        require(normalized.isNotBlank()) {
+            "Server URL is blank — paste the connect URL from PocketNode Agent (Network tab)."
         }
-        return builder.build()
+        return normalized
+    }
+
+    fun buildOkHttpClient(includeAuth: Boolean = true): OkHttpClient {
+        if (includeAuth) return sharedAuthClient
+        return OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
     }
 
     fun createApi(baseUrlOverride: String? = null): PocketNodeApi {
         val baseUrl = normalizeBaseUrl(baseUrlOverride ?: sessionStore.serverUrl)
+        return apiCache.getOrPut(baseUrl) {
+            Retrofit.Builder()
+                .baseUrl(baseUrl)
+                .client(sharedAuthClient)
+                .addConverterFactory(GsonConverterFactory.create(gson))
+                .build()
+                .create(PocketNodeApi::class.java)
+        }
+    }
+
+    /** Short-timeout unauthenticated health probe used during LAN auto-discovery. */
+    fun createProbeApi(baseUrl: String): PocketNodeApi {
+        val normalized = normalizeBaseUrl(baseUrl)
         return Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(buildOkHttpClient(includeAuth = true))
+            .baseUrl(normalized)
+            .client(sharedProbeClient)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
             .create(PocketNodeApi::class.java)

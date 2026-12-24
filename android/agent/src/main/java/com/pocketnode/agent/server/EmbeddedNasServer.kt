@@ -9,6 +9,7 @@ import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.pocketnode.agent.service.AgentLogBuffer
+import com.pocketnode.core.network.auth.SecureSessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.BufferedInputStream
@@ -54,6 +55,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     // just granted All-files access, switching to visible /sdcard/PocketNode);
     // recreation also runs the legacy-layout migration in NasStore.
     @Volatile private var store = NasStore(appContext)
+    private val agentPrefs by lazy { SecureSessionStore(appContext, "pocketnode_agent_prefs") }
     private val gson = Gson()
 
     @Volatile private var serverSocket: ServerSocket? = null
@@ -342,14 +344,32 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     ) {
         val total = file.length()
         val range = req.header("range")
+        val quotedEtag = etag?.let { "\"$it\"" }
+        val ifNoneMatch = req.header("if-none-match")
+        if (quotedEtag != null && range == null && ifNoneMatch != null &&
+            (ifNoneMatch.trim() == quotedEtag || ifNoneMatch.trim() == "*")
+        ) {
+            val notMod = "HTTP/1.1 304 Not Modified\r\n" +
+                "ETag: $quotedEtag\r\n" +
+                "Cache-Control: private, max-age=3600\r\n" +
+                "Access-Control-Allow-Origin: *\r\n" +
+                "Connection: close\r\n\r\n"
+            socket.getOutputStream().apply { write(notMod.toByteArray(Charsets.ISO_8859_1)); flush() }
+            return
+        }
+
         val disposition = if (inline) "inline" else "attachment"
         val safeName = displayName.replace('"', '_')
-        val common = (etag?.let { "ETag: \"$it\"\r\n" } ?: "") +
+        val cacheHeader = if (inline && quotedEtag != null) "Cache-Control: private, max-age=3600\r\n" else ""
+        val common = (quotedEtag?.let { "ETag: $it\r\n" } ?: "") +
+            cacheHeader +
             "Content-Disposition: $disposition; filename=\"$safeName\"\r\n" +
             "Accept-Ranges: bytes\r\n" +
             "Access-Control-Allow-Origin: *\r\n" +
             "Access-Control-Expose-Headers: Content-Disposition, Content-Range, Accept-Ranges, ETag\r\n" +
             "Connection: close\r\n"
+
+        runCatching { socket.sendBufferSize = 256 * 1024 }
 
         val trackId = LiveTransferTracker.start(
             fileName = displayName,
@@ -361,13 +381,12 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
 
         fun streamTo(out: OutputStream, start: Long, length: Long) {
             var sent = 0L
-            FileInputStream(file).use { input ->
-                var toSkip = start
-                while (toSkip > 0) { val s = input.skip(toSkip); if (s <= 0) break; toSkip -= s }
+            RandomAccessFile(file, "r").use { raf ->
+                if (start > 0) raf.seek(start)
                 var remaining = length
-                val buf = ByteArray(64 * 1024)
+                val buf = ByteArray(128 * 1024)
                 while (remaining > 0) {
-                    val n = input.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
+                    val n = raf.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
                     if (n <= 0) break
                     out.write(buf, 0, n)
                     remaining -= n
@@ -377,7 +396,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             }
         }
 
-        val out = BufferedOutputStream(socket.getOutputStream())
+        val out = BufferedOutputStream(socket.getOutputStream(), 128 * 1024)
         try {
             if (range != null && range.startsWith("bytes=") && total > 0) {
                 val spec = range.removePrefix("bytes=").split(",")[0].trim()
@@ -568,6 +587,10 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         if (!isAdmin(auth.user)) err(403, "FORBIDDEN", "Owner or Admin role required")
     }
 
+    /** True only for requests from this same device (Agent app loopback). */
+    private fun isLoopback(ip: String): Boolean =
+        ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1" || ip.startsWith("127.")
+
     private fun bodyJson(req: Request): JsonObject {
         val text = req.bodyText().trim()
         if (text.isEmpty()) return JsonObject()
@@ -751,9 +774,13 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     }
 
     private fun handleHealth(socket: Socket) {
+        val serverId = agentPrefs.serverId.ifBlank {
+            agentPrefs.getOrCreateDeviceIdentifier().also { agentPrefs.serverId = it }
+        }
         val json = JsonObject().apply {
             addProperty("status", "healthy"); addProperty("app_name", "PocketNode")
             addProperty("version", "embedded-1.0")
+            addProperty("server_id", serverId)
             addProperty("uptime_seconds", (System.currentTimeMillis() - startedAtMs) / 1000.0)
             add("database_ok", jbool(true)); add("internal_storage_ok", jbool(store.storageRoot.exists()))
             add("sd_card_mounted", jbool(false))
@@ -844,6 +871,50 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             rest == listOf("me") && req.method == "GET" -> {
                 val auth = requireAuth(req)
                 writeJson(socket, 200, userSummary(auth.user))
+            }
+            rest == listOf("recovery/accounts") && req.method == "GET" -> {
+                // Username recovery: listable ONLY from this device
+                // (loopback) — never exposed to LAN clients.
+                if (!isLoopback(req.remoteIp)) {
+                    err(403, "RECOVERY_LOCAL_ONLY", "Account recovery is only available on the server device itself (PocketNode Agent app on the server phone).")
+                }
+                val arr = JsonArray().apply {
+                    store.listUsers().forEach { u ->
+                        add(JsonObject().apply {
+                            addProperty("id", u.id); addProperty("username", u.username)
+                            addProperty("display_name", u.displayName); add("email", jstr(u.email))
+                            addProperty("role", u.role); add("is_active", jbool(u.isActive))
+                            add("is_locked", jbool(store.lockedUntilMs(u.id) > System.currentTimeMillis()))
+                        })
+                    }
+                }
+                writeJson(socket, 200, arr)
+            }
+            rest == listOf("recovery/reset") && req.method == "POST" -> {
+                // Forgotten password/username recovery (owner, admin or
+                // client user): loopback-only, so only someone holding the
+                // server phone can use it. Passwords are hashed — recovery
+                // sets a NEW password, it never reveals the old one.
+                if (!isLoopback(req.remoteIp)) {
+                    err(403, "RECOVERY_LOCAL_ONLY", "Account recovery is only available on the server device itself (PocketNode Agent app on the server phone).")
+                }
+                val body = bodyJson(req)
+                val newPassword = body.str("new_password")
+                if (newPassword.length < 8) err(422, "VALIDATION_ERROR", "Password must be at least 8 characters")
+                val updated = try {
+                    store.resetCredentialsLocal(
+                        body.str("username"), body.strOrNull("new_username"), newPassword,
+                        source = "loopback recovery on server phone",
+                    )
+                } catch (ex: IllegalArgumentException) {
+                    err(409, "USERNAME_EXISTS", ex.message ?: "New username already exists")
+                } ?: err(404, "USER_NOT_FOUND", "No account with that username")
+                writeJson(socket, 200, JsonObject().apply {
+                    addProperty("id", updated.id); addProperty("username", updated.username)
+                    addProperty("display_name", updated.displayName); add("email", jstr(updated.email))
+                    addProperty("role", updated.role); add("is_active", jbool(updated.isActive))
+                    add("is_locked", jbool(false))
+                })
             }
             rest == listOf("password") && req.method == "POST" -> {
                 val auth = requireAuth(req)
@@ -1695,6 +1766,63 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                         arr.add(backupDto(f))
                     }
                 writeJson(socket, 200, arr)
+            }
+            rest == listOf("recovery/reset") && req.method == "POST" -> {
+                // Signed-in owner/admin resetting a locked-out account.
+                // An admin may not reset the owner's credentials.
+                val body = bodyJson(req)
+                val target = store.userByUsername(body.str("username").trim())
+                    ?: err(404, "USER_NOT_FOUND", "No account with that username")
+                if (target.role == "owner" && auth.user.role != "owner") {
+                    err(403, "FORBIDDEN", "Only the owner can reset the owner account's credentials")
+                }
+                val newPassword = body.str("new_password")
+                if (newPassword.length < 8) err(422, "VALIDATION_ERROR", "Password must be at least 8 characters")
+                val updated = try {
+                    store.resetCredentialsLocal(
+                        target.username, body.strOrNull("new_username"), newPassword,
+                        source = "signed-in admin recovery by '${auth.user.username}'",
+                    )
+                } catch (ex: IllegalArgumentException) {
+                    err(409, "USERNAME_EXISTS", ex.message ?: "New username already exists")
+                } ?: err(404, "USER_NOT_FOUND", "No account with that username")
+                writeJson(socket, 200, JsonObject().apply {
+                    addProperty("id", updated.id); addProperty("username", updated.username)
+                    addProperty("display_name", updated.displayName); add("email", jstr(updated.email))
+                    addProperty("role", updated.role); add("is_active", jbool(updated.isActive))
+                    add("is_locked", jbool(false))
+                })
+            }
+            rest == listOf("factory-reset") && req.method == "POST" -> {
+                // Owner-only wipe of ALL data + fresh owner account.
+                // Requires the owner's current password + RESET confirmation
+                // so a borrowed session token cannot wipe the server.
+                if (auth.user.role != "owner") err(403, "FORBIDDEN", "Only the owner can factory-reset the server")
+                val body = bodyJson(req)
+                if (body.str("confirmation").trim() != "RESET") {
+                    err(400, "CONFIRMATION_REQUIRED", "Type RESET to confirm wiping all data")
+                }
+                if (!store.verifyPassword(body.str("current_password"), auth.user.passwordHash, auth.user.salt)) {
+                    err(401, "INVALID_PASSWORD", "Current password is incorrect")
+                }
+                val newUsername = body.str("new_username").trim()
+                if (newUsername.length < 3) err(422, "VALIDATION_ERROR", "Username too short")
+                val newPassword = body.str("new_password")
+                if (newPassword.length < 8) err(422, "VALIDATION_ERROR", "Password must be at least 8 characters")
+                val newOwner = store.factoryResetLocal(
+                    newUsername, body.str("new_display_name", "Owner"), newPassword,
+                )
+                store.logAudit(
+                    newOwner.id, null, "admin.factory_reset", "user", newOwner.id,
+                    detail = "Factory reset via signed-in owner: all data wiped, fresh owner '${newOwner.username}' created",
+                    ip = req.remoteIp,
+                )
+                val resp = issueForUser(
+                    req, newOwner, body.str("device_name", "PocketNode Agent"),
+                    body.str("device_type", "agent"),
+                    body.str("device_identifier", auth.device.deviceIdentifier),
+                )
+                writeJson(socket, 200, resp)
             }
             else -> err(404, "NOT_FOUND", "Admin endpoint not found")
         }

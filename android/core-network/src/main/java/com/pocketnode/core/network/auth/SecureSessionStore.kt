@@ -99,6 +99,12 @@ class SecureSessionStore(context: Context, prefsName: String = "pocketnode_secur
             prefs.edit().putString(KEY_MAGIC_DNS, value.trim()).apply()
         }
 
+    var serverId: String
+        get() = prefs.getString(KEY_SERVER_ID, "") ?: ""
+        set(value) {
+            prefs.edit().putString(KEY_SERVER_ID, value.trim()).apply()
+        }
+
     fun isSignedIn(): Boolean = !accessToken.isNullOrBlank() && !refreshToken.isNullOrBlank()
 
     fun saveSession(tokens: TokenResponseDto) {
@@ -136,5 +142,6 @@ class SecureSessionStore(context: Context, prefsName: String = "pocketnode_secur
         private const val KEY_AUTO_BOOT = "auto_boot"
         private const val KEY_SERVER_PORT = "server_port"
         private const val KEY_MAGIC_DNS = "magic_dns"
+        private const val KEY_SERVER_ID = "server_id"
     }
 }

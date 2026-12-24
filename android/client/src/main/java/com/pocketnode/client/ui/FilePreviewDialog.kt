@@ -1,9 +1,9 @@
 package com.pocketnode.client.ui
 
 import android.graphics.Bitmap
-import android.widget.VideoView
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,13 +20,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.viewinterop.AndroidView
-import coil.compose.AsyncImage
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerView
+import coil.ImageLoader
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.pocketnode.core.network.models.FileDto
 import com.pocketnode.core.ui.components.FlatPanel
 import com.pocketnode.core.ui.components.HairlineDivider
@@ -36,15 +44,19 @@ import com.pocketnode.core.ui.theme.PocketColors
 import com.pocketnode.core.ui.theme.PocketGradients
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.core.content.FileProvider
+import okhttp3.OkHttpClient
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilePreviewDialog(
     file: FileDto,
     localFile: File?,
     loading: Boolean,
+    mediaUrl: String,
+    imageLoader: ImageLoader,
+    okHttpClient: OkHttpClient,
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
     onNoExternalHandler: () -> Unit = {},
@@ -118,7 +130,8 @@ fun FilePreviewDialog(
                     return@Box
                 }
 
-                if (loading) {
+                val streamsDirectly = ExternalFileOpener.isImage(file) || ExternalFileOpener.isPlayableVideo(file)
+                if (loading && !streamsDirectly) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.Center,
@@ -130,7 +143,7 @@ fun FilePreviewDialog(
                     }
                     return@Box
                 }
-                if (localFile == null) {
+                if (localFile == null && !streamsDirectly) {
                     FlatPanel(modifier = Modifier.align(Alignment.Center)) {
                         Text("Preview unavailable", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(8.dp))
@@ -142,117 +155,167 @@ fun FilePreviewDialog(
                 when {
                     ExternalFileOpener.isImage(file) -> {
                         var imageFailed by remember(file.id) { mutableStateOf(false) }
-                        // Unrenderable images (e.g. HEIC) go straight to the default gallery.
-                        LaunchedEffect(imageFailed) {
-                            if (imageFailed &&
-                                ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))
-                            ) {
-                                onDismiss()
-                            }
-                        }
                         if (imageFailed) {
                             FlatPanel(modifier = Modifier.align(Alignment.Center)) {
                                 Text("Couldn't display this image here", style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "Opening in your default gallery app…",
+                                    "Try downloading the image or opening it in your default gallery app.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = PocketColors.TextSecondary,
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = {
-                                        if (!ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
-                                            onNoExternalHandler()
+                                        val f = localFile
+                                        if (f != null) {
+                                            if (!ExternalFileOpener.open(context, f, ExternalFileOpener.effectiveMime(file))) {
+                                                onNoExternalHandler()
+                                            }
+                                        } else {
+                                            onDownload()
                                         }
                                     },
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().height(42.dp),
                                 ) {
-                                    Icon(Icons.Outlined.OpenInNew, contentDescription = null)
+                                    Icon(Icons.Outlined.Download, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Open in default app")
+                                    Text(if (localFile != null) "Open in default app" else "Download image")
                                 }
                             }
                         } else {
-                            AsyncImage(
-                                model = localFile,
+                            val req = remember(file.id, mediaUrl, localFile?.absolutePath) {
+                                ImageRequest.Builder(context)
+                                    .data(localFile ?: mediaUrl)
+                                    .diskCacheKey("img_${file.id}_${file.sha256}")
+                                    .memoryCacheKey("img_${file.id}_${file.sha256}")
+                                    .crossfade(true)
+                                    .build()
+                            }
+                            SubcomposeAsyncImage(
+                                model = req,
+                                imageLoader = imageLoader,
                                 contentDescription = file.name,
                                 modifier = Modifier.fillMaxSize(),
+                                loading = {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator()
+                                    }
+                                },
                                 onError = { imageFailed = true },
                             )
                         }
                     }
                     ExternalFileOpener.isPlayableVideo(file) -> {
-                        val videoUri = remember(localFile.absolutePath) {
-                            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", localFile)
+                        var streamError by remember(file.id) { mutableStateOf<String?>(null) }
+                        var isBuffering by remember(file.id) { mutableStateOf(true) }
+                        val exoPlayer = remember(file.id, mediaUrl, localFile?.absolutePath) {
+                            val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+                            val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+                            ExoPlayer.Builder(context)
+                                .setMediaSourceFactory(mediaSourceFactory)
+                                .build()
+                                .apply {
+                                    val uri = localFile?.let { android.net.Uri.fromFile(it) }
+                                        ?: android.net.Uri.parse(mediaUrl)
+                                    setMediaItem(MediaItem.fromUri(uri))
+                                    playWhenReady = true
+                                    prepare()
+                                }
+                        }
+                        DisposableEffect(exoPlayer) {
+                            val listener = object : Player.Listener {
+                                override fun onPlaybackStateChanged(playbackState: Int) {
+                                    isBuffering = playbackState == Player.STATE_BUFFERING
+                                }
+
+                                override fun onPlayerError(error: PlaybackException) {
+                                    streamError = error.localizedMessage ?: "Playback failed"
+                                }
+                            }
+                            exoPlayer.addListener(listener)
+                            onDispose {
+                                exoPlayer.removeListener(listener)
+                                exoPlayer.release()
+                            }
                         }
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    val frame = android.widget.FrameLayout(ctx)
-                                    val videoView = VideoView(ctx)
-                                    val controller = android.widget.MediaController(ctx)
-                                    controller.setAnchorView(frame)
-                                    videoView.setMediaController(controller)
-                                    videoView.setVideoURI(videoUri)
-                                    videoView.setOnPreparedListener { mp ->
-                                        mp.isLooping = false
-                                        videoView.start()
-                                        controller.show(0)
-                                    }
-                                    videoView.setOnErrorListener { _, _, _ ->
-                                        // Unsupported codec/container: hand off to the default player.
-                                        if (ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
-                                            onDismiss()
-                                        }
-                                        true
-                                    }
-                                    frame.addView(
-                                        videoView,
-                                        android.widget.FrameLayout.LayoutParams(
-                                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                                        ).apply { gravity = android.view.Gravity.CENTER },
-                                    )
-                                    frame
-                                },
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
                                     .background(androidx.compose.ui.graphics.Color.Black),
-                                onRelease = { frame ->
-                                    (frame.getChildAt(0) as? VideoView)?.stopPlayback()
-                                },
-                            )
+                            ) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        PlayerView(ctx).apply {
+                                            player = exoPlayer
+                                            useController = true
+                                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                                        }
+                                    },
+                                    update = { view -> view.player = exoPlayer },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                if (isBuffering && streamError == null) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.align(Alignment.Center),
+                                        color = androidx.compose.ui.graphics.Color.White,
+                                    )
+                                }
+                                if (streamError != null) {
+                                    FlatPanel(modifier = Modifier.align(Alignment.Center).padding(16.dp)) {
+                                        Text("Couldn't stream this video", style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            streamError.orEmpty(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = PocketColors.TextSecondary,
+                                        )
+                                        Spacer(Modifier.height(10.dp))
+                                        Button(
+                                            onClick = onDownload,
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                                        ) {
+                                            Icon(Icons.Outlined.Download, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Download video")
+                                        }
+                                    }
+                                }
+                            }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Playing in PocketNode player",
+                                if (localFile != null) "Playing local copy" else "Streaming from PocketNode",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = PocketColors.TextMuted,
                             )
                         }
                     }
                     ExternalFileOpener.isPdf(file) -> {
+                        val pdfFile = localFile ?: return@Box
                         PdfPagesView(
-                            file = localFile,
+                            file = pdfFile,
                             onOpenExternal = {
-                                if (!ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                if (!ExternalFileOpener.open(context, pdfFile, ExternalFileOpener.effectiveMime(file))) {
                                     onNoExternalHandler()
                                 }
                             },
                         )
                     }
                     else -> {
+                        val extFile = localFile ?: return@Box
                         // Documents/audio/unsupported containers: open straight
                         // away in the default app (this panel only remains if
                         // no app can handle the file).
-                        LaunchedEffect(localFile.absolutePath) {
-                            if (ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                        LaunchedEffect(extFile.absolutePath) {
+                            if (ExternalFileOpener.open(context, extFile, ExternalFileOpener.effectiveMime(file))) {
                                 onDismiss()
                             }
                         }
@@ -269,7 +332,7 @@ fun FilePreviewDialog(
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = {
-                                    if (!ExternalFileOpener.open(context, localFile, ExternalFileOpener.effectiveMime(file))) {
+                                    if (!ExternalFileOpener.open(context, extFile, ExternalFileOpener.effectiveMime(file))) {
                                         onNoExternalHandler()
                                     }
                                 },

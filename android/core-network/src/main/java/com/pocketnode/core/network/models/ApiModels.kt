@@ -280,6 +280,7 @@ data class HealthDto(
     @SerializedName("database_ok") val databaseOk: Boolean,
     @SerializedName("internal_storage_ok") val internalStorageOk: Boolean,
     @SerializedName("sd_card_mounted") val sdCardMounted: Boolean,
+    @SerializedName("server_id") val serverId: String? = null,
 )
 
 data class VolumeStatusDto(

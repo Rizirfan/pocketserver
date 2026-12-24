@@ -92,6 +92,16 @@ class MainActivity : ComponentActivity() {
 fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
     val state by vm.ui.collectAsState()
     val transfers by vm.transfers.collectAsState()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                vm.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var currentTab by remember { mutableStateOf(ClientTab.HOME) }
     var showTransfersScreen by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
@@ -425,6 +435,9 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
             file = previewTarget,
             localFile = state.previewLocalFile,
             loading = state.previewLoading,
+            mediaUrl = vm.mediaUrlFor(previewTarget.id, inline = true),
+            imageLoader = vm.imageLoader,
+            okHttpClient = vm.okHttpClient,
             onDownload = { vm.enqueueDownload(previewTarget) },
             onDismiss = vm::closePreview,
             onNoExternalHandler = { vm.showErrorMessage("No default app found for this file type") },

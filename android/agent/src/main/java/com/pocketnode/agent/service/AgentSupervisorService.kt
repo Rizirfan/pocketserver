@@ -8,6 +8,12 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -16,6 +22,7 @@ import com.pocketnode.agent.server.EmbeddedNasServer
 import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.core.network.api.PocketNodeClientFactory
 import com.pocketnode.core.network.auth.SecureSessionStore
+import com.pocketnode.core.network.diagnostics.LanServerDiscovery
 import com.pocketnode.core.network.diagnostics.NetworkInspector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +51,11 @@ class AgentSupervisorService : Service() {
 
     /** True after the user taps Stop, until they tap Start again (blocks auto-recovery). */
     @Volatile private var stoppedManually: Boolean = false
+    private var nsdManager: NsdManager? = null
+    private var nsdRegistrationListener: NsdManager.RegistrationListener? = null
+    @Volatile private var lastRegisteredPort: Int = -1
+    @Volatile private var lastLanIp: String? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -52,14 +64,98 @@ class AgentSupervisorService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification("Starting embedded NAS server…"))
         _state.value = _state.value.copy(agentRunning = true)
         AgentLogBuffer.log("INFO", "Agent supervisor service started (embedded NAS, no Termux required)")
+        registerNetworkCallback()
         // The Agent app *is* the server now: boot the embedded NAS immediately.
         startEmbeddedServer(manual = false)
         startMonitoringLoop()
     }
 
     private fun lanUrlFor(port: Int): String? {
-        val ip = NetworkInspector.inspect().lanIp ?: NetworkInspector.inspect().tailscaleIp
+        val snap = NetworkInspector.inspect()
+        val ip = snap.lanIp ?: snap.tailscaleIp
         return ip?.let { "http://$it:$port" }
+    }
+
+    private fun getOrCreateServerId(): String {
+        val existing = sessionStore.serverId
+        if (existing.isNotBlank()) return existing
+        val created = sessionStore.getOrCreateDeviceIdentifier()
+        sessionStore.serverId = created
+        return created
+    }
+
+    private fun registerNsdService(port: Int) {
+        val nsd = nsdManager ?: (getSystemService(Context.NSD_SERVICE) as? NsdManager)?.also { nsdManager = it }
+            ?: return
+        val currentLanIp = NetworkInspector.inspect().lanIp
+        if (nsdRegistrationListener != null && lastRegisteredPort == port && lastLanIp == currentLanIp) {
+            return
+        }
+        unregisterNsdService()
+        val serviceInfo = NsdServiceInfo().apply {
+            serviceName = "${LanServerDiscovery.SERVICE_NAME_PREFIX}-${getOrCreateServerId().takeLast(6)}"
+            serviceType = LanServerDiscovery.SERVICE_TYPE
+            this.port = port
+            setAttribute(LanServerDiscovery.TXT_SERVER_ID, getOrCreateServerId())
+        }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: NsdServiceInfo) {
+                lastRegisteredPort = port
+                lastLanIp = currentLanIp
+                AgentLogBuffer.log("INFO", "mDNS advertised ${info.serviceName} on port $port")
+            }
+
+            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                AgentLogBuffer.log("WARN", "mDNS registration failed (code $errorCode)")
+                nsdRegistrationListener = null
+            }
+
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {}
+            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
+        }
+        nsdRegistrationListener = listener
+        runCatching { nsd.registerService(serviceInfo, NsdManager.PROTOCOL_DNS_SD, listener) }
+            .onFailure { nsdRegistrationListener = null }
+    }
+
+    private fun unregisterNsdService() {
+        val listener = nsdRegistrationListener ?: return
+        nsdRegistrationListener = null
+        lastRegisteredPort = -1
+        runCatching { nsdManager?.unregisterService(listener) }
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                val port = sessionStore.configuredPort
+                val freshUrl = lanUrlFor(port)
+                if (_state.value.embeddedRunning) {
+                    _state.value = _state.value.copy(lanUrl = freshUrl)
+                    registerNsdService(port)
+                    updateNotification("NAS running • ${freshUrl ?: "port $port"}")
+                }
+            }
+
+            override fun onLost(network: Network) {
+                val freshUrl = lanUrlFor(sessionStore.configuredPort)
+                _state.value = _state.value.copy(lanUrl = freshUrl)
+            }
+        }
+        networkCallback = callback
+        runCatching { cm.registerNetworkCallback(request, callback) }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching { cm.unregisterNetworkCallback(callback) }
     }
 
     private fun startEmbeddedServer(manual: Boolean) {
@@ -67,6 +163,7 @@ class AgentSupervisorService : Service() {
         val server = embeddedServer ?: EmbeddedNasServer(applicationContext) { sessionStore.configuredPort }
             .also { embeddedServer = it }
         val st = server.start()
+        if (st.running) registerNsdService(st.port) else unregisterNsdService()
         _state.value = _state.value.copy(
             embeddedRunning = st.running,
             lanUrl = if (st.running) lanUrlFor(st.port) else null,
@@ -80,6 +177,7 @@ class AgentSupervisorService : Service() {
 
     private fun stopEmbeddedServer() {
         stoppedManually = true
+        unregisterNsdService()
         embeddedServer?.stop()
         _state.value = _state.value.copy(
             embeddedRunning = false, lanUrl = null, backendReachable = false,
@@ -126,8 +224,10 @@ class AgentSupervisorService : Service() {
                 }
 
                 val embedded = EmbeddedNasServer.state.value
-                val lanUrl = _state.value.lanUrl ?: lanUrlFor(sessionStore.configuredPort)
-                if (ok) {
+                // Always re-read the live LAN IP so Wi-Fi reconnects / DHCP renewals update immediately.
+                val lanUrl = lanUrlFor(sessionStore.configuredPort)
+                if (ok && embedded.running) {
+                    registerNsdService(sessionStore.configuredPort)
                     consecutiveFailures = 0
                     _state.value = _state.value.copy(
                         backendReachable = true,
@@ -201,6 +301,8 @@ class AgentSupervisorService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterNetworkCallback()
+        unregisterNsdService()
         embeddedServer?.stop()
         embeddedServer = null
         _state.value = _state.value.copy(agentRunning = false, embeddedRunning = false, lanUrl = null)

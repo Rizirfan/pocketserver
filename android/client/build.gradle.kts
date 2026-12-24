@@ -11,8 +11,8 @@ android {
         applicationId = "com.pocketnode.client"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.2.22"
+        versionCode = 28
+        versionName = "0.2.23"
     }
 
     buildTypes {
@@ -49,5 +49,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.datasource.okhttp)
     testImplementation(libs.junit)
 }

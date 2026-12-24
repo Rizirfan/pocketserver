@@ -1,12 +1,20 @@
 package com.pocketnode.client.ui
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.pocketnode.client.notifications.ClientNotifications
 import com.pocketnode.client.transfers.TransferWorker
 import com.pocketnode.core.network.api.ApiErrors
@@ -15,6 +23,7 @@ import com.pocketnode.core.network.auth.SecureSessionStore
 import com.pocketnode.core.network.cache.CachedFileEntity
 import com.pocketnode.core.network.cache.LocalTransferEntity
 import com.pocketnode.core.network.cache.PocketNodeLocalDb
+import com.pocketnode.core.network.diagnostics.LanServerDiscovery
 import com.pocketnode.core.network.models.*
 import com.pocketnode.core.network.pairing.QrPairingCodec
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class ClientUiState(
     val isSignedIn: Boolean = false,
@@ -75,6 +85,35 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    /** Shared authenticated OkHttpClient for Media3 ExoPlayer streaming & Coil. */
+    val okHttpClient get() = factory.okHttpClient
+
+    /** Shared Coil ImageLoader with auth headers, memory cache, and 128 MB disk cache. */
+    val imageLoader: ImageLoader by lazy {
+        val ctx = getApplication<Application>()
+        ImageLoader.Builder(ctx)
+            .okHttpClient(factory.okHttpClient)
+            .memoryCache {
+                MemoryCache.Builder(ctx)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(ctx.cacheDir, "image_cache"))
+                    .maxSizeBytes(128L * 1024L * 1024L)
+                    .build()
+            }
+            .crossfade(true)
+            .build()
+    }
+
+    fun mediaUrlFor(fileId: String, inline: Boolean = true): String =
+        factory.mediaUrlFor(fileId, inline)
+
+    fun thumbnailUrlFor(fileId: String): String =
+        factory.thumbnailUrlFor(fileId)
+
     val transfers: StateFlow<List<LocalTransferEntity>> = db.localTransferDao()
         .observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -88,6 +127,8 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     val ui: StateFlow<ClientUiState> = _ui
 
     private var pollJob: kotlinx.coroutines.Job? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val discoveryInFlight = AtomicBoolean(false)
 
     /** Server notification ids already surfaced to the user (dedupe across polls). */
     private val seenNotificationIds = mutableSetOf<String>()
@@ -95,12 +136,127 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
 
 
     init {
+        registerNetworkCallback()
         if (store.isSignedIn()) {
             refreshAll()
             startPolling()
         }
         recomputeCacheSize()
         observeCompletedUploads()
+    }
+
+    override fun onCleared() {
+        unregisterNetworkCallback()
+        stopPolling()
+        super.onCleared()
+    }
+
+    private fun isOnWifiOrEthernet(): Boolean {
+        val cm = getApplication<Application>()
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = getApplication<Application>()
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                factory.evictConnections()
+                if (store.isSignedIn()) {
+                    viewModelScope.launch { reconnectOnLan(forceRefresh = true) }
+                }
+            }
+
+            override fun onLost(network: Network) {
+                factory.evictConnections()
+                if (!isOnWifiOrEthernet() && _ui.value.serverOnline) {
+                    _ui.value = _ui.value.copy(serverOnline = false)
+                }
+            }
+        }
+        networkCallback = callback
+        runCatching { cm.registerNetworkCallback(request, callback) }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        val cm = getApplication<Application>()
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching { cm.unregisterNetworkCallback(callback) }
+    }
+
+    /** Called when the app returns to foreground so returning home reconnects instantly. */
+    fun onAppResumed() {
+        if (!store.isSignedIn()) return
+        if (!_ui.value.serverOnline || isOnWifiOrEthernet()) {
+            viewModelScope.launch { reconnectOnLan(forceRefresh = !_ui.value.serverOnline) }
+        }
+    }
+
+    /**
+     * Probes the saved server URL; if unreachable on Wi-Fi, runs mDNS/NSD discovery
+     * to find the Agent's new DHCP IP automatically (matching server_id when known).
+     */
+    private suspend fun reconnectOnLan(forceRefresh: Boolean = false): Boolean {
+        if (!store.isSignedIn()) return false
+        if (!discoveryInFlight.compareAndSet(false, true)) return false
+        return try {
+            val savedUrl = store.serverUrl
+            if (savedUrl.isNotBlank()) {
+                val ok = runCatching {
+                    withContext(Dispatchers.IO) { factory.createProbeApi(savedUrl).health() }
+                }.getOrNull()
+                if (ok != null && ok.status == "healthy") {
+                    ok.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
+                    val wasOffline = !_ui.value.serverOnline
+                    _ui.value = _ui.value.copy(serverOnline = true)
+                    if (wasOffline || forceRefresh) refreshAll()
+                    return true
+                }
+            }
+
+            if (!isOnWifiOrEthernet()) {
+                _ui.value = _ui.value.copy(serverOnline = false)
+                return false
+            }
+
+            val discovered = LanServerDiscovery.discover(
+                context = getApplication<Application>(),
+                expectedServerId = store.serverId.takeIf { it.isNotBlank() },
+                timeoutMs = 3_500L,
+            ) ?: return false
+
+            val verified = runCatching {
+                withContext(Dispatchers.IO) { factory.createProbeApi(discovered.url).health() }
+            }.getOrNull() ?: return false
+
+            val expectedId = store.serverId.takeIf { it.isNotBlank() }
+            if (expectedId != null && !verified.serverId.isNullOrBlank() && verified.serverId != expectedId) {
+                return false
+            }
+
+            store.serverUrl = discovered.url
+            verified.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
+            factory.evictConnections()
+            _ui.value = _ui.value.copy(
+                serverUrl = store.serverUrl,
+                serverOnline = verified.status == "healthy",
+                feedbackMessage = "Reconnected to server on Wi-Fi",
+            )
+            refreshAll()
+            true
+        } finally {
+            discoveryInFlight.set(false)
+        }
     }
 
     private fun observeCompletedUploads() {
@@ -142,8 +298,14 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
         if (pollJob?.isActive == true) return
         pollJob = viewModelScope.launch {
             while (true) {
-                kotlinx.coroutines.delay(20_000L)
+                kotlinx.coroutines.delay(if (_ui.value.serverOnline) 20_000L else 6_000L)
                 if (!store.isSignedIn()) break
+                if (!_ui.value.serverOnline) {
+                    if (isOnWifiOrEthernet()) {
+                        reconnectOnLan(forceRefresh = true)
+                    }
+                    continue
+                }
                 checkNotifications()
                 refreshUserQuota()
                 val s = _ui.value
@@ -354,9 +516,10 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshAll() {
         if (!store.isSignedIn()) return
         viewModelScope.launch {
-            val api = factory.createApi()
             try {
+                val api = factory.createApi()
                 val health = withContext(Dispatchers.IO) { api.health() }
+                health.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
                 val me = withContext(Dispatchers.IO) { api.me() }
                 _ui.value = _ui.value.copy(
                     serverOnline = health.status == "healthy",
@@ -364,6 +527,10 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 )
             } catch (_: Exception) {
                 _ui.value = _ui.value.copy(serverOnline = false)
+                if (isOnWifiOrEthernet() && !discoveryInFlight.get()) {
+                    val found = reconnectOnLan(forceRefresh = false)
+                    if (found) return@launch
+                }
             }
             loadDirectory(_ui.value.currentFolderId)
             loadRecent(_ui.value.recentMode)
@@ -683,6 +850,13 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openPreview(file: FileDto) {
+        // Images and playable videos stream directly over authenticated HTTP
+        // (with Range support for instant video start & seeking) — no full
+        // download wait before opening.
+        if (ExternalFileOpener.isImage(file) || ExternalFileOpener.isPlayableVideo(file)) {
+            _ui.value = _ui.value.copy(previewFile = file, previewLocalFile = null, previewLoading = false)
+            return
+        }
         _ui.value = _ui.value.copy(previewFile = file, previewLocalFile = null, previewLoading = true)
         viewModelScope.launch {
             try {
@@ -718,7 +892,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             val resp = factory.createApi().downloadFile(file.id, inline = true)
             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code()}")
             resp.body()?.byteStream()?.use { input ->
-                FileOutputStream(target).use { out -> input.copyTo(out) }
+                FileOutputStream(target).use { out -> input.copyTo(out, bufferSize = 64 * 1024) }
             }
         }
         return target
