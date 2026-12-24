@@ -4,9 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -124,10 +130,19 @@ fun FilePreviewDialog(
     val isVideo = ExternalFileOpener.isPlayableVideo(file)
     val isPdf = ExternalFileOpener.isPdf(file)
 
-    // Restore orientation on dismiss if video toggled fullscreen.
+    // Restore orientation and system bars on dismiss.
+    val view = LocalView.current
     DisposableEffect(Unit) {
         val originalOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (isVideo) {
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
         onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
             activity?.requestedOrientation = originalOrientation
         }
     }
@@ -556,7 +571,7 @@ private fun ModernVideoPlayer(
     var dragSeekMs by remember { mutableLongStateOf(0L) }
 
     var isMuted by remember { mutableStateOf(false) }
-    var isLandscape by remember { mutableStateOf(false) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var fillScreen by remember { mutableStateOf(false) }
     val speeds = remember { listOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f) }
     var speedIndex by remember { mutableIntStateOf(1) }
@@ -965,11 +980,10 @@ private fun ModernVideoPlayer(
 
                             IconButton(
                                 onClick = {
-                                    isLandscape = !isLandscape
                                     activity?.requestedOrientation = if (isLandscape) {
-                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                                     } else {
-                                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                                     }
                                     interactionNonce++
                                 },

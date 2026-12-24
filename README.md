@@ -4,8 +4,8 @@
 
 <p>
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/github/v/release/Rizirfan/pocketserver?label=Latest%20Release&color=111111&style=for-the-badge" alt="Latest Release" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.24"><img src="https://img.shields.io/badge/Client-v0.2.24-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.24" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.24"><img src="https://img.shields.io/badge/Agent-v0.2.21-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.21" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.25"><img src="https://img.shields.io/badge/Client-v0.2.25-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.25" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.25"><img src="https://img.shields.io/badge/Agent-v0.2.22-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.22" /></a>
   <a href="https://rizirfan.github.io/pocketserver/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white" alt="Documentation" /></a>
 </p>
 
@@ -19,12 +19,12 @@
   <a href="https://github.com/Rizirfan/pocketserver/stargazers"><img src="https://img.shields.io/github/stars/Rizirfan/pocketserver?style=flat-square&color=111111" alt="GitHub Stars" /></a>
 </p>
 
-## Download APKs (Latest: v0.2.24)
+## Download APKs (Latest: v0.2.25)
 
 <p>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.24/pocketnode-client-v0.2.24.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.24-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.25/pocketnode-client-v0.2.25.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.25-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
   &nbsp;
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.24/pocketnode-agent-v0.2.21.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.21-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.25/pocketnode-agent-v0.2.22.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.22-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
   &nbsp;
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/badge/All%20Releases-GitHub-555555?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
 </p>
@@ -64,6 +64,9 @@ PocketNode is a self-hosted personal NAS/private cloud platform that turns an un
 - **Automatic LAN reconnect (no rescan):** Agent advertises `_pocketnode._tcp.` via mDNS/NSD with a stable `server_id`; Client auto-discovers changed Wi-Fi IPs and reconnects immediately when returning home or resuming the app.
 - **Fast media streaming & B/W gallery viewers:** Client streams videos directly via Media3 ExoPlayer (HTTP Range seeking with `RandomAccessFile.seek()` on server) and loads images via authenticated Coil with memory + 128 MB disk cache. Both Agent and Client feature full-screen monochrome black & white image/video viewers with pinch-to-zoom, double-tap seek, playback speed (`0.5×`–`2×`), fullscreen landscape toggle, and info sheets.
 - **Pill bottom navigation:** Smooth Material 3–style expanding pill indicator with haptic feedback in both Agent and Client apps.
+- **Quick Msg (`/msg`) & Movies (`/movies`) web apps:** LAN-only, no-login web pages served directly by Agent matching PocketNode's default blue palette and sidebar/bottom-nav layout with crisp SVG icons and 3 themes (Light, Dark, Midnight). Quick Msg stores compact snippets in minimal bytes (`quick_msg.json`, max 100 entries); Movies auto-creates `PocketNode/Movies/` and streams video directly with HTTP `Range` seeking.
+- **Connection stability & LAN speed:** HTTP/1.1 Keep-Alive on `EmbeddedNasServer`, locked server port with IPv4-only NSD discovery, `WIFI_MODE_FULL_LOW_LATENCY` `WifiLock` + `PARTIAL_WAKE_LOCK` in Agent, and direct HTTP Range streaming in the Web file preview modal.
+- **Share & immersive video fixes:** Sharing works by username or UUID with proper recipient read/write permissions; video rotation is seamless (`configChanges`) with true immersive system-bar hiding.
 - **Recovery & factory reset:** forgotten usernames can be listed and passwords reset (owner/admin/client) **only on the server device** (Agent app “Forgot username or password?”, loopback API, or `python -m app.recovery_cli`), and an owner-only factory reset erases all data and creates a fresh admin server account. See [docs/recovery.md](docs/recovery.md).
 
 ## Architecture

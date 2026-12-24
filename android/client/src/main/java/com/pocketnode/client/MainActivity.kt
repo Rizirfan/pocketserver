@@ -381,10 +381,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                             vm.loadDirectory(id)
                             currentTab = ClientTab.FILES
                         },
-                        onOpenSharedFile = { fileId ->
-                            val found = state.files.firstOrNull { it.id == fileId }
-                            if (found != null) vm.openPreview(found)
-                        },
+                        onOpenSharedFile = { fileId -> vm.openPreviewById(fileId) },
                         onRevokeShare = vm::revokeShare,
                         onGoToFiles = { currentTab = ClientTab.FILES },
                     )

@@ -927,6 +927,97 @@ private fun ServerActionTile(
 }
 
 @Composable
+fun AgentCopyBox(
+    label: String,
+    value: String,
+    onCopy: (String) -> Unit,
+    onOpen: ((String) -> Unit)? = null,
+) {
+    var copied by remember(value) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            kotlinx.coroutines.delay(1500L)
+            copied = false
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(AgentControlShape)
+            .background(AgentColors.ActionSoft)
+            .border(1.dp, AgentColors.ActionBorder, AgentControlShape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AgentColors.Action)
+        Text(
+            value,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AgentColors.Ink,
+            softWrap = true,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onOpen != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(AgentColors.Card)
+                        .clickable { onOpen(value) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.OpenInNew,
+                        contentDescription = "Open $label",
+                        tint = AgentColors.Ink,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        "Open",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AgentColors.Ink,
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (copied) AgentColors.SuccessBg else AgentColors.Card)
+                    .clickable {
+                        onCopy(value)
+                        copied = true
+                    }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    contentDescription = if (copied) "Copied" else "Copy $label",
+                    tint = if (copied) AgentColors.Success else AgentColors.Action,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    if (copied) "Copied" else "Copy",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (copied) AgentColors.Success else AgentColors.Action,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun NetworkScreen(
     state: AgentUiState,
     onRefreshNetwork: () -> Unit,
@@ -940,6 +1031,16 @@ fun NetworkScreen(
     val liveNet by LiveTransferTracker.snapshot.collectAsState()
     val net = state.networkSnapshot
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val openUrl: (String) -> Unit = { target ->
+        runCatching {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(target),
+            )
+            ctx.startActivity(intent)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1005,32 +1106,45 @@ fun NetworkScreen(
             }
             Spacer(Modifier.height(10.dp))
             state.connectUrl?.let { url ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(AgentControlShape)
-                        .background(AgentColors.ActionSoft)
-                        .border(1.dp, AgentColors.ActionBorder, AgentControlShape)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("CONNECT URL (USER APP)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AgentColors.Action)
-                        Text(url, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    IconButton(
-                        onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(url)) },
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy", tint = AgentColors.Action, modifier = Modifier.size(16.dp))
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
+                AgentCopyBox(
+                    label = "Connect URL (User App)",
+                    value = url,
+                    onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                    onOpen = openUrl,
+                )
+                Spacer(Modifier.height(8.dp))
+                AgentCopyBox(
+                    label = "Quick Msg Web URL (No Login)",
+                    value = "$url/msg",
+                    onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                    onOpen = openUrl,
+                )
+                Spacer(Modifier.height(8.dp))
+                AgentCopyBox(
+                    label = "Movies Web URL (No Login)",
+                    value = "$url/movies",
+                    onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                    onOpen = openUrl,
+                )
+                Spacer(Modifier.height(8.dp))
             }
-            MetricRow("LAN / Wi-Fi IP", net?.lanIp ?: "Not connected")
-            HairlineDivider()
-            MetricRow("Tailscale IP", net?.tailscaleIp ?: "Optional")
+            if (!net?.lanIp.isNullOrBlank()) {
+                AgentCopyBox(label = "LAN / Wi-Fi IP", value = net!!.lanIp!!, onCopy = {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(it))
+                })
+                Spacer(Modifier.height(8.dp))
+            } else {
+                MetricRow("LAN / Wi-Fi IP", "Not connected")
+            }
+            if (!net?.tailscaleIp.isNullOrBlank()) {
+                AgentCopyBox(label = "Tailscale IP", value = net!!.tailscaleIp!!, onCopy = {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(it))
+                })
+                Spacer(Modifier.height(8.dp))
+            } else {
+                HairlineDivider()
+                MetricRow("Tailscale IP", "Optional")
+            }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(

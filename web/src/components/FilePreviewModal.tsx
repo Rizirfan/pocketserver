@@ -20,7 +20,7 @@ export function formatBytes(bytes: number): string {
 }
 
 export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [textBody, setTextBody] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,25 +46,30 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
 
   useEffect(() => {
     let active = true;
-    let urlToRevoke: string | null = null;
     setError(null);
-    setBlobUrl(null);
+    setStreamUrl(null);
     setTextBody(null);
     setMediaFailed(false);
 
     if (!isImage && !isPdf && !isText && !isVideoFile && !isAudioFile) return;
 
+    // Stream video/audio/images/PDF directly over HTTP Range instead of
+    // buffering the entire file into browser RAM as a Blob.
+    if (isImage || isVideoFile || isAudioFile || isPdf) {
+      try {
+        setStreamUrl(client.getStreamUrl(file.id, true));
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Failed to build preview URL");
+      }
+      return;
+    }
+
     client
       .fetchFileBlob(file.id, true)
       .then(async (blob) => {
         if (!active) return;
-        if (isText) {
-          const text = await blob.slice(0, 256 * 1024).text();
-          if (active) setTextBody(text);
-        } else {
-          urlToRevoke = URL.createObjectURL(blob);
-          setBlobUrl(urlToRevoke);
-        }
+        const text = await blob.slice(0, 256 * 1024).text();
+        if (active) setTextBody(text);
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : "Failed to load preview");
@@ -72,7 +77,6 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
 
     return () => {
       active = false;
-      if (urlToRevoke) URL.revokeObjectURL(urlToRevoke);
     };
   }, [client, file.id, isImage, isPdf, isText, isVideoFile, isAudioFile]);
 
@@ -97,37 +101,40 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
         </div>
         <div className="modal-body">
           {error && <div className="badge badge-err">{error}</div>}
-          {!error && !mediaFailed && (isImage || isPdf || isVideoFile || isAudioFile) && !blobUrl && (
+          {!error && !mediaFailed && (isImage || isPdf || isVideoFile || isAudioFile) && !streamUrl && (
             <p className="muted">Loading preview…</p>
           )}
-          {!error && !mediaFailed && isImage && blobUrl && (
+          {!error && !mediaFailed && isImage && streamUrl && (
             <img
-              src={blobUrl}
+              src={streamUrl}
               alt={file.name}
+              decoding="async"
               style={{ maxWidth: "100%", maxHeight: "70vh", display: "block", margin: "0 auto" }}
               onError={() => setMediaFailed(true)}
             />
           )}
-          {!error && !mediaFailed && isVideoFile && blobUrl && (
+          {!error && !mediaFailed && isVideoFile && streamUrl && (
             <video
-              src={blobUrl}
+              src={streamUrl}
               controls
+              autoPlay
               preload="metadata"
+              playsInline
               style={{ width: "100%", maxHeight: "70vh", display: "block", background: "#000" }}
               onError={() => setMediaFailed(true)}
             />
           )}
-          {!error && !mediaFailed && isAudioFile && blobUrl && (
+          {!error && !mediaFailed && isAudioFile && streamUrl && (
             <audio
-              src={blobUrl}
+              src={streamUrl}
               controls
               preload="metadata"
               style={{ width: "100%" }}
               onError={() => setMediaFailed(true)}
             />
           )}
-          {!error && isPdf && blobUrl && (
-            <iframe title={file.name} src={blobUrl} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)" }} />
+          {!error && isPdf && streamUrl && (
+            <iframe title={file.name} src={streamUrl} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)" }} />
           )}
           {!error && isText && textBody !== null && (
             <pre

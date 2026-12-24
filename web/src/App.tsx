@@ -36,6 +36,7 @@ import {
   type StoredSession,
 } from "./api";
 import { FilePreviewModal, formatBytes } from "./components/FilePreviewModal";
+import { CopyBox } from "./components/CopyBox";
 import type {
   BreadcrumbItem,
   FileItem,
@@ -1422,9 +1423,13 @@ export function App() {
                 <h2 className="panel-title" style={{ marginBottom: 10 }}>
                   Account Details
                 </h2>
-                <div className="muted">Username: {session.user.username}</div>
-                <div className="muted">Role: {session.user.role}</div>
-                <div className="muted">Server: {session.serverUrl}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <CopyBox label="Server URL" value={session.serverUrl} />
+                  <CopyBox label="Username" value={session.user.username} />
+                  <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                    Role: {session.user.role}
+                  </div>
+                </div>
               </div>
 
               <div className="panel">

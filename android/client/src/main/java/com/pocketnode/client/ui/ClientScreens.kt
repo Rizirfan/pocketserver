@@ -1628,6 +1628,7 @@ fun ProfileScreen(
     var showCurrentPwd by remember { mutableStateOf(false) }
     var showNewPwd by remember { mutableStateOf(false) }
     var showPasswordSection by remember { mutableStateOf(false) }
+    var showWebAccessSection by remember { mutableStateOf(false) }
     var showDevicesSection by remember { mutableStateOf(false) }
     var showNotificationsSection by remember { mutableStateOf(false) }
     var showAppearanceSection by remember { mutableStateOf(false) }
@@ -1713,8 +1714,60 @@ fun ProfileScreen(
         ClientPanel(padding = 0.dp) {
             ProfileMenuRow(Icons.Outlined.CloudDone, "Server & Connection", if (state.serverOnline) "Connected" else "Offline") { }
             HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
-            ProfileMenuRow(Icons.Outlined.Language, "Web App", "Open embedded web interface") { onOpenWebApp() }
-            HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
+            val baseUrl = state.serverUrl.trimEnd('/')
+            if (baseUrl.isNotBlank()) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                val openUrl: (String) -> Unit = { target ->
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(target),
+                            )
+                        )
+                    }
+                }
+                ProfileMenuRow(
+                    Icons.Outlined.Language,
+                    "Web Access",
+                    "Web App · Movies · Quick Msg",
+                    expanded = showWebAccessSection,
+                ) { showWebAccessSection = !showWebAccessSection }
+                AnimatedVisibility(
+                    visible = showWebAccessSection,
+                    enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ClientColors.Background)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ClientUrlBox(
+                            label = "Web App",
+                            url = baseUrl,
+                            onOpen = openUrl,
+                            onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                        )
+                        ClientUrlBox(
+                            label = "Movies",
+                            url = "$baseUrl/movies",
+                            onOpen = openUrl,
+                            onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                        )
+                        ClientUrlBox(
+                            label = "Quick Msg",
+                            url = "$baseUrl/msg",
+                            onOpen = openUrl,
+                            onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = ClientColors.Divider)
+            }
             ProfileMenuRow(Icons.Outlined.Lock, "Change Password", "Update account credentials", expanded = showPasswordSection) {
                 showPasswordSection = !showPasswordSection
             }
@@ -1954,6 +2007,85 @@ fun ProfileScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun ClientUrlBox(
+    label: String,
+    url: String,
+    onOpen: (String) -> Unit,
+    onCopy: (String) -> Unit,
+) {
+    var copied by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            kotlinx.coroutines.delay(1500L)
+            copied = false
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ClientControlShape)
+            .background(ClientColors.ActionSoft)
+            .border(1.dp, ClientColors.Border, ClientControlShape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ClientColors.Action)
+        Text(
+            url,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ClientColors.Ink,
+            softWrap = true,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(ClientColors.Card)
+                    .clickable { onOpen(url) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Outlined.OpenInNew, contentDescription = "Open $label", tint = ClientColors.Ink, modifier = Modifier.size(14.dp))
+                Text("Open", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ClientColors.Ink)
+            }
+            Spacer(Modifier.width(6.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (copied) ClientColors.SuccessBg else ClientColors.Card)
+                    .clickable {
+                        onCopy(url)
+                        copied = true
+                    }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    contentDescription = if (copied) "Copied" else "Copy $label",
+                    tint = if (copied) ClientColors.Success else ClientColors.Action,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    if (copied) "Copied" else "Copy",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (copied) ClientColors.Success else ClientColors.Action,
+                )
+            }
+        }
     }
 }
 

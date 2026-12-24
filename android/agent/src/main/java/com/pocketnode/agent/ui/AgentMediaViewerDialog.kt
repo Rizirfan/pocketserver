@@ -5,9 +5,15 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -134,9 +140,20 @@ fun AgentMediaViewerDialog(file: File, onDismiss: () -> Unit) {
     val isAudio = ext in setOf("mp3", "wav", "flac", "m4a", "aac", "ogg", "opus")
     var showInfo by remember { mutableStateOf(false) }
 
+    val view = LocalView.current
     DisposableEffect(Unit) {
         val orig = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        onDispose { activity?.requestedOrientation = orig }
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (isVideo) {
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = orig
+        }
     }
 
     Dialog(
@@ -394,7 +411,7 @@ private fun AgentVideoPlayer(
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekMs by remember { mutableLongStateOf(0L) }
     var isMuted by remember { mutableStateOf(false) }
-    var isLandscape by remember { mutableStateOf(false) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var fillScreen by remember { mutableStateOf(false) }
     val speeds = remember { listOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f) }
     var speedIndex by remember { mutableIntStateOf(1) }
@@ -736,11 +753,10 @@ private fun AgentVideoPlayer(
                             }
                             IconButton(
                                 onClick = {
-                                    isLandscape = !isLandscape
                                     activity?.requestedOrientation = if (isLandscape) {
-                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                                     } else {
-                                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                                     }
                                     interactionNonce++
                                 },

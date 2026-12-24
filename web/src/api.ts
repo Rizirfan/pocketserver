@@ -385,6 +385,11 @@ export class PocketNodeClient {
     return this.request<FileItem>(`/api/v1/transfers/${transfer.id}/complete`, { method: "POST" });
   }
 
+  getStreamUrl(fileId: string, inline = true): string {
+    const sess = this.getSession();
+    return `${sess.serverUrl}/api/v1/files/${fileId}/download?inline=${inline}&token=${encodeURIComponent(sess.accessToken)}`;
+  }
+
   async fetchFileBlob(fileId: string, inline = true): Promise<Blob> {
     const sess = this.getSession();
     let res = await fetch(`${sess.serverUrl}/api/v1/files/${fileId}/download?inline=${inline}`, {

@@ -15,6 +15,9 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         landing: resolve(__dirname, "landing.html"),
+        // Quick Msg page served by the embedded server at /msg;
+        // copy dist/msg.html into android assets webapp/ after build.
+        msg: resolve(__dirname, "msg.html"),
       },
     },
   },

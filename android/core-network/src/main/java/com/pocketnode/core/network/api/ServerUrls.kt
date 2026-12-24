@@ -56,6 +56,21 @@ object ServerUrls {
     /** True for loopback addresses that only work on the server phone itself. */
     fun isLoopback(url: String): Boolean =
         url.contains("127.0.0.1") || url.contains("localhost", ignoreCase = true)
+
+    /** Extracts the explicit port from a normalized URL, or [DEFAULT_AGENT_PORT] if absent. */
+    fun extractPort(raw: String): Int = try {
+        val uri = URI(normalizeForStorage(raw))
+        if (uri.port in 1..65535) uri.port else DEFAULT_AGENT_PORT
+    } catch (_: Exception) {
+        DEFAULT_AGENT_PORT
+    }
+
+    /** Extracts the host from a normalized URL, or null if invalid. */
+    fun extractHost(raw: String): String? = try {
+        URI(normalizeForStorage(raw)).host?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
 }
 
 /** Turns raw network/HTTP failures into actionable connection messages. */

@@ -71,6 +71,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     fun start(): EmbeddedServerState {
         if (isRunning) return currentState()
         refreshStoreIfRootChanged()
+        moviesDir()
         val port = portProvider()
         return try {
             val socket = ServerSocket()
@@ -160,48 +161,67 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         val remoteIp = socket.inetAddress?.hostAddress
         socket.use { sock ->
             try {
-                val input = BufferedInputStream(sock.getInputStream())
-                val requestLine = readLine(input) ?: return
-                if (requestLine.isBlank()) return
-                val parts = requestLine.split(" ")
-                if (parts.size < 2) { writeSimple(sock, 400, "Bad Request"); return }
-                val method = parts[0].uppercase()
-                val rawTarget = parts[1]
+                runCatching {
+                    sock.soTimeout = 30_000
+                    sock.tcpNoDelay = true
+                }
+                val input = BufferedInputStream(sock.getInputStream(), 16 * 1024)
+                var requestsServed = 0
+                while (!sock.isClosed && requestsServed < 100) {
+                    val requestLine = try {
+                        readLine(input)
+                    } catch (_: java.net.SocketTimeoutException) {
+                        break
+                    } ?: break
+                    if (requestLine.isBlank()) continue
+                    val parts = requestLine.split(" ")
+                    if (parts.size < 2) { writeSimple(sock, 400, "Bad Request"); break }
+                    val method = parts[0].uppercase()
+                    val rawTarget = parts[1]
+                    val version = parts.getOrNull(2)?.uppercase() ?: "HTTP/1.1"
 
-                val headers = mutableMapOf<String, String>()
-                while (true) {
-                    val line = readLine(input) ?: break
-                    if (line.isEmpty()) break
-                    val idx = line.indexOf(':')
-                    if (idx > 0) headers[line.substring(0, idx).trim().lowercase()] = line.substring(idx + 1).trim()
-                }
+                    val headers = mutableMapOf<String, String>()
+                    while (true) {
+                        val line = readLine(input) ?: break
+                        if (line.isEmpty()) break
+                        val idx = line.indexOf(':')
+                        if (idx > 0) headers[line.substring(0, idx).trim().lowercase()] = line.substring(idx + 1).trim()
+                    }
 
-                // Spool body to a temp file (streaming, low memory for large files).
-                var bodyFile: File? = null
-                val chunked = headers["transfer-encoding"]?.contains("chunked", true) == true
-                val contentLength = headers["content-length"]?.toLongOrNull() ?: 0L
-                if (method in listOf("POST", "PUT", "PATCH") && (chunked || contentLength > 0)) {
-                    bodyFile = File.createTempFile("pn-body-", ".tmp", store.tmpDir)
-                    spoolBody(input, bodyFile, if (chunked) -1L else contentLength)
-                }
+                    // Spool body to a temp file (streaming, low memory for large files).
+                    var bodyFile: File? = null
+                    val chunked = headers["transfer-encoding"]?.contains("chunked", true) == true
+                    val contentLength = headers["content-length"]?.toLongOrNull() ?: 0L
+                    if (method in listOf("POST", "PUT", "PATCH") && (chunked || contentLength > 0)) {
+                        bodyFile = File.createTempFile("pn-body-", ".tmp", store.tmpDir)
+                        spoolBody(input, bodyFile, if (chunked) -1L else contentLength)
+                    }
 
-                val (path, queryString) = rawTarget.split("?", limit = 2).let {
-                    it[0] to (it.getOrNull(1) ?: "")
+                    val (path, queryString) = rawTarget.split("?", limit = 2).let {
+                        it[0] to (it.getOrNull(1) ?: "")
+                    }
+                    val query = parseQuery(queryString)
+                    val segments = path.split("/").filter { it.isNotEmpty() }.map { URLDecoder.decode(it, "UTF-8") }
+                    val req = Request(method, path, segments, query, headers, bodyFile, remoteIp ?: "127.0.0.1", headers["user-agent"])
+                    var keepAlive = version != "HTTP/1.0" &&
+                        headers["connection"]?.equals("close", ignoreCase = true) != true
+                    try {
+                        route(sock, req)
+                    } catch (ex: ApiException) {
+                        writeJson(sock, ex.status, errorJson(ex.code, ex.message ?: "Request failed"))
+                    } catch (ex: Exception) {
+                        AgentLogBuffer.log("ERROR", "Unhandled error ${req.method} ${req.path}: ${ex.message}")
+                        ex.printStackTrace()
+                        writeJson(sock, 500, errorJson("INTERNAL_ERROR", ex.message ?: "Internal error"))
+                        keepAlive = false
+                    } finally {
+                        bodyFile?.let { runCatching { it.delete() } }
+                    }
+                    requestsServed++
+                    if (!keepAlive) break
                 }
-                val query = parseQuery(queryString)
-                val segments = path.split("/").filter { it.isNotEmpty() }.map { URLDecoder.decode(it, "UTF-8") }
-                val req = Request(method, path, segments, query, headers, bodyFile, remoteIp ?: "127.0.0.1", headers["user-agent"])
-                try {
-                    route(sock, req)
-                } catch (ex: ApiException) {
-                    writeJson(sock, ex.status, errorJson(ex.code, ex.message ?: "Request failed"))
-                } catch (ex: Exception) {
-                    AgentLogBuffer.log("ERROR", "Unhandled error ${req.method} ${req.path}: ${ex.message}")
-                    ex.printStackTrace()
-                    writeJson(sock, 500, errorJson("INTERNAL_ERROR", ex.message ?: "Internal error"))
-                } finally {
-                    bodyFile?.let { runCatching { it.delete() } }
-                }
+            } catch (_: java.net.SocketException) {
+                // Client disconnected normally.
             } catch (ex: Exception) {
                 AgentLogBuffer.log("ERROR", "Client error: ${ex.message}")
             }
@@ -298,7 +318,8 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     "Content-Length: ${bytes.size}\r\n" +
                     "Access-Control-Allow-Origin: *\r\n" +
                     "Cache-Control: no-cache\r\n" +
-                    "Connection: close\r\n\r\n"
+                    "Connection: keep-alive\r\n" +
+                    "Keep-Alive: timeout=30, max=100\r\n\r\n"
             socket.getOutputStream().apply {
                 write(head.toByteArray(Charsets.ISO_8859_1))
                 write(bytes)
@@ -326,7 +347,8 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n" +
             "Access-Control-Allow-Headers: Authorization, Content-Type, Range\r\n" +
             "Access-Control-Expose-Headers: Content-Disposition, Content-Range, Accept-Ranges, ETag\r\n" +
-            "Connection: close\r\n\r\n"
+            "Connection: keep-alive\r\n" +
+            "Keep-Alive: timeout=30, max=100\r\n\r\n"
         socket.getOutputStream().apply { write(head.toByteArray(Charsets.ISO_8859_1)); write(body); flush() }
     }
 
@@ -353,7 +375,8 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 "ETag: $quotedEtag\r\n" +
                 "Cache-Control: private, max-age=3600\r\n" +
                 "Access-Control-Allow-Origin: *\r\n" +
-                "Connection: close\r\n\r\n"
+                "Connection: keep-alive\r\n" +
+                "Keep-Alive: timeout=30, max=100\r\n\r\n"
             socket.getOutputStream().apply { write(notMod.toByteArray(Charsets.ISO_8859_1)); flush() }
             return
         }
@@ -367,7 +390,8 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             "Accept-Ranges: bytes\r\n" +
             "Access-Control-Allow-Origin: *\r\n" +
             "Access-Control-Expose-Headers: Content-Disposition, Content-Range, Accept-Ranges, ETag\r\n" +
-            "Connection: close\r\n"
+            "Connection: keep-alive\r\n" +
+            "Keep-Alive: timeout=30, max=100\r\n"
 
         runCatching { socket.sendBufferSize = 256 * 1024 }
 
@@ -573,7 +597,11 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     private fun isAdmin(user: NasStore.UserRow) = user.role == "owner" || user.role == "admin"
 
     private fun requireAuth(req: Request): AuthCtx {
-        val token = req.header("authorization")?.removePrefix("Bearer ")?.trim()
+        val headerToken = req.header("authorization")?.removePrefix("Bearer ")?.trim()
+        val queryToken = if (req.method == "GET" && req.path.endsWith("/download")) {
+            req.q("token")?.trim()
+        } else null
+        val token = headerToken?.takeIf { it.isNotBlank() } ?: queryToken
         if (token.isNullOrBlank()) err(401, "AUTH_REQUIRED", "Authentication required")
         val session = store.sessionByAccess(token!!) ?: err(401, "INVALID_TOKEN", "Invalid or expired token")
         val user = store.userById(session.userId) ?: err(401, "INVALID_TOKEN", "User not found")
@@ -590,6 +618,149 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     /** True only for requests from this same device (Agent app loopback). */
     private fun isLoopback(ip: String): Boolean =
         ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1" || ip.startsWith("127.")
+
+    /** True for loopback, private LAN (RFC1918), or Tailscale CGNAT addresses. */
+    private fun isLanOrLoopback(ip: String): Boolean {
+        if (isLoopback(ip)) return true
+        val parts = ip.split(".")
+        if (parts.size != 4) return false
+        val a = parts[0].toIntOrNull() ?: return false
+        val b = parts[1].toIntOrNull() ?: return false
+        return a == 10 ||
+            (a == 192 && b == 168) ||
+            (a == 172 && b in 16..31) ||
+            (a == 100 && b in 64..127)
+    }
+
+    // ---------- Minimal LAN-only Movies library (no login, direct Range streaming) ----------
+
+    private val movieExtensions = setOf("mp4", "mkv", "webm", "mov", "m4v", "3gp", "avi", "ogv")
+
+    private fun moviesDir(): File {
+        val dir = File(store.storageRoot, "Movies")
+        if (!dir.exists()) runCatching { dir.mkdirs() }
+        return dir
+    }
+
+    private fun cleanMovieTitle(filename: String): String {
+        val base = filename.substringBeforeLast('.')
+        return base.replace(Regex("[._-]+"), " ").trim().ifBlank { filename }
+    }
+
+    private fun handleMovies(socket: Socket, req: Request, rest: List<String>) {
+        if (!isLanOrLoopback(req.remoteIp)) err(403, "FORBIDDEN", "Movies is LAN-only")
+        val dir = moviesDir()
+        when {
+            rest.isEmpty() && req.method == "GET" -> {
+                val files = dir.listFiles()
+                    ?.filter { it.isFile && it.extension.lowercase() in movieExtensions }
+                    ?.sortedByDescending { it.lastModified() }
+                    ?: emptyList()
+                val arr = JsonArray()
+                files.forEach { f ->
+                    arr.add(
+                        JsonObject().apply {
+                            addProperty("name", f.name)
+                            addProperty("title", cleanMovieTitle(f.name))
+                            addProperty("ext", f.extension.lowercase())
+                            addProperty("size", f.length())
+                            addProperty("mtime", f.lastModified())
+                        }
+                    )
+                }
+                writeJson(socket, 200, arr)
+            }
+            rest == listOf("stream") && req.method == "GET" -> {
+                val name = req.q("name")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: err(400, "VALIDATION_ERROR", "Missing movie name")
+                val target = File(dir, name)
+                val canonicalDir = runCatching { dir.canonicalPath }.getOrElse { dir.absolutePath }
+                val canonicalFile = runCatching { target.canonicalPath }.getOrElse { "" }
+                if (!canonicalFile.startsWith(canonicalDir + File.separator) || !target.exists() || !target.isFile) {
+                    err(404, "NOT_FOUND", "Movie not found")
+                }
+                streamDownload(
+                    socket = socket,
+                    req = req,
+                    file = target,
+                    mime = mimeFor(target.name, "video/mp4"),
+                    displayName = target.name,
+                    inline = true,
+                    etag = "${target.length()}-${target.lastModified()}",
+                    username = "movies",
+                )
+            }
+            else -> err(404, "NOT_FOUND", "Movies endpoint not found")
+        }
+    }
+
+    // ---------- Minimal LAN-only quick message box (no login, compact JSON) ----------
+
+    private val msgLock = Any()
+    private val msgFile: File get() = File(appContext.filesDir, "quick_msg.json")
+
+    private fun readQuickMsgs(): JsonArray {
+        if (!msgFile.exists()) return JsonArray()
+        return runCatching {
+            val text = msgFile.readText(Charsets.UTF_8)
+            if (text.isBlank()) JsonArray() else JsonParser.parseString(text).asJsonArray
+        }.getOrElse { JsonArray() }
+    }
+
+    private fun writeQuickMsgs(arr: JsonArray) {
+        val tmp = File(appContext.filesDir, "quick_msg.tmp")
+        tmp.writeText(gson.toJson(arr), Charsets.UTF_8)
+        tmp.renameTo(msgFile)
+    }
+
+    private fun handleQuickMsg(socket: Socket, req: Request, rest: List<String>) {
+        if (!isLanOrLoopback(req.remoteIp)) err(403, "FORBIDDEN", "Quick Msg is LAN-only")
+        when {
+            rest.isEmpty() && req.method == "GET" -> {
+                val arr = synchronized(msgLock) { readQuickMsgs() }
+                writeJson(socket, 200, arr)
+            }
+            rest.isEmpty() && req.method == "POST" -> {
+                val text = bodyJson(req).str("t").trim()
+                if (text.isEmpty()) err(422, "VALIDATION_ERROR", "Message is empty")
+                if (text.length > 1024) err(422, "VALIDATION_ERROR", "Max 1024 characters")
+                val entry = JsonObject().apply {
+                    addProperty("i", java.util.UUID.randomUUID().toString().replace("-", "").take(6))
+                    addProperty("t", text)
+                    addProperty("ts", System.currentTimeMillis() / 1000L)
+                }
+                synchronized(msgLock) {
+                    val prev = readQuickMsgs()
+                    val next = JsonArray().apply {
+                        add(entry)
+                        // Cap at 100 messages to keep storage minimal (a few KB max).
+                        val keep = minOf(prev.size(), 99)
+                        for (idx in 0 until keep) add(prev[idx])
+                    }
+                    writeQuickMsgs(next)
+                }
+                writeJson(socket, 201, entry)
+            }
+            rest.size == 1 && req.method == "DELETE" -> {
+                val targetId = rest[0]
+                synchronized(msgLock) {
+                    val prev = readQuickMsgs()
+                    val next = JsonArray()
+                    for (idx in 0 until prev.size()) {
+                        val obj = prev[idx].asJsonObject
+                        if (obj.str("i") != targetId) next.add(obj)
+                    }
+                    writeQuickMsgs(next)
+                }
+                writeJson(socket, 200, JsonObject().apply { addProperty("ok", true) })
+            }
+            rest.isEmpty() && req.method == "DELETE" -> {
+                synchronized(msgLock) { writeQuickMsgs(JsonArray()) }
+                writeJson(socket, 200, JsonObject().apply { addProperty("ok", true) })
+            }
+            else -> err(404, "NOT_FOUND", "Message endpoint not found")
+        }
+    }
 
     private fun bodyJson(req: Request): JsonObject {
         val text = req.bodyText().trim()
@@ -634,17 +805,24 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     }
 
     private fun folderReadable(user: NasStore.UserRow, folder: NasStore.FolderRow): Boolean {
-        return isAdmin(user) || folder.ownerId == user.id
+        if (isAdmin(user) || folder.ownerId == user.id) return true
+        var cur: String? = folder.id
+        var guard = 0
+        while (cur != null && guard++ < 32) {
+            if (store.sharePermissionFor(user.id, "folder", cur) != null) return true
+            cur = store.folderById(cur)?.parentId
+        }
+        return false
     }
 
     private fun canReadFile(user: NasStore.UserRow, file: NasStore.FileRow): Boolean =
-        isAdmin(user) || file.ownerId == user.id
+        isAdmin(user) || file.ownerId == user.id || sharedPermission(user, file) != null
 
     private fun canWrite(user: NasStore.UserRow, file: NasStore.FileRow): Boolean =
-        isAdmin(user) || file.ownerId == user.id
+        isAdmin(user) || file.ownerId == user.id || sharedPermission(user, file) == "write"
 
     private fun visibleFiles(user: NasStore.UserRow, files: List<NasStore.FileRow>): List<NasStore.FileRow> =
-        if (isAdmin(user)) files else files.filter { it.ownerId == user.id }
+        if (isAdmin(user)) files else files.filter { canReadFile(user, it) }
 
     private fun checkQuota(user: NasStore.UserRow, incoming: Long) {
         if (user.quotaBytes > 0 && store.usedBytes(user.id) + incoming > user.quotaBytes) {
@@ -744,6 +922,18 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 addProperty("status", "ok"); addProperty("service", "PocketNode"); addProperty("api", "/api/v1/health")
             }); return
         }
+        // Minimal LAN-only quick message web page (no login required).
+        if (req.method == "GET" && seg == listOf("msg")) {
+            if (!isLanOrLoopback(req.remoteIp)) err(403, "FORBIDDEN", "Quick Msg is LAN-only")
+            if (serveWebAsset(socket, "/msg.html")) return
+            err(404, "NOT_FOUND", "msg.html missing")
+        }
+        // Minimal LAN-only Netflix-style Movies web page (no login required).
+        if (req.method == "GET" && seg == listOf("movies")) {
+            if (!isLanOrLoopback(req.remoteIp)) err(403, "FORBIDDEN", "Movies is LAN-only")
+            if (serveWebAsset(socket, "/movies.html")) return
+            err(404, "NOT_FOUND", "movies.html missing")
+        }
         // Serve embedded web UI (static assets) for non-API GET requests.
         if (req.method == "GET" && seg.firstOrNull() != "api") {
             if (serveWebAsset(socket, req.path)) return
@@ -760,6 +950,8 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
 
         when {
             rest == listOf("health") && req.method == "GET" -> handleHealth(socket)
+            rest.firstOrNull() == "msg" -> handleQuickMsg(socket, req, rest.drop(1))
+            rest.firstOrNull() == "movies" -> handleMovies(socket, req, rest.drop(1))
             rest.firstOrNull() == "auth" -> handleAuth(socket, req, rest.drop(1))
             rest.firstOrNull() == "users" -> handleUsers(socket, req, rest.drop(1))
             rest.firstOrNull() == "devices" -> handleDevices(socket, req, rest.drop(1))
@@ -1470,9 +1662,11 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val body = bodyJson(req)
                 val itemType = body.str("item_type")
                 val itemId = body.str("item_id")
-                val withId = body.str("shared_with_user_id")
+                val withId = body.str("shared_with_user_id").trim()
                 val permission = body.str("permission", "read")
-                val targetUser = store.userById(withId) ?: err(404, "NOT_FOUND", "Target user not found")
+                val targetUser = store.userById(withId)
+                    ?: store.userByUsername(withId)
+                    ?: err(404, "NOT_FOUND", "Target user '$withId' not found")
                 val itemName: String
                 if (itemType == "file") {
                     val file = store.fileById(itemId) ?: err(404, "NOT_FOUND", "File not found")

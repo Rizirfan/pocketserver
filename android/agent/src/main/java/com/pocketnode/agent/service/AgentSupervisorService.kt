@@ -12,10 +12,12 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.pocketnode.agent.MainActivity
 import com.pocketnode.agent.server.EmbeddedNasServer
@@ -55,7 +57,42 @@ class AgentSupervisorService : Service() {
     private var nsdRegistrationListener: NsdManager.RegistrationListener? = null
     @Volatile private var lastRegisteredPort: Int = -1
     @Volatile private var lastLanIp: String? = null
+    @Volatile private var lastNotificationText: String? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    private fun acquireServerLocks() {
+        runCatching {
+            if (wifiLock == null) {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wm?.createWifiLock(mode, "PocketNode:NasWifiLock")?.apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (wifiLock?.isHeld == false) wifiLock?.acquire()
+        }
+        runCatching {
+            if (wakeLock == null) {
+                val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PocketNode:NasWakeLock")?.apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (wakeLock?.isHeld == false) wakeLock?.acquire()
+        }
+    }
+
+    private fun releaseServerLocks() {
+        runCatching { if (wifiLock?.isHeld == true) wifiLock?.release() }
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -87,7 +124,7 @@ class AgentSupervisorService : Service() {
     private fun registerNsdService(port: Int) {
         val nsd = nsdManager ?: (getSystemService(Context.NSD_SERVICE) as? NsdManager)?.also { nsdManager = it }
             ?: return
-        val currentLanIp = NetworkInspector.inspect().lanIp
+        val currentLanIp = NetworkInspector.inspect().lanIp ?: return
         if (nsdRegistrationListener != null && lastRegisteredPort == port && lastLanIp == currentLanIp) {
             return
         }
@@ -102,7 +139,7 @@ class AgentSupervisorService : Service() {
             override fun onServiceRegistered(info: NsdServiceInfo) {
                 lastRegisteredPort = port
                 lastLanIp = currentLanIp
-                AgentLogBuffer.log("INFO", "mDNS advertised ${info.serviceName} on port $port")
+                AgentLogBuffer.log("INFO", "mDNS advertised ${info.serviceName} at $currentLanIp:$port")
             }
 
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
@@ -163,7 +200,13 @@ class AgentSupervisorService : Service() {
         val server = embeddedServer ?: EmbeddedNasServer(applicationContext) { sessionStore.configuredPort }
             .also { embeddedServer = it }
         val st = server.start()
-        if (st.running) registerNsdService(st.port) else unregisterNsdService()
+        if (st.running) {
+            acquireServerLocks()
+            registerNsdService(st.port)
+        } else {
+            releaseServerLocks()
+            unregisterNsdService()
+        }
         _state.value = _state.value.copy(
             embeddedRunning = st.running,
             lanUrl = if (st.running) lanUrlFor(st.port) else null,
@@ -177,6 +220,7 @@ class AgentSupervisorService : Service() {
 
     private fun stopEmbeddedServer() {
         stoppedManually = true
+        releaseServerLocks()
         unregisterNsdService()
         embeddedServer?.stop()
         _state.value = _state.value.copy(
@@ -297,10 +341,13 @@ class AgentSupervisorService : Service() {
     }
 
     private fun updateNotification(text: String) {
+        if (text == lastNotificationText) return
+        lastNotificationText = text
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
     }
 
     override fun onDestroy() {
+        releaseServerLocks()
         unregisterNetworkCallback()
         unregisterNsdService()
         embeddedServer?.stop()

@@ -169,16 +169,19 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             .build()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                factory.evictConnections()
+                // Do NOT blindly evict healthy pooled connections; only reconnect
+                // (and evict if the probe actually fails).
                 if (store.isSignedIn()) {
-                    viewModelScope.launch { reconnectOnLan(forceRefresh = true) }
+                    viewModelScope.launch { reconnectOnLan(forceRefresh = !_ui.value.serverOnline) }
                 }
             }
 
             override fun onLost(network: Network) {
-                factory.evictConnections()
-                if (!isOnWifiOrEthernet() && _ui.value.serverOnline) {
-                    _ui.value = _ui.value.copy(serverOnline = false)
+                if (!isOnWifiOrEthernet()) {
+                    factory.evictConnections()
+                    if (_ui.value.serverOnline) {
+                        _ui.value = _ui.value.copy(serverOnline = false)
+                    }
                 }
             }
         }
@@ -203,18 +206,31 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Probes the saved server URL; if unreachable on Wi-Fi, runs mDNS/NSD discovery
-     * to find the Agent's new DHCP IP automatically (matching server_id when known).
+     * Probes the saved server URL (locked to its configured port); only if it
+     * fails on Wi-Fi after retrying does it run mDNS/NSD discovery to update
+     * a changed DHCP IP — NEVER silently switching to a different port.
      */
     private suspend fun reconnectOnLan(forceRefresh: Boolean = false): Boolean {
         if (!store.isSignedIn()) return false
         if (!discoveryInFlight.compareAndSet(false, true)) return false
         return try {
             val savedUrl = store.serverUrl
+            val lockedPort = if (savedUrl.isNotBlank()) {
+                com.pocketnode.core.network.api.ServerUrls.extractPort(savedUrl).also {
+                    store.configuredPort = it
+                }
+            } else {
+                store.configuredPort
+            }
+
             if (savedUrl.isNotBlank()) {
                 val ok = runCatching {
                     withContext(Dispatchers.IO) { factory.createProbeApi(savedUrl).health() }
+                }.getOrNull() ?: runCatching {
+                    kotlinx.coroutines.delay(350L)
+                    withContext(Dispatchers.IO) { factory.createProbeApi(savedUrl).health() }
                 }.getOrNull()
+
                 if (ok != null && ok.status == "healthy") {
                     ok.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
                     val wasOffline = !_ui.value.serverOnline
@@ -225,15 +241,22 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             if (!isOnWifiOrEthernet()) {
+                factory.evictConnections()
                 _ui.value = _ui.value.copy(serverOnline = false)
                 return false
             }
 
+            // Saved IP did not respond — evict stale sockets and discover the same
+            // server on the **same port** (matching server_id when known).
+            factory.evictConnections()
             val discovered = LanServerDiscovery.discover(
                 context = getApplication<Application>(),
                 expectedServerId = store.serverId.takeIf { it.isNotBlank() },
+                expectedPort = lockedPort,
                 timeoutMs = 3_500L,
             ) ?: return false
+
+            if (discovered.port != lockedPort) return false
 
             val verified = runCatching {
                 withContext(Dispatchers.IO) { factory.createProbeApi(discovered.url).health() }
@@ -244,15 +267,19 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 return false
             }
 
-            store.serverUrl = discovered.url
+            val changed = discovered.url != savedUrl
+            if (changed) {
+                store.serverUrl = discovered.url
+                store.configuredPort = lockedPort
+                factory.evictConnections()
+            }
             verified.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
-            factory.evictConnections()
             _ui.value = _ui.value.copy(
                 serverUrl = store.serverUrl,
                 serverOnline = verified.status == "healthy",
-                feedbackMessage = "Reconnected to server on Wi-Fi",
+                feedbackMessage = if (changed) "Reconnected to server on Wi-Fi" else _ui.value.feedbackMessage,
             )
-            refreshAll()
+            if (changed || forceRefresh) refreshAll()
             true
         } finally {
             discoveryInFlight.set(false)
@@ -386,6 +413,9 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateServerUrl(url: String) {
         store.serverUrl = url
+        if (store.serverUrl.isNotBlank()) {
+            store.configuredPort = com.pocketnode.core.network.api.ServerUrls.extractPort(store.serverUrl)
+        }
         _ui.value = _ui.value.copy(serverUrl = store.serverUrl)
     }
 
@@ -447,6 +477,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (!QrPairingCodec.hasPairingCode(parsed)) {
             store.serverUrl = parsed.serverUrl
+            store.configuredPort = com.pocketnode.core.network.api.ServerUrls.extractPort(store.serverUrl)
             viewModelScope.launch {
                 _ui.value = _ui.value.copy(busy = true, serverUrl = store.serverUrl, errorMessage = null)
                 try {
@@ -467,6 +498,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         store.serverUrl = parsed.serverUrl
+        store.configuredPort = com.pocketnode.core.network.api.ServerUrls.extractPort(store.serverUrl)
         viewModelScope.launch {
             _ui.value = _ui.value.copy(busy = true, serverUrl = store.serverUrl, errorMessage = null)
             try {
@@ -845,6 +877,23 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 refreshUserQuota()
             } catch (ex: Exception) {
                 _ui.value = _ui.value.copy(errorMessage = "Delete folder failed: ${ex.message}")
+            }
+        }
+    }
+
+    fun openPreviewById(fileId: String) {
+        val local = _ui.value.files.firstOrNull { it.id == fileId }
+            ?: _ui.value.recentFiles.firstOrNull { it.id == fileId }
+        if (local != null) {
+            openPreview(local)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val info = withContext(Dispatchers.IO) { factory.createApi().fileInfo(fileId) }
+                openPreview(info)
+            } catch (ex: Exception) {
+                _ui.value = _ui.value.copy(errorMessage = "Could not open shared file: ${ex.message}")
             }
         }
     }

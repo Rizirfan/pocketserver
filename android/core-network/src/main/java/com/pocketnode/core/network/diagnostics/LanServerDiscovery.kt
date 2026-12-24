@@ -3,6 +3,7 @@ package com.pocketnode.core.network.diagnostics
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import java.net.Inet4Address
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -35,6 +36,7 @@ object LanServerDiscovery {
     suspend fun discover(
         context: Context,
         expectedServerId: String? = null,
+        expectedPort: Int? = null,
         timeoutMs: Long = 3_500L,
     ): DiscoveredServer? = withContext(Dispatchers.Main) {
         val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
@@ -81,7 +83,11 @@ object LanServerDiscovery {
                                 }
 
                                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                                    val host = serviceInfo.host?.hostAddress
+                                    @Suppress("DEPRECATION")
+                                    val addr = serviceInfo.host
+                                    val host = (addr as? Inet4Address)
+                                        ?.takeIf { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                                        ?.hostAddress
                                     val port = serviceInfo.port
                                     val txtId = serviceInfo.attributes[TXT_SERVER_ID]
                                         ?.toString(Charsets.UTF_8)
@@ -89,6 +95,10 @@ object LanServerDiscovery {
                                         ?.takeIf { it.isNotEmpty() }
 
                                     if (host.isNullOrBlank() || port <= 0) {
+                                        resolving.set(false)
+                                        return
+                                    }
+                                    if (expectedPort != null && expectedPort > 0 && port != expectedPort) {
                                         resolving.set(false)
                                         return
                                     }
