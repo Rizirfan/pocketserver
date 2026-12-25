@@ -3,7 +3,8 @@
   "private": true,
   "version": "0.2.27",
   "description": "PocketNode Client + Movies for Windows and Linux (Electron port of the Android apps, reusing web/)",
-  "author": "PocketNode",
+  "author": "Rizirfan <Rizirfan@users.noreply.github.com>",
+  "homepage": "https://github.com/Rizirfan/pocketserver",
   "main": "main.cjs",
   "scripts": {
     "build:web": "npm --prefix ../web run build -- --base=./ --outDir=../desktop/web-dist --emptyOutDir",
