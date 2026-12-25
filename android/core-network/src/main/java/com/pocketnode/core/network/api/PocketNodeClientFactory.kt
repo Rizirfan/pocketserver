@@ -24,7 +24,9 @@ class PocketNodeClientFactory(
     private val gson = GsonBuilder().create()
     private val refreshLock = Any()
     private val apiCache = ConcurrentHashMap<String, PocketNodeApi>()
-    private val connectionPool = ConnectionPool(8, 5, TimeUnit.MINUTES)
+    // Keep idle sockets strictly below EmbeddedNasServer's 30s Keep-Alive timeout
+    // so OkHttp retires idle connections before the server closes them.
+    private val connectionPool = ConnectionPool(8, 20, TimeUnit.SECONDS)
 
     private val sharedAuthClient: OkHttpClient by lazy {
         OkHttpClient.Builder()

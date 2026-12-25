@@ -33,8 +33,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class ClientUiState(
@@ -177,11 +179,12 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             override fun onLost(network: Network) {
-                if (!isOnWifiOrEthernet()) {
+                if (!store.isSignedIn()) return
+                // Don't immediately lock into Offline on a single network loss —
+                // VPN/Tailscale, cellular, or a new Wi-Fi may still reach the server.
+                viewModelScope.launch {
                     factory.evictConnections()
-                    if (_ui.value.serverOnline) {
-                        _ui.value = _ui.value.copy(serverOnline = false)
-                    }
+                    reconnectOnLan(forceRefresh = false)
                 }
             }
         }
@@ -227,6 +230,8 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 val ok = runCatching {
                     withContext(Dispatchers.IO) { factory.createProbeApi(savedUrl).health() }
                 }.getOrNull() ?: runCatching {
+                    // Evict stale sockets before retrying so we open a fresh TCP connection.
+                    factory.evictConnections()
                     kotlinx.coroutines.delay(350L)
                     withContext(Dispatchers.IO) { factory.createProbeApi(savedUrl).health() }
                 }.getOrNull()
@@ -234,7 +239,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 if (ok != null && ok.status == "healthy") {
                     ok.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
                     val wasOffline = !_ui.value.serverOnline
-                    _ui.value = _ui.value.copy(serverOnline = true)
+                    _ui.update { it.copy(serverOnline = true) }
                     if (wasOffline || forceRefresh) refreshAll()
                     return true
                 }
@@ -242,7 +247,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
 
             if (!isOnWifiOrEthernet()) {
                 factory.evictConnections()
-                _ui.value = _ui.value.copy(serverOnline = false)
+                _ui.update { it.copy(serverOnline = false) }
                 return false
             }
 
@@ -328,9 +333,9 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 kotlinx.coroutines.delay(if (_ui.value.serverOnline) 20_000L else 6_000L)
                 if (!store.isSignedIn()) break
                 if (!_ui.value.serverOnline) {
-                    if (isOnWifiOrEthernet()) {
-                        reconnectOnLan(forceRefresh = true)
-                    }
+                    // Always attempt reconnection (probe saved URL works on Wi-Fi,
+                    // Tailscale/VPN, hotspot, and cellular; mDNS runs only on Wi-Fi/Ethernet).
+                    reconnectOnLan(forceRefresh = true)
                     continue
                 }
                 checkNotifications()
@@ -548,18 +553,27 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshAll() {
         if (!store.isSignedIn()) return
         viewModelScope.launch {
-            try {
-                val api = factory.createApi()
-                val health = withContext(Dispatchers.IO) { api.health() }
-                health.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
-                val me = withContext(Dispatchers.IO) { api.me() }
-                _ui.value = _ui.value.copy(
-                    serverOnline = health.status == "healthy",
-                    user = me,
-                )
+            val health = try {
+                withContext(Dispatchers.IO) { factory.createApi().health() }
             } catch (_: Exception) {
-                _ui.value = _ui.value.copy(serverOnline = false)
-                if (isOnWifiOrEthernet() && !discoveryInFlight.get()) {
+                factory.evictConnections()
+                runCatching {
+                    withContext(Dispatchers.IO) { factory.createProbeApi(store.serverUrl).health() }
+                }.getOrNull()
+            }
+
+            if (health != null) {
+                health.serverId?.takeIf { it.isNotBlank() }?.let { store.serverId = it }
+                val healthy = health.status == "healthy"
+                _ui.update { it.copy(serverOnline = healthy) }
+                runCatching {
+                    withContext(Dispatchers.IO) { factory.createApi().me() }
+                }.getOrNull()?.let { me ->
+                    _ui.update { it.copy(user = me) }
+                }
+            } else {
+                _ui.update { it.copy(serverOnline = false) }
+                if (!discoveryInFlight.get()) {
                     val found = reconnectOnLan(forceRefresh = false)
                     if (found) return@launch
                 }
@@ -612,27 +626,30 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
                 )
             } catch (ex: Exception) {
                 val cached = withContext(Dispatchers.IO) { db.cachedFileDao().listInFolder(folderId) }
-                _ui.value = _ui.value.copy(
-                    serverOnline = false,
-                    files = cached.map {
-                        FileDto(
-                            id = it.id,
-                            ownerId = store.userId.orEmpty(),
-                            folderId = it.folderId,
-                            name = it.name,
-                            storageRoot = "internal",
-                            sizeBytes = it.sizeBytes,
-                            mimeType = it.mimeType,
-                            sha256 = it.sha256,
-                            isStarred = it.isStarred,
-                            isTrashed = false,
-                            createdAt = it.updatedAt,
-                            updatedAt = it.updatedAt,
-                            lastAccessedAt = null,
-                        )
-                    },
-                    errorMessage = "Offline cache shown: ${ex.message}",
-                )
+                val isConnectivity = ex is IOException
+                _ui.update {
+                    it.copy(
+                        serverOnline = if (isConnectivity) false else it.serverOnline,
+                        files = cached.map { c ->
+                            FileDto(
+                                id = c.id,
+                                ownerId = store.userId.orEmpty(),
+                                folderId = c.folderId,
+                                name = c.name,
+                                storageRoot = "internal",
+                                sizeBytes = c.sizeBytes,
+                                mimeType = c.mimeType,
+                                sha256 = c.sha256,
+                                isStarred = c.isStarred,
+                                isTrashed = false,
+                                createdAt = c.updatedAt,
+                                updatedAt = c.updatedAt,
+                                lastAccessedAt = null,
+                            )
+                        },
+                        errorMessage = if (isConnectivity) "Offline cache shown: ${ex.message}" else "Load failed: ${ex.message}",
+                    )
+                }
             }
         }
     }

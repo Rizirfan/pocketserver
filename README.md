@@ -4,8 +4,8 @@
 
 <p>
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/github/v/release/Rizirfan/pocketserver?label=Latest%20Release&color=111111&style=for-the-badge" alt="Latest Release" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.25"><img src="https://img.shields.io/badge/Client-v0.2.25-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.25" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.25"><img src="https://img.shields.io/badge/Agent-v0.2.22-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.22" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.26"><img src="https://img.shields.io/badge/Client-v0.2.26-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.26" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.26"><img src="https://img.shields.io/badge/Agent-v0.2.23-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.23" /></a>
   <a href="https://rizirfan.github.io/pocketserver/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white" alt="Documentation" /></a>
 </p>
 
@@ -19,12 +19,12 @@
   <a href="https://github.com/Rizirfan/pocketserver/stargazers"><img src="https://img.shields.io/github/stars/Rizirfan/pocketserver?style=flat-square&color=111111" alt="GitHub Stars" /></a>
 </p>
 
-## Download APKs (Latest: v0.2.25)
+## Download APKs (Latest: v0.2.26)
 
 <p>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.25/pocketnode-client-v0.2.25.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.25-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.26/pocketnode-client-v0.2.26.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.26-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
   &nbsp;
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.25/pocketnode-agent-v0.2.22.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.22-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.26/pocketnode-agent-v0.2.23.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.23-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
   &nbsp;
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/badge/All%20Releases-GitHub-555555?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
 </p>
