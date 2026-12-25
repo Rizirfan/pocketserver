@@ -24,6 +24,7 @@ import {
   Upload,
   User,
   ArrowLeftRight,
+  Clapperboard,
   File as FileIcon,
   Monitor,
   Sun,
@@ -36,6 +37,7 @@ import {
   type StoredSession,
 } from "./api";
 import { FilePreviewModal, formatBytes } from "./components/FilePreviewModal";
+import { MoviesView } from "./components/MoviesView";
 import { CopyBox } from "./components/CopyBox";
 import type {
   BreadcrumbItem,
@@ -48,7 +50,7 @@ import type {
   StorageStats,
 } from "./types";
 
-type NavTab = "dashboard" | "files" | "shared" | "transfers" | "profile";
+type NavTab = "dashboard" | "files" | "movies" | "shared" | "transfers" | "profile";
 
 function QrScanBox({ onResult, onError }: { onResult: (text: string) => void; onError: (msg: string) => void }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -628,6 +630,9 @@ export function App() {
           <button className={`nav-btn ${tab === "files" ? "active" : ""}`} onClick={() => setTab("files")}>
             <Folder size={16} /> Files
           </button>
+          <button className={`nav-btn ${tab === "movies" ? "active" : ""}`} onClick={() => setTab("movies")}>
+            <Clapperboard size={16} /> Movies
+          </button>
           <button className={`nav-btn ${tab === "shared" ? "active" : ""}`} onClick={() => setTab("shared")}>
             <Users size={16} /> Shared
           </button>
@@ -743,6 +748,12 @@ export function App() {
                   onClick={() => { setTab("files"); setMobileMenuOpen(false); }}
                 >
                   <Folder size={16} /> Files
+                </button>
+                <button
+                  className={`nav-btn ${tab === "movies" ? "active" : ""}`}
+                  onClick={() => { setTab("movies"); setMobileMenuOpen(false); }}
+                >
+                  <Clapperboard size={16} /> Movies
                 </button>
                 <button
                   className={`nav-btn ${tab === "shared" ? "active" : ""}`}
@@ -1251,6 +1262,8 @@ export function App() {
               )}
             </div>
           )}
+
+          {tab === "movies" && <MoviesView serverUrl={session.serverUrl} />}
 
           {tab === "shared" && (
             <>

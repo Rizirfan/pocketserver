@@ -131,7 +131,7 @@
         <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
         <img class="doc-logo" src="./logo.svg" alt="PocketNode logo" />
         <div class="doc-title-group">
-          <div class="doc-title-row"><span class="doc-title">PocketNode Docs</span><span class="version-chip">v0.2.26</span></div>
+          <div class="doc-title-row"><span class="doc-title">PocketNode Docs</span><span class="version-chip">v0.2.27</span></div>
           <span class="doc-subtitle">Self-Hosted Private NAS &amp; Cloud Guide</span>
         </div>
       </div>
@@ -144,7 +144,7 @@
         <div class="theme-group" role="group" aria-label="Theme switcher">
           <button type="button" data-mode="default" class="active">Auto</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
         </div>
-        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download APKs ↗</a>
+        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download App ↗</a>
       </div>
     </header>
     <div class="backdrop" id="backdrop"></div>
@@ -166,15 +166,16 @@
             <h1>Your Old Phone. Your Own Private Cloud.</h1>
             <p class="doc-lead">PocketNode turns any unused Android phone into a personal NAS server over your Wi-Fi — no Termux required, no cloud subscriptions, and full control over your files.</p>
             <div class="meta-bar">
-              <span><strong>Latest:</strong> Agent v0.2.23 / Client v0.2.26</span>
-              <span><strong>Platform:</strong> Android + Web</span>
+              <span><strong>Latest:</strong> Agent v0.2.24 / Client v0.2.27 / Desktop v0.2.27</span>
+              <span><strong>Platform:</strong> Android + Windows + Linux + Web</span>
               <span><strong>License:</strong> Open Source</span>
               <span><strong>Repo:</strong> Rizirfan/pocketserver</span>
             </div>
             <div class="cta-row">
               <a class="btn btn-primary" href="#install">Get Started</a>
               <a class="btn" href="#errors">Error Reference</a>
-              <a class="btn" href="https://github.com/Rizirfan/pocketserver/releases/latest" target="_blank" rel="noopener">Download APKs ↗</a>
+              <a class="btn" href="https://github.com/Rizirfan/pocketserver/releases/latest" target="_blank" rel="noopener">Download App ↗</a>
+              <a class="btn" href="./desktop-app.md" target="_blank" rel="noopener">Desktop Guide ↗</a>
             </div>
           </div>
           <div class="no-results" id="noResults"><h3>No matching sections found</h3><p>Try searching for another keyword like <code>port</code>, <code>QR</code>, <code>password</code>, or <code>locked</code>.</p></div>
@@ -188,15 +189,18 @@
               <li><span class="step-num">3</span><div class="step-body"><strong>Copy URL or show QR</strong>Copy your LAN URL (e.g. <code>http://192.168.1.50:8080</code>) or show the pairing QR from Agent.</div></li>
               <li><span class="step-num">4</span><div class="step-body"><strong>Install PocketNode Client on your daily phone</strong>Install <code>pocketnode-client-vX.Y.Z.apk</code>, enter/scan the server URL, and sign in.</div></li>
               <li><span class="step-num">5</span><div class="step-body"><strong>Open the Web App</strong>Visit the Agent server URL in a browser. The web UI is embedded and served by the Agent.</div></li>
+              <li><span class="step-num">6</span><div class="step-body"><strong>Or install PocketNode Desktop (Windows/Linux)</strong>Download from the <code>windows-v0.2.27</code> / <code>linux-v0.2.27</code> releases, enter the same server URL, and sign in — Files + Movies on your computer. See the <a href="./desktop-app.md" target="_blank" rel="noopener">Desktop Guide</a>.</div></li>
             </ol>
           </section>
 
           <section class="doc-section" id="apps">
-            <h2>All 3 Applications Included</h2>
+            <h2>All Applications Included</h2>
             <div class="grid-3">
               <div class="info-card"><h4>PocketNode Agent (Android)</h4><p>Server-phone admin console with embedded NAS server, user/device management, QR/URL pairing, and the embedded web app. Includes user management with username/password edit.</p></div>
               <div class="info-card"><h4>PocketNode Client (Android)</h4><p>User app for browsing files, uploads/downloads, previews, sharing, profile settings, and an in-app Web App screen that opens the server web interface.</p></div>
               <div class="info-card"><h4>PocketNode Web (Browser)</h4><p>Browser file manager embedded inside Agent. Supports login, file browsing, upload/download, and profile/password actions with show/hide password toggles.</p></div>
+              <div class="info-card"><h4>PocketNode Movies (Android)</h4><p>Standalone no-login movies app (v0.1.0): PocketNode/Movies library, Continue Watching, poster grid, resume points, VLC hand-off for MKV/AC3. Also via Jellyfin-compatible API in Agent.</p></div>
+              <div class="info-card"><h4>PocketNode Desktop (Windows/Linux)</h4><p>v0.2.27 Electron app combining Client + Movies: Files, Movies, Shared, Transfers, Profile. Separate releases: <code>windows-v0.2.27</code> and <code>linux-v0.2.27</code>. Full guide in <a href="./desktop-app.md" target="_blank" rel="noopener">desktop-app.md</a>.</p></div>
             </div>
           </section>
 
@@ -259,6 +263,8 @@
 
 Clients (same Wi-Fi / reachable network)
   ├─ PocketNode Client (Android, native UI + in-app Web App screen)
+  ├─ PocketNode Movies (Android, no-login movies library)
+  ├─ PocketNode Desktop (Windows/Linux, Client + Movies)
   └─ PocketNode Web    (desktop &amp; mobile browsers)</code></pre>
             </div>
           </section>
@@ -273,9 +279,15 @@ npm install
 npm run build
 # Copy web/dist/* into android/agent/src/main/assets/webapp/
 
-# 2. Build Android Agent &amp; Client APKs (JDK 17 + Gradle 9.4.1+)
+# 2. Build Android Agent, Client &amp; Movies APKs (JDK 17 + Gradle 9.4.1+)
 cd ../android
-gradle :agent:assembleDebug :client:assembleDebug</code></pre>
+gradle :agent:assembleDebug :client:assembleDebug :movies:assembleDebug
+
+# 3. Build Desktop installers (Windows/Linux, Node 18+)
+cd ../desktop
+npm install
+npm run dist:win     # PocketNode Setup *.exe + portable
+npm run dist:linux   # *.AppImage + *.deb (on a Linux host)</code></pre>
             </div>
           </section>
 

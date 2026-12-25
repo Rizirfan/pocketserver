@@ -4,8 +4,10 @@
 
 <p>
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/github/v/release/Rizirfan/pocketserver?label=Latest%20Release&color=111111&style=for-the-badge" alt="Latest Release" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.26"><img src="https://img.shields.io/badge/Client-v0.2.26-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.26" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.26"><img src="https://img.shields.io/badge/Agent-v0.2.23-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.23" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.27"><img src="https://img.shields.io/badge/Client-v0.2.27-000000?style=for-the-badge&logo=android&logoColor=white" alt="Client v0.2.27" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v0.2.27"><img src="https://img.shields.io/badge/Agent-v0.2.24-333333?style=for-the-badge&logo=android&logoColor=white" alt="Agent v0.2.24" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/windows-v0.2.27"><img src="https://img.shields.io/badge/Desktop%20Windows-v0.2.27-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Desktop Windows v0.2.27" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/linux-v0.2.27"><img src="https://img.shields.io/badge/Desktop%20Linux-v0.2.27-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Desktop Linux v0.2.27" /></a>
   <a href="https://rizirfan.github.io/pocketserver/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white" alt="Documentation" /></a>
 </p>
 
@@ -19,15 +21,37 @@
   <a href="https://github.com/Rizirfan/pocketserver/stargazers"><img src="https://img.shields.io/github/stars/Rizirfan/pocketserver?style=flat-square&color=111111" alt="GitHub Stars" /></a>
 </p>
 
-## Download APKs (Latest: v0.2.26)
+## Download (Latest: Android, Windows & Linux v0.2.27)
 
 <p>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.26/pocketnode-client-v0.2.26.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.26-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-client-v0.2.27.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.27-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
   &nbsp;
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.26/pocketnode-agent-v0.2.23.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.23-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-agent-v0.2.24.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.24-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
+  &nbsp;
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-movies-v0.1.0.apk"><img src="https://img.shields.io/badge/Download%20Movies%20APK-v0.1.0-555555?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Movies APK" /></a>
   &nbsp;
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/badge/All%20Releases-GitHub-555555?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
 </p>
+
+### Desktop — Windows & Linux (separate releases)
+
+| Platform | Release tag | Downloads |
+| --- | --- | --- |
+| **Windows** | [`windows-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/windows-v0.2.27) | `pocketnode-desktop-windows-v0.2.27-setup.exe` (installer), `pocketnode-desktop-windows-v0.2.27-portable.exe` (portable) |
+| **Linux** | [`linux-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/linux-v0.2.27) | `pocketnode-desktop-linux-v0.2.27.AppImage`, `pocketnode-desktop-linux-v0.2.27.deb` |
+
+PocketNode Desktop combines the Android **Client** and **Movies** apps for your computer — same server, same account. Full guide: [docs/desktop-app.md](docs/desktop-app.md).
+
+### Current versions
+
+| Component | Version | Notes |
+| --- | --- | --- |
+| Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
+| Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API; manual-stop reconnect fix |
+| Movies (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
+| Desktop (Windows/Linux) | **0.2.27** | First desktop release — Client + Movies in one app |
+| Web | **0.2.0** | Movies tab added |
+| Backend (Python/FastAPI) | 0.1.3 | Unchanged in this release |
 
 ## Documentation Website
 
@@ -49,6 +73,8 @@ PocketNode is a self-hosted personal NAS/private cloud platform that turns an un
 | **Embedded server** | Kotlin (in Agent app) | Default on-phone NAS server: same `/api/v1` API, SQLite metadata + files on disk, no Termux/Tailscale required | [`android/agent/.../server/`](android/agent/src/main/java/com/pocketnode/agent/server/) |
 | **Agent (Android)** | Kotlin, Jetpack Compose | Owner/admin console on the server phone: status, users, devices, storage, logs, settings, QR pairing, embedded server start/stop/restart | [`android/agent/`](android/agent/) |
 | **Client (Android)** | Kotlin, Jetpack Compose | User app: scan/paste server URL or QR, then browse, upload/download, organize, share, recent/starred, profile | [`android/client/`](android/client/) |
+| **Movies (Android)** | Kotlin, Jetpack Compose | Standalone no-login movies app: `PocketNode/Movies/` library, Continue Watching, ExoPlayer streaming, VLC hand-off | [`android/movies/`](android/movies/) |
+| **Desktop (Windows/Linux)** | Electron (React web UI) | Client + Movies for computers: Files, Movies, Shared, Transfers, Profile — separate `windows-v0.2.27` / `linux-v0.2.27` releases | [`desktop/`](desktop/) |
 | **Web** | React, TypeScript, Vite | Browser-based file manager + landing page (same backend API) | [`web/`](web/) |
 | **Termux scripts** | Bash | Legacy Android/Termux install/start/stop helpers for the Python backend (no longer required by the Android apps) | [`termux/`](termux/), [`infrastructure/termux/`](infrastructure/termux/) |
 
@@ -67,6 +93,9 @@ PocketNode is a self-hosted personal NAS/private cloud platform that turns an un
 - **Quick Msg (`/msg`) & Movies (`/movies`) web apps:** LAN-only, no-login web pages served directly by Agent matching PocketNode's default blue palette and sidebar/bottom-nav layout with crisp SVG icons and 3 themes (Light, Dark, Midnight). Quick Msg stores compact snippets in minimal bytes (`quick_msg.json`, max 100 entries); Movies auto-creates `PocketNode/Movies/` and streams video directly with HTTP `Range` seeking.
 - **Connection stability & LAN speed:** HTTP/1.1 Keep-Alive on `EmbeddedNasServer`, locked server port with IPv4-only NSD discovery, `WIFI_MODE_FULL_LOW_LATENCY` `WifiLock` + `PARTIAL_WAKE_LOCK` in Agent, and direct HTTP Range streaming in the Web file preview modal.
 - **Share & immersive video fixes:** Sharing works by username or UUID with proper recipient read/write permissions; video rotation is seamless (`configChanges`) with true immersive system-bar hiding.
+- **Desktop apps (Windows & Linux):** Electron builds of Client + Movies (`desktop/`, v0.2.27) with drag-and-drop uploads, Range previews, and a Movies tab with Continue Watching; MKV/AC3 hands off to VLC. Separate releases: `windows-v0.2.27`, `linux-v0.2.27` — see [docs/desktop-app.md](docs/desktop-app.md).
+- **Jellyfin-compatible Movies API:** Agent serves a minimal Jellyfin API on port 8443 backed by `PocketNode/Movies/`, so official Jellyfin Android/TV/Web clients can browse and stream your movies directly.
+- **Faster, stall-free video:** Client video player uses tuned ExoPlayer buffering (1s fast-start, 60s read-ahead, 10s back-buffer) with one automatic retry from the current position; the server-stopped state is now remembered so reconnect doesn't fight a manual stop.
 - **Recovery & factory reset:** forgotten usernames can be listed and passwords reset (owner/admin/client) **only on the server device** (Agent app “Forgot username or password?”, loopback API, or `python -m app.recovery_cli`), and an owner-only factory reset erases all data and creates a fresh admin server account. See [docs/recovery.md](docs/recovery.md).
 
 ## Architecture
@@ -85,6 +114,8 @@ Server phone (old Android phone, on Wi-Fi)
 Clients (same Wi-Fi / LAN, or optional Tailscale)
   ├─ PocketNode Agent   (owner/admin, on the server phone)
   ├─ PocketNode Client  (user app: scan QR or paste connect URL)
+  ├─ PocketNode Movies  (Android movies app, no login)
+  ├─ PocketNode Desktop (Windows/Linux Electron app: Client + Movies)
   └─ PocketNode Web     (browser)
 ```
 
@@ -164,6 +195,24 @@ Two-phone quick start (embedded server, no Termux):
 
 Details: [docs/embedded-nas.md](docs/embedded-nas.md).
 
+### 5. Desktop apps (Windows & Linux)
+
+Download the installer from the separate desktop releases
+([Windows `windows-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/windows-v0.2.27) ·
+[Linux `linux-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/linux-v0.2.27)),
+or build from source:
+
+```bash
+cd desktop
+npm install
+npm run dist:win     # Windows setup + portable .exe
+npm run dist:linux   # Linux AppImage + .deb (build on Linux)
+```
+
+Then: start the server in Agent → enter its connect URL in PocketNode
+Desktop → sign in → use **Files** and **Movies**. Full guide:
+[docs/desktop-app.md](docs/desktop-app.md).
+
 ## Configuration
 
 The backend is configured via environment variables (prefix `POCKETNODE_`) or `backend/.env`. See [`backend/.env.example`](backend/.env.example).
@@ -180,6 +229,7 @@ Important settings:
 
 - **Web Docs Site (GitHub Pages)**: https://rizirfan.github.io/pocketserver/
 - [Recovery & Factory Reset](docs/recovery.md)
+- [Desktop App Guide (Windows/Linux)](docs/desktop-app.md)
 - [Embedded NAS Server Guide](docs/embedded-nas.md)
 - [All Features](docs/features.md)
 - [Troubleshooting & Error Reference](docs/troubleshooting.md)

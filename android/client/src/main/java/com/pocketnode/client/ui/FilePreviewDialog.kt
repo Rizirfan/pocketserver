@@ -66,6 +66,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -586,8 +587,21 @@ private fun ModernVideoPlayer(
     val exoPlayer = remember(file.id, mediaUrl, localFile?.absolutePath) {
         val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+        // Fast start (1s) + generous read-ahead (60s) + back-buffer (10s) for
+        // smooth, stall-free LAN video & movie playback.
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 15_000,
+                /* maxBufferMs = */ 60_000,
+                /* bufferForPlaybackMs = */ 1_000,
+                /* bufferForPlaybackAfterRebufferMs = */ 2_000,
+            )
+            .setBackBuffer(/* backBufferDurationMs = */ 10_000, /* retainBackBufferFromKeyframe = */ true)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .build()
             .apply {
                 val uri = localFile?.let { android.net.Uri.fromFile(it) }
@@ -599,19 +613,30 @@ private fun ModernVideoPlayer(
     }
 
     DisposableEffect(exoPlayer) {
+        var retriedOnce = false
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+                if (playing) retriedOnce = false
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) {
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
+                    streamError = null
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (!retriedOnce && localFile == null) {
+                    retriedOnce = true
+                    val resumeAt = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    exoPlayer.prepare()
+                    exoPlayer.seekTo(resumeAt)
+                    exoPlayer.playWhenReady = true
+                    return
+                }
                 streamError = error.localizedMessage ?: "Playback failed"
                 isBuffering = false
             }

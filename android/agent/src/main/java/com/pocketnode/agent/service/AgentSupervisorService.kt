@@ -1,5 +1,6 @@
 package com.pocketnode.agent.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,6 +9,7 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -97,13 +99,22 @@ class AgentSupervisorService : Service() {
     override fun onCreate() {
         super.onCreate()
         sessionStore = SecureSessionStore(this, "pocketnode_agent_prefs")
+        stoppedManually = sessionStore.serverStoppedManually
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification("Starting embedded NAS server…"))
         _state.value = _state.value.copy(agentRunning = true)
         AgentLogBuffer.log("INFO", "Agent supervisor service started (embedded NAS, no Termux required)")
         registerNetworkCallback()
-        // The Agent app *is* the server now: boot the embedded NAS immediately.
-        startEmbeddedServer(manual = false)
+        // Keep running until the admin explicitly taps Stop.
+        if (!stoppedManually) {
+            startEmbeddedServer(manual = false)
+        } else {
+            _state.value = _state.value.copy(
+                embeddedRunning = false,
+                lastStatusMessage = "NAS stopped by admin",
+            )
+            updateNotification("NAS stopped • open PocketNode Agent to start")
+        }
         startMonitoringLoop()
     }
 
@@ -196,7 +207,10 @@ class AgentSupervisorService : Service() {
     }
 
     private fun startEmbeddedServer(manual: Boolean) {
-        if (manual) stoppedManually = false
+        if (manual) {
+            stoppedManually = false
+            sessionStore.serverStoppedManually = false
+        }
         val server = embeddedServer ?: EmbeddedNasServer(applicationContext) { sessionStore.configuredPort }
             .also { embeddedServer = it }
         val st = server.start()
@@ -220,6 +234,8 @@ class AgentSupervisorService : Service() {
 
     private fun stopEmbeddedServer() {
         stoppedManually = true
+        sessionStore.serverStoppedManually = true
+        cancelScheduledRestart()
         releaseServerLocks()
         unregisterNsdService()
         embeddedServer?.stop()
@@ -241,8 +257,14 @@ class AgentSupervisorService : Service() {
             ACTION_STOP_SERVER -> stopEmbeddedServer()
             ACTION_RESTART_SERVER -> {
                 stoppedManually = false
-                embeddedServer?.restart()
-                val st = EmbeddedNasServer.state.value
+                sessionStore.serverStoppedManually = false
+                val server = embeddedServer ?: EmbeddedNasServer(applicationContext) { sessionStore.configuredPort }
+                    .also { embeddedServer = it }
+                val st = server.restart()
+                if (st.running) {
+                    acquireServerLocks()
+                    registerNsdService(st.port)
+                }
                 _state.value = _state.value.copy(
                     embeddedRunning = st.running,
                     lanUrl = if (st.running) lanUrlFor(st.port) else null,
@@ -293,14 +315,19 @@ class AgentSupervisorService : Service() {
                     )
                     updateNotification("NAS offline • Recovery=${if (sessionStore.autoRestartEnabled && !stoppedManually) "ON" else "OFF"}")
 
-                    if (sessionStore.autoRestartEnabled && !stoppedManually && consecutiveFailures == 2) {
-                        AgentLogBuffer.log("WARN", "Embedded NAS unreachable; auto-recovering in-process")
+                    if (!stoppedManually && consecutiveFailures >= 2 && consecutiveFailures % 2 == 0) {
+                        AgentLogBuffer.log("WARN", "Embedded NAS unreachable (check #$consecutiveFailures); auto-recovering in-process")
                         val server = embeddedServer ?: EmbeddedNasServer(applicationContext) { sessionStore.configuredPort }
                             .also { embeddedServer = it }
                         val st = server.restart()
+                        if (st.running) {
+                            acquireServerLocks()
+                            registerNsdService(st.port)
+                        }
                         _state.value = _state.value.copy(
                             restartAttempts = _state.value.restartAttempts + 1,
                             embeddedRunning = st.running,
+                            lanUrl = if (st.running) lanUrlFor(st.port) else lanUrl,
                             lastStatusMessage = if (st.running) "Embedded NAS auto-recovered"
                                 else "Auto-recovery failed: ${st.error}",
                         )
@@ -346,6 +373,53 @@ class AgentSupervisorService : Service() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
     }
 
+    private fun scheduleRestart(delayMs: Long = 2_000L) {
+        if (stoppedManually) return
+        runCatching {
+            val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val restartIntent = Intent(applicationContext, AgentSupervisorService::class.java).apply {
+                action = ACTION_START_SERVER
+            }
+            val pi = PendingIntent.getForegroundService(
+                applicationContext,
+                RESTART_REQUEST_CODE,
+                restartIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            am.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + delayMs,
+                pi,
+            )
+        }
+    }
+
+    private fun cancelScheduledRestart() {
+        runCatching {
+            val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val restartIntent = Intent(applicationContext, AgentSupervisorService::class.java).apply {
+                action = ACTION_START_SERVER
+            }
+            val pi = PendingIntent.getForegroundService(
+                applicationContext,
+                RESTART_REQUEST_CODE,
+                restartIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+            ) ?: return
+            am.cancel(pi)
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swiping PocketNode Agent from Recents must NOT stop the server.
+        // Only the admin's explicit Stop button sets stoppedManually = true.
+        if (!stoppedManually) {
+            AgentLogBuffer.log("INFO", "App task removed; keeping Agent NAS alive")
+            scheduleRestart(1_500L)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         releaseServerLocks()
         unregisterNetworkCallback()
@@ -353,7 +427,12 @@ class AgentSupervisorService : Service() {
         embeddedServer?.stop()
         embeddedServer = null
         _state.value = _state.value.copy(agentRunning = false, embeddedRunning = false, lanUrl = null)
-        AgentLogBuffer.log("INFO", "Agent supervisor service stopped")
+        if (!stoppedManually) {
+            AgentLogBuffer.log("WARN", "Agent supervisor destroyed unexpectedly; scheduling restart")
+            scheduleRestart(2_000L)
+        } else {
+            AgentLogBuffer.log("INFO", "Agent supervisor service stopped by admin")
+        }
         scope.cancel()
         super.onDestroy()
     }
@@ -363,6 +442,7 @@ class AgentSupervisorService : Service() {
     companion object {
         private const val CHANNEL_ID = "pocketnode_agent_supervisor"
         private const val NOTIFICATION_ID = 4001
+        private const val RESTART_REQUEST_CODE = 4002
         const val ACTION_STOP_SUPERVISOR = "com.pocketnode.agent.STOP_SUPERVISOR"
         const val ACTION_START_SERVER = "com.pocketnode.agent.START_EMBEDDED_SERVER"
         const val ACTION_STOP_SERVER = "com.pocketnode.agent.STOP_EMBEDDED_SERVER"

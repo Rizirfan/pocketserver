@@ -2,6 +2,8 @@ package com.pocketnode.agent.server
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -57,6 +59,41 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
     @Volatile private var store = NasStore(appContext)
     private val agentPrefs by lazy { SecureSessionStore(appContext, "pocketnode_agent_prefs") }
     private val gson = Gson()
+
+    private val jellyfinHandler by lazy {
+        JellyfinCompatHandler(
+            serverIdProvider = {
+                agentPrefs.serverId.ifBlank {
+                    agentPrefs.getOrCreateDeviceIdentifier().also { agentPrefs.serverId = it }
+                }
+            },
+            portProvider = portProvider,
+            moviesDirProvider = { moviesDir() },
+            movieExtensions = movieExtensions,
+            cleanTitle = { cleanMovieTitle(it) },
+            mimeFor = { name, fallback -> mimeFor(name, fallback) },
+            writeJson = { sock, status, json -> writeJson(sock, status, json) },
+            writeRaw = { sock, status, reason, contentType, body -> writeRaw(sock, status, reason, contentType, body) },
+            writeEmpty = { sock, status -> writeEmpty(sock, status) },
+            streamFile = { sock, file, mime, displayName, etag ->
+                // Request object is supplied by handleJellyfin via thread-local.
+                val activeReq = activeJellyfinReq.get()
+                if (activeReq != null) {
+                    streamDownload(
+                        socket = sock,
+                        req = activeReq,
+                        file = file,
+                        mime = mime,
+                        displayName = displayName,
+                        inline = true,
+                        etag = etag,
+                        username = "jellyfin",
+                    )
+                }
+            },
+        )
+    }
+    private val activeJellyfinReq = ThreadLocal<Request?>()
 
     @Volatile private var serverSocket: ServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
@@ -352,6 +389,27 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         socket.getOutputStream().apply { write(head.toByteArray(Charsets.ISO_8859_1)); write(body); flush() }
     }
 
+    private fun writeRaw(socket: Socket, status: Int, reason: String, contentType: String, bodyText: String) {
+        val body = bodyText.toByteArray(Charsets.UTF_8)
+        val head = "HTTP/1.1 $status $reason\r\nContent-Type: $contentType\r\n" +
+            "Cache-Control: no-store\r\n" +
+            "Content-Length: ${body.size}\r\nAccess-Control-Allow-Origin: *\r\n" +
+            "Connection: keep-alive\r\n" +
+            "Keep-Alive: timeout=30, max=100\r\n\r\n"
+        socket.getOutputStream().apply { write(head.toByteArray(Charsets.ISO_8859_1)); write(body); flush() }
+    }
+
+    private fun writeEmpty(socket: Socket, status: Int) {
+        val reason = when (status) {
+            204 -> "No Content"; 404 -> "Not Found"; else -> "OK"
+        }
+        val head = "HTTP/1.1 $status $reason\r\nContent-Length: 0\r\n" +
+            "Access-Control-Allow-Origin: *\r\n" +
+            "Connection: keep-alive\r\n" +
+            "Keep-Alive: timeout=30, max=100\r\n\r\n"
+        socket.getOutputStream().apply { write(head.toByteArray(Charsets.ISO_8859_1)); flush() }
+    }
+
     private fun writeFileResponse(socket: Socket, req: Request, fileRow: NasStore.FileRow, inline: Boolean, username: String = "user") {
         val file = store.filePath(fileRow.relPath)
         if (!file.exists()) err(404, "FILE_NOT_FOUND", "Stored file is missing on disk")
@@ -393,7 +451,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             "Connection: keep-alive\r\n" +
             "Keep-Alive: timeout=30, max=100\r\n"
 
-        runCatching { socket.sendBufferSize = 256 * 1024 }
+        runCatching { socket.sendBufferSize = 512 * 1024 }
 
         val trackId = LiveTransferTracker.start(
             fileName = displayName,
@@ -405,22 +463,27 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
 
         fun streamTo(out: OutputStream, start: Long, length: Long) {
             var sent = 0L
+            var lastReportMs = 0L
             RandomAccessFile(file, "r").use { raf ->
                 if (start > 0) raf.seek(start)
                 var remaining = length
-                val buf = ByteArray(128 * 1024)
+                val buf = ByteArray(256 * 1024)
                 while (remaining > 0) {
                     val n = raf.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
                     if (n <= 0) break
                     out.write(buf, 0, n)
                     remaining -= n
                     sent += n
-                    LiveTransferTracker.update(trackId, sent, length)
+                    val now = System.currentTimeMillis()
+                    if (now - lastReportMs >= 500L) {
+                        lastReportMs = now
+                        LiveTransferTracker.update(trackId, sent, length)
+                    }
                 }
             }
         }
 
-        val out = BufferedOutputStream(socket.getOutputStream(), 128 * 1024)
+        val out = BufferedOutputStream(socket.getOutputStream(), 256 * 1024)
         try {
             if (range != null && range.startsWith("bytes=") && total > 0) {
                 val spec = range.removePrefix("bytes=").split(",")[0].trim()
@@ -441,6 +504,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val head = "HTTP/1.1 206 Partial Content\r\nContent-Type: $mime\r\n" +
                     "Content-Length: $length\r\nContent-Range: bytes $start-$end/$total\r\n$common\r\n"
                 out.write(head.toByteArray(Charsets.ISO_8859_1))
+                out.flush()
                 streamTo(out, start, length)
                 out.flush()
                 LiveTransferTracker.finish(trackId, LiveTransferStatus.COMPLETED, length)
@@ -448,6 +512,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val head = "HTTP/1.1 200 OK\r\nContent-Type: $mime\r\n" +
                     "Content-Length: $total\r\n$common\r\n"
                 out.write(head.toByteArray(Charsets.ISO_8859_1))
+                out.flush()
                 streamTo(out, 0, total)
                 out.flush()
                 LiveTransferTracker.finish(trackId, LiveTransferStatus.COMPLETED, total)
@@ -690,7 +755,70 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     username = "movies",
                 )
             }
+            rest == listOf("thumb") && req.method == "GET" -> {
+                val name = req.q("name")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: err(400, "VALIDATION_ERROR", "Missing movie name")
+                val target = File(dir, name)
+                val canonicalDir = runCatching { dir.canonicalPath }.getOrElse { dir.absolutePath }
+                val canonicalFile = runCatching { target.canonicalPath }.getOrElse { "" }
+                if (!canonicalFile.startsWith(canonicalDir + File.separator) || !target.exists() || !target.isFile) {
+                    err(404, "NOT_FOUND", "Movie not found")
+                }
+                val thumb = getOrCreateMovieThumb(target) ?: err(404, "THUMB_UNAVAILABLE", "No thumbnail available")
+                val bytes = thumb.readBytes()
+                val head = "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\n" +
+                    "Content-Length: ${bytes.size}\r\n" +
+                    "Cache-Control: public, max-age=86400\r\n" +
+                    "Access-Control-Allow-Origin: *\r\n" +
+                    "Connection: keep-alive\r\n" +
+                    "Keep-Alive: timeout=30, max=100\r\n\r\n"
+                socket.getOutputStream().apply {
+                    write(head.toByteArray(Charsets.ISO_8859_1))
+                    write(bytes)
+                    flush()
+                }
+            }
             else -> err(404, "NOT_FOUND", "Movies endpoint not found")
+        }
+    }
+
+    private fun getOrCreateMovieThumb(video: File): File? {
+        val cacheDir = File(store.storageRoot, ".pocketnode/movie_thumbs")
+        if (!cacheDir.exists()) runCatching { cacheDir.mkdirs() }
+        val keySeed = "${video.name}-${video.length()}-${video.lastModified()}"
+        val key = MessageDigest.getInstance("MD5")
+            .digest(keySeed.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val outFile = File(cacheDir, "$key.jpg")
+        if (outFile.exists() && outFile.length() > 0L) return outFile
+
+        val mmr = MediaMetadataRetriever()
+        return try {
+            mmr.setDataSource(video.absolutePath)
+            val durMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            // Pick ~8% into the movie (clamped 10s..180s) to skip black intro logos.
+            val frameUs = when {
+                durMs > 120_000L -> minOf(180_000L, (durMs * 0.08).toLong()) * 1000L
+                durMs > 20_000L -> 10_000_000L
+                else -> 1_000_000L
+            }
+            val raw = mmr.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: return null
+            val maxW = 540
+            val scaled = if (raw.width > maxW) {
+                val h = ((raw.height.toFloat() / raw.width.toFloat()) * maxW).toInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(raw, maxW, h, true).also { if (it !== raw) raw.recycle() }
+            } else raw
+            FileOutputStream(outFile).use { fos ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+            }
+            scaled.recycle()
+            if (outFile.exists() && outFile.length() > 0L) outFile else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { mmr.release() }
         }
     }
 
@@ -908,7 +1036,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             socket.getOutputStream().apply {
                 write(("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\n" +
                     "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n" +
-                    "Access-Control-Allow-Headers: Authorization, Content-Type, Range\r\n" +
+                    "Access-Control-Allow-Headers: Authorization, Content-Type, Range, X-Emby-Authorization, X-Emby-Token, X-MediaBrowser-Token, X-Emby-Client, X-Emby-Device-Name, X-Emby-Device-Id, X-Emby-Client-Version\r\n" +
                     "Access-Control-Max-Age: 86400\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                     .toByteArray(Charsets.ISO_8859_1)); flush()
             }
@@ -933,6 +1061,17 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             if (!isLanOrLoopback(req.remoteIp)) err(403, "FORBIDDEN", "Movies is LAN-only")
             if (serveWebAsset(socket, "/movies.html")) return
             err(404, "NOT_FOUND", "movies.html missing")
+        }
+        // Minimal LAN-only Jellyfin-compatible API backed by /sdcard/PocketNode/Movies.
+        if (jellyfinHandler.matches(seg)) {
+            activeJellyfinReq.set(req)
+            try {
+                if (jellyfinHandler.handle(socket, req.method, seg, req.query, req.remoteIp, isLanOrLoopback(req.remoteIp))) {
+                    return
+                }
+            } finally {
+                activeJellyfinReq.remove()
+            }
         }
         // Serve embedded web UI (static assets) for non-API GET requests.
         if (req.method == "GET" && seg.firstOrNull() != "api") {

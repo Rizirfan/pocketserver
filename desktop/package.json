@@ -1,0 +1,79 @@
+{
+  "name": "pocketnode-desktop",
+  "private": true,
+  "version": "0.2.27",
+  "description": "PocketNode Client + Movies for Windows and Linux (Electron port of the Android apps, reusing web/)",
+  "author": "PocketNode",
+  "main": "main.cjs",
+  "scripts": {
+    "build:web": "npm --prefix ../web run build -- --base=./ --outDir=../desktop/web-dist --emptyOutDir",
+    "start": "npm run build:web && electron .",
+    "dev": "electron .",
+    "dist:win": "npm run build:web && electron-builder --win",
+    "dist:linux": "npm run build:web && electron-builder --linux",
+    "dist": "npm run build:web && electron-builder --win --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.pocketnode.desktop",
+    "productName": "PocketNode",
+    "copyright": "PocketNode",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "web-dist/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Network"
+    }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "electron-builder@25.1.8": true
+  }
+}

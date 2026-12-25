@@ -1,0 +1,41 @@
+name: Desktop (Windows/Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    # Separate desktop release lines, independent of the Android `v*` tag:
+    #   windows-v0.2.27  -> Windows installers
+    #   linux-v0.2.27    -> Linux AppImage + deb
+    tags: ["windows-v*", "linux-v*", "desktop-v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            desktop/package.json
+      - name: Install (web + desktop)
+        run: |
+          npm --prefix web ci
+          npm --prefix desktop install
+      - name: Build desktop (${{ matrix.target }})
+        run: npm --prefix desktop run dist:${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocketnode-desktop-${{ matrix.target }}
+          path: desktop/release/*
+          if-no-files-found: error

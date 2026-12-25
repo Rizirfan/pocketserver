@@ -118,7 +118,7 @@ export function FilePreviewModal({ client, file, onDownload, onClose }: Props) {
               src={streamUrl}
               controls
               autoPlay
-              preload="metadata"
+              preload="auto"
               playsInline
               style={{ width: "100%", maxHeight: "70vh", display: "block", background: "#000" }}
               onError={() => setMediaFailed(true)}

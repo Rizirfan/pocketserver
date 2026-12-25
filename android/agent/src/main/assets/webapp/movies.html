@@ -95,17 +95,14 @@ svg{width:17px;height:17px;stroke:currentColor;stroke-width:2;stroke-linecap:rou
 .csub{font-size:11px;color:var(--text-2);margin-top:2px}
 .empty{text-align:center;color:var(--text-2);padding:44px 18px;border:1px dashed var(--bd);border-radius:8px;background:var(--panel);font-size:13px}
 .empty code{background:var(--surface-2);color:var(--ink);padding:2px 6px;border-radius:4px;font-family:ui-monospace,Menlo,monospace}
-.modal{position:fixed;inset:0;z-index:50;background:#000;display:none}
-.modal.open{display:block}
-video{position:absolute;inset:0;width:100%;height:100%;background:#000;outline:none}
-.chrome{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;transition:opacity .2s}
-.chrome.hide{opacity:0}
-.m-top,.m-bot{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;flex-wrap:wrap}
-.m-bot{padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(0,0,0,.92),transparent)}
-.m-top{background:linear-gradient(180deg,rgba(0,0,0,.92),transparent)}
-.m-title{font-size:15px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70vw}
-.m-acts{display:flex;gap:6px}
-.ctl{display:inline-flex;align-items:center;gap:5px;background:rgba(18,22,32,.86);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:7px;padding:7px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none}
+.modal{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
+.modal.open{display:flex}
+.m-top{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0b0e14;border-bottom:1px solid rgba(255,255,255,.1);z-index:2}
+.m-title{font-size:14px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.m-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.player-stage{position:relative;flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+video{width:100%;height:100%;background:#000;outline:none;display:block;object-fit:contain}
+.ctl{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .ctl svg{width:14px;height:14px}
 .ctl:hover{background:#2557d6;border-color:#2557d6}
 .bnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--topbar);backdrop-filter:blur(12px);border-top:1px solid var(--bd);padding:6px 10px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
@@ -190,25 +187,24 @@ video{position:absolute;inset:0;width:100%;height:100%;background:#000;outline:n
 </nav>
 
 <div class="modal" id="modal">
-  <video id="vid" controls playsinline preload="metadata"></video>
-  <div class="chrome" id="chrome">
-    <div class="m-top">
-      <div class="m-title" id="mTitle"></div>
-      <button class="ctl" onclick="closePlayer()"><svg viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>Close</button>
+  <div class="m-top">
+    <div class="m-title" id="mTitle"></div>
+    <div class="m-acts">
+      <span class="ctl" id="bufPill" style="pointer-events:none;opacity:.8">0%</span>
+      <button class="ctl" id="spdBtn" onclick="cycleSpeed()" title="Playback speed">1x</button>
+      <a class="ctl" id="dlLink" download title="Download movie"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Save</a>
+      <button class="ctl" onclick="closePlayer()" title="Close player"><svg viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>Close</button>
     </div>
-    <div class="m-bot">
-      <div class="m-acts">
-        <button class="ctl" onclick="skip(-10)"><svg viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>-10s</button>
-        <button class="ctl" onclick="skip(10)"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>+10s</button>
-        <button class="ctl" id="spdBtn" onclick="cycleSpeed()">1x</button>
-      </div>
-      <div class="m-acts">
-        <button class="ctl" onclick="toggleFull()"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>Full</button>
-        <a class="ctl" id="dlLink" download><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Save</a>
-      </div>
+  </div>
+  <div class="player-stage">
+    <video id="vid" controls playsinline preload="auto"></video>
+    <div id="bufOverlay" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:rgba(0,0,0,.65);padding:14px 20px;border-radius:10px;color:#fff;font-size:13px;font-weight:600">
+      <div style="width:32px;height:32px;border:3px solid rgba(255,255,255,.28);border-top-color:#fff;border-radius:50%;animation:pnspin .8s linear infinite"></div>
+      <span id="bufText">Buffering…</span>
     </div>
   </div>
 </div>
+<style>@keyframes pnspin{to{transform:rotate(360deg)}}</style>
 
 <script>
 const THEME_KEY="pocketnode_ui_theme";
@@ -221,14 +217,34 @@ function setTheme(t){
 }
 setTheme(localStorage.getItem(THEME_KEY)||"light");
 
-let movies=[];const speeds=[0.75,1,1.25,1.5,2];let spdIdx=1;let hideTimer=null;
-const vid=document.getElementById("vid");const modal=document.getElementById("modal");const chrome=document.getElementById("chrome");
+let movies=[];const speeds=[0.75,1,1.25,1.5,2];let spdIdx=1;let stallTimer=null;let retryCount=0;
+const vid=document.getElementById("vid");const modal=document.getElementById("modal");
+const bufOverlay=document.getElementById("bufOverlay");const bufText=document.getElementById("bufText");const bufPill=document.getElementById("bufPill");
 const pVars=["var(--p1)","var(--p2)","var(--p3)"];
 function esc(s){return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h);}
 function fmtBytes(b){if(b<1024)return b+" B";const kb=b/1024;if(kb<1024)return kb.toFixed(1)+" KB";const mb=kb/1024;if(mb<1024)return mb.toFixed(1)+" MB";return (mb/1024).toFixed(2)+" GB";}
 function fmtDate(ms){return new Date(ms).toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"});}
 function streamUrl(name){return "/api/v1/movies/stream?name="+encodeURIComponent(name);}
+function thumbUrl(name){return "/api/v1/movies/thumb?name="+encodeURIComponent(name);}
+function showBuf(msg){bufText.textContent=msg||"Buffering…";bufOverlay.style.display="flex";}
+function hideBuf(){bufOverlay.style.display="none";clearTimeout(stallTimer);}
+function updateBuffered(){
+  if(!vid.duration||!vid.buffered.length){bufPill.textContent="0%";return;}
+  const cur=vid.currentTime||0;let end=0;
+  for(let i=0;i<vid.buffered.length;i++){if(vid.buffered.start(i)<=cur+1)end=Math.max(end,vid.buffered.end(i));}
+  const pct=Math.min(100,Math.round((end/vid.duration)*100));
+  bufPill.textContent=pct+"% buf";
+}
+function retryStream(reason){
+  if(!modal.classList.contains("open")||!vid.src)return;
+  if(retryCount>=2){showBuf("Codec/network issue — try Save or VLC");return;}
+  retryCount++;
+  const t=vid.currentTime||0;
+  showBuf((reason||"Reconnecting")+" ("+retryCount+"/2)…");
+  vid.load();
+  vid.addEventListener("loadedmetadata",()=>{vid.currentTime=t;vid.play().catch(()=>{});},{once:true});
+}
 async function load(){
   try{
     const r=await fetch("/api/v1/movies",{cache:"no-store"});
@@ -257,29 +273,45 @@ function render(){
   grid.innerHTML=list.map(m=>
     '<article class="card" onclick="openByName(\''+esc(m.name).replace(/'/g,"\\'")+'\')">'+
       '<div class="poster" style="background:'+pVars[hash(m.name)%pVars.length]+'">'+
-        '<span class="badge">'+esc(m.ext.toUpperCase())+'</span>'+
-        '<div class="ptitle">'+esc(m.title)+'</div>'+
-        '<div class="pover"><div class="pcircle">'+ICON_PLAY+'</div></div>'+
+        '<img src="'+thumbUrl(m.name)+'" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.92" />'+
+        '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 45%,rgba(0,0,0,.85))"></div>'+
+        '<span class="badge" style="position:relative;z-index:1">'+esc(m.ext.toUpperCase())+'</span>'+
+        '<div class="ptitle" style="position:relative;z-index:1">'+esc(m.title)+'</div>'+
+        '<div class="pover" style="z-index:2"><div class="pcircle">'+ICON_PLAY+'</div></div>'+
       '</div>'+
       '<div class="cinfo"><div class="cname">'+esc(m.title)+'</div><div class="csub">'+fmtBytes(m.size)+' · '+fmtDate(m.mtime)+'</div></div>'+
     '</article>'
   ).join("");
 }
-function poke(){chrome.classList.remove("hide");clearTimeout(hideTimer);if(!vid.paused)hideTimer=setTimeout(()=>chrome.classList.add("hide"),2600);}
 function openByName(n){const m=movies.find(x=>x.name===n);if(m)openPlayer(m);}
 function openPlayer(m){
   document.getElementById("mTitle").textContent=m.title;
   const url=streamUrl(m.name);
+  retryCount=0;bufPill.textContent="0%";
   vid.src=url;document.getElementById("dlLink").href=url;document.getElementById("dlLink").download=m.name;
   spdIdx=1;vid.playbackRate=1;document.getElementById("spdBtn").textContent="1x";
-  modal.classList.add("open");poke();vid.play().catch(()=>{});
+  modal.classList.add("open");showBuf("Loading stream…");vid.play().catch(()=>{});
 }
-function closePlayer(){vid.pause();vid.removeAttribute("src");vid.load();modal.classList.remove("open");clearTimeout(hideTimer);}
-function skip(s){vid.currentTime=Math.max(0,(vid.currentTime||0)+s);poke();}
-function cycleSpeed(){spdIdx=(spdIdx+1)%speeds.length;vid.playbackRate=speeds[spdIdx];document.getElementById("spdBtn").textContent=speeds[spdIdx]+"x";poke();}
-function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else (modal.requestFullscreen||vid.requestFullscreen).call(modal);}
-modal.addEventListener("mousemove",poke);modal.addEventListener("touchstart",poke,{passive:true});
-vid.addEventListener("play",poke);vid.addEventListener("pause",()=>chrome.classList.remove("hide"));
+function closePlayer(){hideBuf();vid.pause();vid.removeAttribute("src");vid.load();modal.classList.remove("open");}
+function skip(s){vid.currentTime=Math.max(0,(vid.currentTime||0)+s);}
+function cycleSpeed(){spdIdx=(spdIdx+1)%speeds.length;vid.playbackRate=speeds[spdIdx];document.getElementById("spdBtn").textContent=speeds[spdIdx]+"x";}
+function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else (vid.requestFullscreen||modal.requestFullscreen).call(vid);}
+vid.addEventListener("pause",hideBuf);
+vid.addEventListener("playing",()=>{retryCount=0;hideBuf();});
+vid.addEventListener("canplay",hideBuf);
+vid.addEventListener("progress",updateBuffered);
+vid.addEventListener("timeupdate",updateBuffered);
+vid.addEventListener("waiting",()=>{
+  showBuf("Buffering…");
+  clearTimeout(stallTimer);
+  stallTimer=setTimeout(()=>retryStream("Recovering stream"),8000);
+});
+vid.addEventListener("stalled",()=>{
+  showBuf("Network slow — buffering…");
+  clearTimeout(stallTimer);
+  stallTimer=setTimeout(()=>retryStream("Reconnecting"),8000);
+});
+vid.addEventListener("error",()=>retryStream("Stream error"));
 document.addEventListener("keydown",e=>{
   if(!modal.classList.contains("open"))return;
   if(e.key==="Escape")closePlayer();

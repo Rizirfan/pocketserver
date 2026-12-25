@@ -24,3 +24,7 @@ dist_apks/
 
 # Env
 .env
+
+# Release staging / build caches
+release-assets/
+android/.kotlin/

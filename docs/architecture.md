@@ -19,6 +19,13 @@ PocketNode turns an old Android phone into a personal NAS/private cloud. The pho
 | PocketNode Web    |  (same backend API)              | Internal storage |
 | (browser)         |                                  | or SD card       |
 +-------------------+                                  +------------------+
+        ^  same web UI                                         ^
++-------------------+         LAN / Tailscale        +--------+----------+
+| PocketNode Desktop| <----------------------------> | PocketNode Movies |
+| Win/Linux (Client |    REST (/api/v1) + Movies   |  (Android)        |
+|  + Movies)        |    (/api/v1/movies, LAN-only)  +-------------------+
++-------------------+
++-------------------+                                  +------------------+
 ```
 
 ## Components
@@ -47,6 +54,11 @@ Key modules:
 - Native Android (Kotlin/Jetpack Compose) file-management application.
 - Login, browse, upload/download, organize, share, preview.
 - No server administration features.
+
+### Desktop (Windows/Linux) — `desktop/`
+- Electron app reusing the React web UI (`web/`) — the Android Client feature set plus a Movies tab ported from `android/movies` (`/api/v1/movies`, Range streaming, local resume points, VLC hand-off for MKV/AC3).
+- Separate release tags from Android: `windows-v0.2.27`, `linux-v0.2.27`. See [Desktop App Guide](desktop-app.md).
+- Agent also exposes a Jellyfin-compatible Movies API on port 8443 for Jellyfin clients.
 
 ### Web — `web/`
 - React + Vite web interface.

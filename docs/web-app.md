@@ -4,7 +4,7 @@ This guide explains how to run the PocketNode web app, including from a mobile d
 
 The web app is a React + TypeScript + Vite single-page app (no build step required for development). It contains:
 
-- `web/index.html` — the file manager (browse, upload, download, share, etc. via the PocketNode backend API).
+- `web/index.html` — the file manager (browse, upload, download, share, etc. via the PocketNode backend API) **plus a Movies tab** (`/api/v1/movies` library, Continue Watching) added in web v0.2.0. The same UI ships as the Windows/Linux desktop app — see [Desktop App Guide](desktop-app.md).
 - `web/landing.html` — the static landing page.
 
 Both are built together by Vite (`rollupOptions.input` includes both).

@@ -96,7 +96,7 @@ Save the returned tokens securely.
 
 ## 8. Connect a Client
 
-- Install the PocketNode Client app (Android) or use the web UI.
+- Install the PocketNode Client app (Android) or PocketNode Desktop (Windows/Linux, v0.2.27 — see [Desktop App Guide](desktop-app.md)), or use the web UI.
 - Enter the server URL and log in.
 - Upload a test file, then download it back to confirm end-to-end storage.
 

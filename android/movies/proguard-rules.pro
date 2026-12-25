@@ -1,0 +1,1 @@
+# PocketNode Movies ProGuard rules
