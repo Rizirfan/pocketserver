@@ -627,10 +627,10 @@ private fun WidgetsGalleryScreen(
                 mgr.requestPinAppWidget(provider, null, null)
                 statusMsg = "Pin prompt opened for $label."
             } else {
-                statusMsg = "Long-press your home screen → Widgets → PocketNode Agent to add $label."
+                statusMsg = "Long-press your home screen → Widgets → Pock Agent to add $label."
             }
         } else {
-            statusMsg = "Long-press your home screen → Widgets → PocketNode Agent to add $label."
+            statusMsg = "Long-press your home screen → Widgets → Pock Agent to add $label."
         }
     }
 
@@ -669,7 +669,7 @@ private fun WidgetsGalleryScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(if (running) Color(0xFF10B981) else Color(0xFFEF4444)))
-                    Text("PocketNode", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("POCK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(if (running) "ONLINE" else "OFFLINE", color = Color(0xFF94A3B8), fontSize = 9.sp)
             }
@@ -727,7 +727,7 @@ private fun WidgetsGalleryScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(if (running) Color(0xFF10B981) else Color(0xFFEF4444)))
                     Column {
-                        Text("PocketNode NAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("POCK NAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text(
                             if (running) "ONLINE · Monitoring active" else "OFFLINE · Tap Restart NAS",
                             color = if (running) Color(0xFF34D399) else Color(0xFFF87171),

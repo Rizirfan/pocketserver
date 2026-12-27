@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PocketGallery",
+    "name": "Pock Gallery",
     "slug": "pocketgallery",
     "scheme": "pocketgallery",
     "version": "1.1.0",
@@ -9,11 +9,11 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F5F5F7",
+      "backgroundColor": "#F8FAFC",
       "dark": {
         "image": "./assets/splash-icon.png",
         "resizeMode": "contain",
-        "backgroundColor": "#171719"
+        "backgroundColor": "#09090B"
       }
     },
     "userInterfaceStyle": "automatic",
@@ -24,7 +24,7 @@
       "package": "com.pocketgallery.app",
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#F5F5F7",
+        "backgroundColor": "#0A1A44",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

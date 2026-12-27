@@ -1216,7 +1216,7 @@ private fun FileInfoSheet(
         InfoRow("Name", file.name)
         InfoRow("Size", formatBytes(file.sizeBytes))
         InfoRow("Type", file.mimeType)
-        InfoRow("Source", if (isLocal) "Local cache" else "PocketNode server (streaming)")
+        InfoRow("Source", if (isLocal) "Local cache" else "POCK server (streaming)")
         InfoRow("Storage", file.storageRoot)
         InfoRow("SHA-256", file.sha256.take(24) + "…")
         InfoRow("Updated", file.updatedAt)

@@ -58,32 +58,32 @@ fun savePocketThemeMode(context: Context, mode: PocketThemeMode) {
 }
 
 /**
- * Shared PocketNode design system for both apps (Agent + Client).
+ * Shared POCK design system for both apps (Agent + Client).
  *
- * Direction: Microsoft Fluent 2 / OneDrive enterprise — minimal, calm,
- * neutral surfaces, crisp hairline borders, restrained 4-8dp geometry,
- * and Microsoft brand blue (#0078D4) reserved for primary actions and
+ * Direction (POCK guide): minimal, calm, neutral surfaces on the
+ * blue/white/black palette (#2563EB -> #0A1A44) with hairline slate
+ * borders (#E2E8F0); brand blue reserved for primary actions and
  * active navigation states.
  */
 object PocketColors {
-    // Fluent 2 Enterprise Brand Blue
-    val PrimaryBlue: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF0078D4)
-    val PrimaryBlueDark: Color get() = if (PocketThemeState.isDark) Color(0xFF3D6FE0) else Color(0xFF005A9E)
-    val PrimaryBlueSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEFF6FC)  // selected tint / subtle highlight
-    // Accent icon color (Fluent Teal for secondary accents & downloads)
-    val IconBlue: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF0078D4)
-    val IconBlueSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEFF6FC)
-    val IconBlueText: Color get() = if (PocketThemeState.isDark) Color(0xFF82B4FF) else Color(0xFF106EBE)
-    val Teal: Color get() = if (PocketThemeState.isDark) Color(0xFF2DD4BF) else Color(0xFF038387)
-    val TealSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF0E3532) else Color(0xFFE6F4F4)
-    val InkBlack: Color get() = if (PocketThemeState.isDark) Color(0xFFF2F5FA) else Color(0xFF201F1E)         // Fluent Neutral Foreground 1
-    val TextSecondary: Color get() = if (PocketThemeState.isDark) Color(0xFFB9C4D6) else Color(0xFF605E5C)    // Fluent Neutral Foreground 2
-    val TextMuted: Color get() = if (PocketThemeState.isDark) Color(0xFF9AA7BB) else Color(0xFF8A8886)        // Fluent Neutral Foreground 3
-    val SurfaceWhite: Color get() = if (PocketThemeState.isDark) Color(0xFF202736) else Color(0xFFFFFFFF)     // Fluent Neutral Background 1
-    val BackgroundGrey: Color get() = if (PocketThemeState.isDark) Color(0xFF141922) else Color(0xFFF5F5F5)   // Fluent Neutral Background 2
-    val SurfaceMuted: Color get() = if (PocketThemeState.isDark) Color(0xFF28303F) else Color(0xFFF3F2F1)     // Fluent Neutral Background 3
-    val BorderGrey: Color get() = if (PocketThemeState.isDark) Color(0xFF39445A) else Color(0xFFE1DFDD)       // Fluent hairline stroke
-    val DividerGrey: Color get() = if (PocketThemeState.isDark) Color(0xFF2C3547) else Color(0xFFEDEBE9)      // Fluent subtle divider
+    // POCK brand blue (guide #2563EB -> #0A1A44); dark mode lightens it for contrast
+    val PrimaryBlue: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2563EB)
+    val PrimaryBlueDark: Color get() = if (PocketThemeState.isDark) Color(0xFF3D6FE0) else Color(0xFF0A1A44)
+    val PrimaryBlueSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEFF4FE)  // selected tint / subtle highlight
+    // Accent icon color (brand-blue family)
+    val IconBlue: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2563EB)
+    val IconBlueSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEFF4FE)
+    val IconBlueText: Color get() = if (PocketThemeState.isDark) Color(0xFF82B4FF) else Color(0xFF1D4ED8)
+    val Teal: Color get() = if (PocketThemeState.isDark) Color(0xFF2DD4BF) else Color(0xFF1E40AF)
+    val TealSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF0E3532) else Color(0xFFEFF4FE)
+    val InkBlack: Color get() = if (PocketThemeState.isDark) Color(0xFFF2F5FA) else Color(0xFF09090B)         // POCK obsidian ink
+    val TextSecondary: Color get() = if (PocketThemeState.isDark) Color(0xFFB9C4D6) else Color(0xFF64748B)    // guide slate
+    val TextMuted: Color get() = if (PocketThemeState.isDark) Color(0xFF9AA7BB) else Color(0xFF94A3B8)        // lighter slate
+    val SurfaceWhite: Color get() = if (PocketThemeState.isDark) Color(0xFF14161A) else Color(0xFFFFFFFF)     // surface
+    val BackgroundGrey: Color get() = if (PocketThemeState.isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)   // guide surfaceLight/surfaceDark
+    val SurfaceMuted: Color get() = if (PocketThemeState.isDark) Color(0xFF1B1E26) else Color(0xFFF1F5F9)     // subtle fill
+    val BorderGrey: Color get() = if (PocketThemeState.isDark) Color(0xFF2A3040) else Color(0xFFE2E8F0)       // guide borderLight
+    val DividerGrey: Color get() = if (PocketThemeState.isDark) Color(0xFF222837) else Color(0xFFEAF0F6)      // subtle divider
     val StatusSuccess: Color get() = if (PocketThemeState.isDark) Color(0xFF4ADE80) else Color(0xFF107C10)
     val StatusSuccessBg: Color get() = if (PocketThemeState.isDark) Color(0xFF14532D) else Color(0xFFDFF6DD)
     val StatusWarning: Color get() = if (PocketThemeState.isDark) Color(0xFFFBBF24) else Color(0xFF9D5D00)
@@ -92,7 +92,7 @@ object PocketColors {
     val StatusDangerBg: Color get() = if (PocketThemeState.isDark) Color(0xFF450A0A) else Color(0xFFFDE7E9)
 }
 
-/** Crisp enterprise corner radii (Fluent 2 geometry). */
+/** Crisp corner radii (POCK geometry). */
 object PocketRadius {
     val Panel = RoundedCornerShape(8.dp)
     val Card = RoundedCornerShape(8.dp)
@@ -106,49 +106,52 @@ object PocketRadius {
 object PocketGradients {
     val AppBackground: Brush
         get() = if (PocketThemeState.isDark) {
-            Brush.verticalGradient(colors = listOf(Color(0xFF141922), Color(0xFF12161F)))
+            Brush.verticalGradient(colors = listOf(Color(0xFF09090B), Color(0xFF0C0E13)))
         } else {
-            Brush.verticalGradient(colors = listOf(Color(0xFFF5F5F5), Color(0xFFF5F5F5)))
+            Brush.verticalGradient(colors = listOf(Color(0xFFF8FAFC), Color(0xFFF8FAFC)))
         }
 
     val AgentAppBackground: Brush get() = AppBackground
 
+    /** POCK primary gradient (#2563EB -> #0A1A44) for heroes/brand surfaces. */
+    val BrandPrimary: Brush get() = Brush.linearGradient(colors = listOf(Color(0xFF2563EB), Color(0xFF0A1A44)))
+
     val UserAppBackground: Brush
         get() = if (PocketThemeState.isDark) {
-            Brush.verticalGradient(colors = listOf(Color(0xFF141922), Color(0xFF12161F)))
+            Brush.verticalGradient(colors = listOf(Color(0xFF09090B), Color(0xFF0C0E13)))
         } else {
-            Brush.verticalGradient(colors = listOf(Color(0xFFF5F5F5), Color(0xFFF5F5F5)))
+            Brush.verticalGradient(colors = listOf(Color(0xFFF8FAFC), Color(0xFFF8FAFC)))
         }
 
     val UserHero: Brush
         get() = if (PocketThemeState.isDark) {
-            Brush.linearGradient(colors = listOf(Color(0xFF202736), Color(0xFF1A2130)))
+            Brush.linearGradient(colors = listOf(Color(0xFF14161A), Color(0xFF10131A)))
         } else {
             Brush.linearGradient(colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8FBFE)))
         }
 }
 
-// Literal values on purpose: the light scheme must stay exactly as shipped
-// (DEFAULT/LIGHT), independent of when PocketColors getters are evaluated.
+// Literal values on purpose: the light scheme mirrors PocketColors' light
+// values, independent of when its getters are evaluated.
 private val PocketLightScheme = lightColorScheme(
-    primary = Color(0xFF0078D4),
+    primary = Color(0xFF2563EB),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFEFF6FC),
-    onPrimaryContainer = Color(0xFF0078D4),
-    secondary = Color(0xFF0078D4),
+    primaryContainer = Color(0xFFEFF4FE),
+    onPrimaryContainer = Color(0xFF2563EB),
+    secondary = Color(0xFF2563EB),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEFF6FC),
-    onSecondaryContainer = Color(0xFF0078D4),
-    tertiary = Color(0xFF605E5C),
+    secondaryContainer = Color(0xFFEFF4FE),
+    onSecondaryContainer = Color(0xFF2563EB),
+    tertiary = Color(0xFF64748B),
     onTertiary = Color.White,
-    background = Color(0xFFF5F5F5),
-    onBackground = Color(0xFF201F1E),
+    background = Color(0xFFF8FAFC),
+    onBackground = Color(0xFF09090B),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF201F1E),
-    surfaceVariant = Color(0xFFF3F2F1),
-    onSurfaceVariant = Color(0xFF605E5C),
-    outline = Color(0xFFE1DFDD),
-    outlineVariant = Color(0xFFE1DFDD),
+    onSurface = Color(0xFF09090B),
+    surfaceVariant = Color(0xFFF1F5F9),
+    onSurfaceVariant = Color(0xFF64748B),
+    outline = Color(0xFFE2E8F0),
+    outlineVariant = Color(0xFFE2E8F0),
     error = Color(0xFFC50F1F),
     onError = Color.White,
     errorContainer = Color(0xFFFDE7E9),
@@ -166,14 +169,14 @@ private val PocketDarkScheme = darkColorScheme(
     onSecondaryContainer = Color(0xFF82B4FF),
     tertiary = Color(0xFFB9C4D6),
     onTertiary = Color(0xFF141922),
-    background = Color(0xFF141922),
+    background = Color(0xFF09090B),
     onBackground = Color(0xFFF2F5FA),
-    surface = Color(0xFF202736),
+    surface = Color(0xFF14161A),
     onSurface = Color(0xFFF2F5FA),
-    surfaceVariant = Color(0xFF28303F),
+    surfaceVariant = Color(0xFF1B1E26),
     onSurfaceVariant = Color(0xFFB9C4D6),
-    outline = Color(0xFF39445A),
-    outlineVariant = Color(0xFF2C3547),
+    outline = Color(0xFF2A3040),
+    outlineVariant = Color(0xFF222837),
     error = Color(0xFFF87171),
     onError = Color(0xFF2A0505),
     errorContainer = Color(0xFF450A0A),

@@ -30,6 +30,24 @@ export interface AppTheme {
 
 export const MIN_TOUCH_TARGET = 48;
 
+/** POCK master-brand tokens (see logo/pock_brand_identity_app_implementation_guide.md). */
+export const PockBrand = {
+  name: 'POCK',
+  variant: 'gallery',
+  displayName: 'Pock Gallery',
+  colors: {
+    bluePrimary: '#2563EB',
+    blueDeep: '#0A1A44',
+    white: '#FFFFFF',
+    black: '#000000',
+    surfaceDark: '#09090B',
+    surfaceLight: '#F8FAFC',
+    borderLight: '#E2E8F0',
+    textMuted: '#64748B',
+  },
+  gradient: ['#2563EB', '#0A1A44'],
+} as const;
+
 export const spacing = {
   xxs: 2,
   xs: 4,
@@ -104,16 +122,16 @@ export const typography: Record<string, TextStyle> = {
 export const lightTheme: AppTheme = {
   mode: 'light',
   colors: {
-    background: '#F5F5F7',
+    background: '#F8FAFC',
     surface: '#FFFFFF',
     surfaceElevated: '#FFFFFF',
-    surfaceSubtle: '#EAEAEF',
+    surfaceSubtle: '#E2E8F0',
     textPrimary: '#171717',
-    textSecondary: '#777777',
-    textTertiary: '#9B9BA1',
-    accent: '#007AFF',
-    accentPressed: '#0062CC',
-    accentSubtle: 'rgba(0, 122, 255, 0.10)',
+    textSecondary: '#64748B',
+    textTertiary: '#94A3B8',
+    accent: '#2563EB',
+    accentPressed: '#0A1A44',
+    accentSubtle: 'rgba(37, 99, 235, 0.10)',
     border: 'rgba(23, 23, 23, 0.08)',
     separator: 'rgba(23, 23, 23, 0.07)',
     danger: '#D93025',
@@ -130,23 +148,23 @@ export const lightTheme: AppTheme = {
 export const darkTheme: AppTheme = {
   mode: 'dark',
   colors: {
-    background: '#171719',
-    surface: '#252529',
-    surfaceElevated: '#2D2D32',
-    surfaceSubtle: '#1E1E22',
+    background: '#09090B',
+    surface: '#14161A',
+    surfaceElevated: '#1B1E26',
+    surfaceSubtle: '#101218',
     textPrimary: '#FFFFFF',
-    textSecondary: '#AAAAAA',
-    textTertiary: '#77777E',
-    accent: '#0A84FF',
-    accentPressed: '#409CFF',
-    accentSubtle: 'rgba(10, 132, 255, 0.16)',
+    textSecondary: '#B9C4D6',
+    textTertiary: '#8E9BB3',
+    accent: '#5B8CFF',
+    accentPressed: '#82B4FF',
+    accentSubtle: 'rgba(91, 140, 255, 0.16)',
     border: 'rgba(255, 255, 255, 0.09)',
     separator: 'rgba(255, 255, 255, 0.08)',
     danger: '#FF453A',
     success: '#32D74B',
     warning: '#FF9F0A',
     scrim: 'rgba(0, 0, 0, 0.56)',
-    tabBarBackground: '#1D1D20',
+    tabBarBackground: '#101216',
   },
   spacing,
   radii,

@@ -254,7 +254,7 @@ export default function SettingsScreen() {
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                PocketGallery
+                Pock Gallery
               </Text>
               <Text
                 style={[

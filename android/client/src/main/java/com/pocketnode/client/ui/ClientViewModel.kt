@@ -427,7 +427,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
     fun signIn(username: String, password: String) {
         if (store.serverUrl.isBlank()) {
             _ui.value = _ui.value.copy(
-                errorMessage = "Enter the server URL from PocketNode Agent (Network tab), e.g. http://192.168.1.50:8443 — or scan its QR."
+                errorMessage = "Enter the server URL from Pock Agent (Network tab), e.g. http://192.168.1.50:8443 — or scan its QR."
             )
             return
         }
@@ -476,7 +476,7 @@ class ClientViewModel(application: Application) : AndroidViewModel(application) 
         val parsed = QrPairingCodec.decode(rawQr)
         if (parsed == null) {
             _ui.value = _ui.value.copy(
-                errorMessage = "Invalid QR/URL. Paste the server URL from PocketNode Agent, e.g. http://192.168.1.50:8443"
+                errorMessage = "Invalid QR/URL. Paste the server URL from Pock Agent, e.g. http://192.168.1.50:8443"
             )
             return
         }

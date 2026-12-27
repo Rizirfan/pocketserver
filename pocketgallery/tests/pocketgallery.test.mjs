@@ -137,16 +137,19 @@ test('PocketNode URL builders construct v1 API routes safely', () => {
   });
 });
 
-test('theme design tokens match specification and accessibility target', () => {
-  assert.equal(lightTheme.colors.background, '#F5F5F7');
+test('theme design tokens match POCK brand specification and accessibility target', () => {
+  // POCK brand palette (logo/pock_brand_identity_app_implementation_guide.md)
+  assert.equal(lightTheme.colors.background, '#F8FAFC');
   assert.equal(lightTheme.colors.surface, '#FFFFFF');
   assert.equal(lightTheme.colors.textPrimary, '#171717');
-  assert.equal(lightTheme.colors.textSecondary, '#777777');
+  assert.equal(lightTheme.colors.textSecondary, '#64748B');
+  assert.equal(lightTheme.colors.accent, '#2563EB');
 
-  assert.equal(darkTheme.colors.background, '#171719');
-  assert.equal(darkTheme.colors.surface, '#252529');
+  assert.equal(darkTheme.colors.background, '#09090B');
+  assert.equal(darkTheme.colors.surface, '#14161A');
   assert.equal(darkTheme.colors.textPrimary, '#FFFFFF');
-  assert.equal(darkTheme.colors.textSecondary, '#AAAAAA');
+  assert.equal(darkTheme.colors.textSecondary, '#B9C4D6');
+  assert.equal(darkTheme.colors.accent, '#5B8CFF');
 
   assert.ok(MIN_TOUCH_TARGET >= 48);
 });

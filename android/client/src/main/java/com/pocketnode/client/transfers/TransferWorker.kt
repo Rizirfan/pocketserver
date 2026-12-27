@@ -263,7 +263,7 @@ class TransferWorker(
 
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(CHANNEL_ID, "PocketNode Transfers", NotificationManager.IMPORTANCE_LOW)
+            val ch = NotificationChannel(CHANNEL_ID, "Pock Transfers", NotificationManager.IMPORTANCE_LOW)
             applicationContext.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
     }

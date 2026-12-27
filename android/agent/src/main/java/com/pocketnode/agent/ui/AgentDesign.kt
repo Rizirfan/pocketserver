@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
 /** Agent-app design tokens matching the enterprise monitoring mockup. */
 object AgentColors {
     val Ink: Color get() = if (PocketThemeState.isDark) Color(0xFFF2F5FA) else Color(0xFF111827)
-    val Action: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2557D6)
+    val Action: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2563EB)
     val ActionDark: Color get() = if (PocketThemeState.isDark) Color(0xFF3D6FE0) else Color(0xFF1D44B8)
     val ActionSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEEF3FD)
     val ActionBorder: Color get() = if (PocketThemeState.isDark) Color(0xFF2C3E63) else Color(0xFFD6E2FA)

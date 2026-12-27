@@ -87,8 +87,8 @@ fun ThemeSelectorRow(
     val isDark = PocketThemeState.isDark
     val trackBg = if (isDark) Color(0xFF1A253B) else Color(0xFFF1F4F9)
     val trackBorder = if (isDark) Color(0xFF24324B) else Color(0xFFE5E9F0)
-    val activeBg = if (isDark) Color(0xFF2557D6) else Color.White
-    val activeFg = if (isDark) Color.White else Color(0xFF2557D6)
+    val activeBg = if (isDark) Color(0xFF2563EB) else Color.White
+    val activeFg = if (isDark) Color.White else Color(0xFF2563EB)
     val inactiveFg = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val labelFg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827)
 

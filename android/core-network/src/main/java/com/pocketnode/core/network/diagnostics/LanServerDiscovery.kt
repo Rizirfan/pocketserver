@@ -19,7 +19,7 @@ data class DiscoveredServer(
 )
 
 /**
- * Local-network (mDNS/NSD) discovery for PocketNode Agent servers.
+ * Local-network (mDNS/NSD) discovery for Pock Agent servers.
  * Lets the Client automatically find the Agent again when the server phone's
  * Wi-Fi DHCP IP changes — no manual QR rescan required.
  */
@@ -29,7 +29,7 @@ object LanServerDiscovery {
     const val TXT_SERVER_ID = "server_id"
 
     /**
-     * Scans the current LAN for PocketNode servers and returns the first match.
+     * Scans the current LAN for POCK servers and returns the first match.
      * If [expectedServerId] is non-blank, only accepts a server with that ID (or
      * returns null if none match within [timeoutMs]).
      */

@@ -19,7 +19,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pocketnode.agent.server.NasServerAction
+import androidx.compose.ui.Alignment
 import com.pocketnode.core.ui.components.BadgeTone
+import com.pocketnode.core.ui.theme.PockAppVariant
+import com.pocketnode.core.ui.theme.PockLogo
 
 /**
  * Pre-login Agent screen. The NAS server is embedded in this app, so
@@ -58,10 +61,14 @@ fun AgentAuthScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("PocketNode Agent", style = MaterialTheme.typography.headlineSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PockLogo(variant = PockAppVariant.AGENT, size = 48.dp)
+            Spacer(Modifier.width(12.dp))
+            Text("Pock Agent", style = MaterialTheme.typography.headlineSmall)
+        }
         Text(
             "Your old phone becomes the NAS server. Connect it to Wi-Fi, start the server, " +
-                "then share its QR/URL — other phones open it in the PocketNode User app. No Termux, no Tailscale needed.",
+                "then share its QR/URL — other phones open it in the Pock Client app. No Termux, no Tailscale needed.",
             style = MaterialTheme.typography.bodySmall,
             color = AgentColors.TextSecondary,
         )
@@ -87,7 +94,7 @@ fun AgentAuthScreen(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Runs inside PocketNode Agent on port ${state.configuredPort}. " +
+                text = "Runs inside Pock Agent on port ${state.configuredPort}. " +
                     (state.connectUrl?.let { "Users connect at $it (same Wi-Fi)." } ?: "Connect this phone to Wi-Fi first."),
                 style = MaterialTheme.typography.bodySmall,
                 color = AgentColors.TextSecondary,

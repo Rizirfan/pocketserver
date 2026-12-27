@@ -1047,7 +1047,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         // Convenience root health (matches Python backend)
         if (req.method == "GET" && seg == listOf("health")) {
             writeJson(socket, 200, JsonObject().apply {
-                addProperty("status", "ok"); addProperty("service", "PocketNode"); addProperty("api", "/api/v1/health")
+                addProperty("status", "ok"); addProperty("service", "POCK"); addProperty("api", "/api/v1/health")
             }); return
         }
         // Minimal LAN-only quick message web page (no login required).
@@ -1079,7 +1079,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             // SPA fallback
             if (serveWebAsset(socket, "/index.html")) return
             writeJson(socket, 200, JsonObject().apply {
-                addProperty("status", "ok"); addProperty("service", "PocketNode")
+                addProperty("status", "ok"); addProperty("service", "POCK")
                 addProperty("api", "/api/v1/health"); addProperty("embedded", true)
             }); return
         }
@@ -1109,7 +1109,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
             agentPrefs.getOrCreateDeviceIdentifier().also { agentPrefs.serverId = it }
         }
         val json = JsonObject().apply {
-            addProperty("status", "healthy"); addProperty("app_name", "PocketNode")
+            addProperty("status", "healthy"); addProperty("app_name", "POCK")
             addProperty("version", "embedded-1.0")
             addProperty("server_id", serverId)
             addProperty("uptime_seconds", (System.currentTimeMillis() - startedAtMs) / 1000.0)
@@ -1123,7 +1123,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         when {
             rest == listOf("setup-status") && req.method == "GET" -> {
                 writeJson(socket, 200, JsonObject().apply {
-                    add("needs_bootstrap", jbool(store.needsBootstrap())); addProperty("app_name", "PocketNode")
+                    add("needs_bootstrap", jbool(store.needsBootstrap())); addProperty("app_name", "POCK")
                 })
             }
             rest == listOf("bootstrap") && req.method == "POST" -> {
@@ -1138,7 +1138,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     password, "owner", 0L,
                 )
                 val resp = issueForUser(
-                    req, user, body.str("device_name", "PocketNode Device"), body.str("device_type", "agent"),
+                    req, user, body.str("device_name", "POCK Device"), body.str("device_type", "agent"),
                     body.str("device_identifier", "pn-bootstrap"),
                 )
                 store.logAudit(user.id, null, "auth.bootstrap", "user", user.id, detail = "Owner created (embedded server)", ip = req.remoteIp)
@@ -1169,7 +1169,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 store.setSetting("__fail_${user.id}", "0")
                 store.clearFailedLogins(user.id)
                 val resp = issueForUser(
-                    req, user, body.str("device_name", "PocketNode Device"),
+                    req, user, body.str("device_name", "POCK Device"),
                     body.str("device_type", "android_client"), body.str("device_identifier", "pn-login"),
                 )
                 store.logAudit(user.id, null, "auth.login", "user", user.id, detail = "Login via embedded server", ip = req.remoteIp)
@@ -1207,7 +1207,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 // Username recovery: listable ONLY from this device
                 // (loopback) — never exposed to LAN clients.
                 if (!isLoopback(req.remoteIp)) {
-                    err(403, "RECOVERY_LOCAL_ONLY", "Account recovery is only available on the server device itself (PocketNode Agent app on the server phone).")
+                    err(403, "RECOVERY_LOCAL_ONLY", "Account recovery is only available on the server device itself (Pock Agent app on the server phone).")
                 }
                 val arr = JsonArray().apply {
                     store.listUsers().forEach { u ->
@@ -1227,7 +1227,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 // server phone can use it. Passwords are hashed — recovery
                 // sets a NEW password, it never reveals the old one.
                 if (!isLoopback(req.remoteIp)) {
-                    err(403, "RECOVERY_LOCAL_ONLY", "Account recovery is only available on the server device itself (PocketNode Agent app on the server phone).")
+                    err(403, "RECOVERY_LOCAL_ONLY", "Account recovery is only available on the server device itself (Pock Agent app on the server phone).")
                 }
                 val body = bodyJson(req)
                 val newPassword = body.str("new_password")
@@ -1304,7 +1304,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 val user = store.userById(userId)?.takeIf { it.isActive }
                     ?: err(403, "ACCOUNT_DISABLED", "Target user account is disabled")
                 val resp = issueForUser(
-                    req, user, body.str("device_name", "PocketNode Device"),
+                    req, user, body.str("device_name", "POCK Device"),
                     body.str("device_type", "android_client"), body.str("device_identifier", "pn-qr"),
                 )
                 store.logAudit(user.id, null, "auth.qr_exchange", "user", user.id, detail = "Device paired via QR (LAN)", ip = req.remoteIp)
@@ -1864,7 +1864,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                 if (!dir.isDirectory) err(422, "VALIDATION_ERROR", "Path is not a folder")
                 val children = try {
                     dir.listFiles()?.toList()
-                        ?: err(403, "FORBIDDEN", "Cannot read this folder. Grant 'All files access' to PocketNode Agent in Server settings, then restart the server.")
+                        ?: err(403, "FORBIDDEN", "Cannot read this folder. Grant 'All files access' to Pock Agent in Server settings, then restart the server.")
                 } catch (ex: ApiException) { throw ex } catch (_: Exception) {
                     err(403, "FORBIDDEN", "Cannot read this folder (permission denied)")
                 }
@@ -2151,7 +2151,7 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
                     ip = req.remoteIp,
                 )
                 val resp = issueForUser(
-                    req, newOwner, body.str("device_name", "PocketNode Agent"),
+                    req, newOwner, body.str("device_name", "Pock Agent"),
                     body.str("device_type", "agent"),
                     body.str("device_identifier", auth.device.deviceIdentifier),
                 )

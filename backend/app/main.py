@@ -20,15 +20,15 @@ async def lifespan(_app: FastAPI):
     settings.ensure_directories()
     logger = configure_logging(settings.logs_dir)
     init_db_schema(engine)
-    logger.info("PocketNode backend started (root=%s, env=%s)", settings.root_path, settings.env)
+    logger.info("POCK backend started (root=%s, env=%s)", settings.root_path, settings.env)
     yield
-    logger.info("PocketNode backend shutting down")
+    logger.info("POCK backend shutting down")
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="PocketNode API",
+        title="POCK API",
         version="0.1.3",
         description="Self-hosted personal NAS and private cloud storage platform",
         lifespan=lifespan,

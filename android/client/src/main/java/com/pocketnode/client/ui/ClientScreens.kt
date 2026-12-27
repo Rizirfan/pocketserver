@@ -1422,7 +1422,7 @@ private fun FileActionDropdown(
             ),
             DropdownCardAction("Rename", Icons.Outlined.Edit, "Change file name", Color(0xFF475569), Color(0xFFF1F4F9), dividerBefore = true, onClick = onRename),
             DropdownCardAction("Duplicate", Icons.Outlined.ContentCopy, "Create a copy", Color(0xFF475569), Color(0xFFF1F4F9), onClick = onDuplicate),
-            DropdownCardAction("Share", Icons.Outlined.Share, "Grant user access", Color(0xFF2557D6), Color(0xFFEEF3FD), onClick = onShare),
+            DropdownCardAction("Share", Icons.Outlined.Share, "Grant user access", Color(0xFF2563EB), Color(0xFFEEF3FD), onClick = onShare),
             DropdownCardAction("Move to Trash", Icons.Outlined.DeleteOutline, "Recoverable in Trash", isDestructive = true, dividerBefore = true, onClick = onDelete),
         ),
     )
@@ -1636,7 +1636,7 @@ fun ProfileScreen(
     val themeMode = PocketThemeState.mode
 
     val u = state.user
-    val displayName = (u?.displayName?.ifBlank { u.username } ?: "PocketNode User").replaceFirstChar { it.uppercase() }
+    val displayName = (u?.displayName?.ifBlank { u.username } ?: "POCK User").replaceFirstChar { it.uppercase() }
     val initials = displayName.take(2).uppercase()
 
     Column(
@@ -1682,7 +1682,7 @@ fun ProfileScreen(
                 Text(displayName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ClientColors.Ink)
                 Text(u?.email?.ifBlank { "@${u.username}" } ?: "@user", style = MaterialTheme.typography.bodySmall, color = ClientColors.TextSecondary)
                 Text(
-                    "${u?.role?.replaceFirstChar { it.uppercase() } ?: "Member"} · PocketNode Private Cloud",
+                    "${u?.role?.replaceFirstChar { it.uppercase() } ?: "Member"} · POCK Private Cloud",
                     fontSize = 11.sp,
                     color = ClientColors.Action,
                     fontWeight = FontWeight.Medium,

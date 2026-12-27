@@ -1,4 +1,4 @@
-# PocketNode Desktop (Windows & Linux)
+# Pock Client Desktop (Windows & Linux)
 
 Electron port of the Android **Client** (`android/client`) and **Movies**
 (`android/movies`) apps. Instead of rewriting the Jetpack Compose UIs, it
@@ -23,7 +23,7 @@ Requires Node 18+.
 cd desktop
 npm install
 
-npm run dist:win     # Windows: release/PocketNode Setup *.exe (NSIS) + portable *.exe
+npm run dist:win     # Windows: release/Pock Client Setup *.exe (NSIS) + portable *.exe
 npm run dist:linux   # Linux:   release/*.AppImage + *.deb   (build on Linux for Linux)
 npm run dist         # both from one machine where targets are supported
 
@@ -40,7 +40,7 @@ to produce both from CI.
 
 ## Run
 
-Install, launch PocketNode, enter the server URL shown in the Agent app
+Install, launch Pock Client, enter the server URL shown in the Agent app
 (e.g. `http://192.168.1.50:8443`), sign in (or paste a QR pairing payload),
 then use **Files** for the Client features and **Movies** for the movie
 library. Both talk to the same server over your LAN (or Tailscale).

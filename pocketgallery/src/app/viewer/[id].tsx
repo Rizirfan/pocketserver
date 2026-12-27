@@ -28,7 +28,7 @@ import {
 } from '@/components/Icons';
 import {
   loadPairedServer,
-  shareLocalItemsToPocketNode,
+  shareLocalItemsToPOCK,
 } from '@/services/pocketnode';
 import {
   PocketGalleryVideoView,
@@ -374,16 +374,16 @@ export default function MediaViewerScreen() {
             {hasServer ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Send to PocketNode server"
+                accessibilityLabel="Send to POCK server"
                 disabled={sendingToServer}
                 onPress={() => {
                   setSendingToServer(true);
-                  shareLocalItemsToPocketNode([currentItem])
+                  shareLocalItemsToPOCK([currentItem])
                     .then((res) => {
                       Alert.alert(
-                        'PocketNode',
+                        'POCK',
                         res.uploaded > 0
-                          ? `Sent "${currentItem.filename}" to your PocketNode server.`
+                          ? `Sent "${currentItem.filename}" to your POCK server.`
                           : res.error ?? 'Upload failed'
                       );
                     })

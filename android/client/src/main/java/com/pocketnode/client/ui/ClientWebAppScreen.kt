@@ -29,7 +29,7 @@ fun ClientWebAppScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("PocketNode Web") },
+                title = { Text("Pock Web") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")

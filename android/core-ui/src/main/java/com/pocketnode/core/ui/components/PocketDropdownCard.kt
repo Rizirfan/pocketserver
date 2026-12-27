@@ -27,7 +27,7 @@ data class DropdownCardAction(
     val label: String,
     val icon: ImageVector,
     val subtitle: String? = null,
-    val iconTint: Color = Color(0xFF2557D6),
+    val iconTint: Color = Color(0xFF2563EB),
     val iconBg: Color = Color(0xFFEEF3FD),
     val isDestructive: Boolean = false,
     val dividerBefore: Boolean = false,

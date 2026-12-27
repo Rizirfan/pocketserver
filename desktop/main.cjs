@@ -37,7 +37,7 @@ async function openExternalPlayer(url) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 600,
-    title: "PocketNode",
+    title: "Pock Client",
     icon: path.join(__dirname, "build", process.platform === "win32" ? "icon.ico" : "icon.png"),
     autoHideMenuBar: true,
     webPreferences: {
@@ -58,6 +58,7 @@ function createWindow() {
   return win;
 }
 
+app.setName("Pock Client");
 app.whenReady().then(() => {
   ipcMain.handle("pocketnode:open-external-player", (_e, url) => openExternalPlayer(String(url)));
   createWindow();

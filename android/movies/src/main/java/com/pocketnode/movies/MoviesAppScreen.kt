@@ -28,9 +28,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.pocketnode.core.ui.components.formatBytes
+import com.pocketnode.core.ui.theme.PockAppVariant
+import com.pocketnode.core.ui.theme.PockLogo
 import kotlin.math.abs
 
-private val CinemaBg = Color(0xFF0A0A0A)
+private val CinemaBg = Color(0xFF09090B) // POCK surfaceDark
 private val CinemaSurface = Color(0xFF161616)
 private val CinemaSurfaceAlt = Color(0xFF222222)
 private val CinemaBorder = Color(0xFF2C2C2C)
@@ -87,9 +89,11 @@ fun MoviesAppScreen(vm: MoviesViewModel) {
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    PockLogo(variant = PockAppVariant.MOVIE, size = 38.dp)
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "PocketNode",
+                            "POCK",
                             color = CinemaText,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -106,7 +110,7 @@ fun MoviesAppScreen(vm: MoviesViewModel) {
                             Text(
                                 when {
                                     state.discovering -> "Scanning Wi-Fi…"
-                                    state.serverOnline -> "Movies · ${state.movies.size} ready"
+                                    state.serverOnline -> "Pock Reel · ${state.movies.size} ready"
                                     else -> "Offline · tap server icon"
                                 },
                                 color = CinemaMuted,
@@ -176,7 +180,7 @@ fun MoviesAppScreen(vm: MoviesViewModel) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(color = CinemaPrimary)
                             Spacer(Modifier.height(14.dp))
-                            Text("Connecting to PocketNode Agent…", color = CinemaMuted, fontSize = 13.sp)
+                            Text("Connecting to Pock Agent…", color = CinemaMuted, fontSize = 13.sp)
                         }
                     }
                 }
@@ -426,11 +430,11 @@ fun MoviesAppScreen(vm: MoviesViewModel) {
             onDismissRequest = { showServerDialog = false },
             containerColor = CinemaSurface,
             shape = RoundedCornerShape(16.dp),
-            title = { Text("PocketNode Agent Server", color = CinemaText) },
+            title = { Text("Pock Agent Server", color = CinemaText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Enter the PocketNode Agent LAN address (same Wi-Fi). No login required for Movies.",
+                        "Enter the Pock Agent LAN address (same Wi-Fi). No login required for Movies.",
                         color = CinemaMuted,
                         fontSize = 12.sp,
                     )

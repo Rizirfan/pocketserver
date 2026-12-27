@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PocketNode — Documentation &amp; Setup Guide</title>
-    <meta name="description" content="PocketNode turns an unused Android phone into your own private NAS & cloud. Complete install, setup, features, and troubleshooting documentation." />
+    <title>POCK — Documentation &amp; Setup Guide</title>
+    <meta name="description" content="POCK turns an unused Android phone into your own private NAS & cloud. Complete install, setup, features, and troubleshooting documentation." />
     <link rel="icon" href="./logo.svg" type="image/svg+xml" />
     <style>
       :root {
@@ -129,9 +129,9 @@
     <header class="topbar">
       <div class="topbar-left">
         <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
-        <img class="doc-logo" src="./logo.svg" alt="PocketNode logo" />
+        <img class="doc-logo" src="./logo.svg" alt="POCK logo" />
         <div class="doc-title-group">
-          <div class="doc-title-row"><span class="doc-title">PocketNode Docs</span><span class="version-chip">v0.2.27</span></div>
+          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v0.2.27</span></div>
           <span class="doc-subtitle">Self-Hosted Private NAS &amp; Cloud Guide</span>
         </div>
       </div>
@@ -161,10 +161,10 @@
       </nav>
       <main class="doc-main">
         <article class="paper-sheet">
-          <div class="breadcrumb"><span>Docs</span><span>›</span><span>PocketNode</span><span>›</span><span style="color:var(--text-primary);font-weight:500;">Setup &amp; Reference</span></div>
+          <div class="breadcrumb"><span>Docs</span><span>›</span><span>POCK</span><span>›</span><span style="color:var(--text-primary);font-weight:500;">Setup &amp; Reference</span></div>
           <div class="doc-hero" id="overview">
             <h1>Your Old Phone. Your Own Private Cloud.</h1>
-            <p class="doc-lead">PocketNode turns any unused Android phone into a personal NAS server over your Wi-Fi — no Termux required, no cloud subscriptions, and full control over your files.</p>
+            <p class="doc-lead">POCK turns any unused Android phone into a personal NAS server over your Wi-Fi — no Termux required, no cloud subscriptions, and full control over your files.</p>
             <div class="meta-bar">
               <span><strong>Latest:</strong> Agent v0.2.24 / Client v0.2.27 / Movies v0.1.0 / Desktop v0.2.27</span>
               <span><strong>Platform:</strong> Android + Windows + Linux + Web</span>
@@ -182,25 +182,25 @@
 
           <section class="doc-section" id="install">
             <h2>Install &amp; Quick Setup</h2>
-            <div class="callout"><div><strong>Note:</strong> No Termux installation is required. The embedded NAS server is built directly inside <strong>PocketNode Agent</strong>.</div></div>
+            <div class="callout"><div><strong>Note:</strong> No Termux installation is required. The embedded NAS server is built directly inside <strong>Pock Agent</strong>.</div></div>
             <ol class="steps">
-              <li><span class="step-num">1</span><div class="step-body"><strong>Install PocketNode Agent on the server phone</strong>Install <code>pocketnode-agent-vX.Y.Z.apk</code> on your old Android phone and connect it to Wi-Fi.</div></li>
+              <li><span class="step-num">1</span><div class="step-body"><strong>Install Pock Agent on the server phone</strong>Install <code>pocketnode-agent-vX.Y.Z.apk</code> on your old Android phone and connect it to Wi-Fi.</div></li>
               <li><span class="step-num">2</span><div class="step-body"><strong>Start the embedded NAS server</strong>Open Agent → tap <strong>Start</strong> → create your Owner account (username + password, min 8 chars).</div></li>
               <li><span class="step-num">3</span><div class="step-body"><strong>Copy URL or show QR</strong>Copy your LAN URL (e.g. <code>http://192.168.1.50:8080</code>) or show the pairing QR from Agent.</div></li>
-              <li><span class="step-num">4</span><div class="step-body"><strong>Install PocketNode Client on your daily phone</strong>Install <code>pocketnode-client-vX.Y.Z.apk</code>, enter/scan the server URL, and sign in.</div></li>
+              <li><span class="step-num">4</span><div class="step-body"><strong>Install Pock Client on your daily phone</strong>Install <code>pocketnode-client-vX.Y.Z.apk</code>, enter/scan the server URL, and sign in.</div></li>
               <li><span class="step-num">5</span><div class="step-body"><strong>Open the Web App</strong>Visit the Agent server URL in a browser. The web UI is embedded and served by the Agent.</div></li>
-              <li><span class="step-num">6</span><div class="step-body"><strong>Or install PocketNode Desktop (Windows/Linux)</strong>Download from the <code>windows-v0.2.27</code> / <code>linux-v0.2.27</code> releases, enter the same server URL, and sign in — Files + Movies on your computer. See the <a href="./desktop-app.md" target="_blank" rel="noopener">Desktop Guide</a>.</div></li>
+              <li><span class="step-num">6</span><div class="step-body"><strong>Or install Pock Client Desktop (Windows/Linux)</strong>Download from the <code>windows-v0.2.27</code> / <code>linux-v0.2.27</code> releases, enter the same server URL, and sign in — Files + Movies on your computer. See the <a href="./desktop-app.md" target="_blank" rel="noopener">Desktop Guide</a>.</div></li>
             </ol>
           </section>
 
           <section class="doc-section" id="apps">
             <h2>All Applications Included</h2>
             <div class="grid-3">
-              <div class="info-card"><h4>PocketNode Agent (Android)</h4><p>Server-phone admin console with embedded NAS server, user/device management, QR/URL pairing, and the embedded web app. Includes user management with username/password edit.</p></div>
-              <div class="info-card"><h4>PocketNode Client (Android)</h4><p>User app for browsing files, uploads/downloads, previews, sharing, profile settings, and an in-app Web App screen that opens the server web interface.</p></div>
-              <div class="info-card"><h4>PocketNode Web (Browser)</h4><p>Browser file manager embedded inside Agent. Supports login, file browsing, upload/download, and profile/password actions with show/hide password toggles.</p></div>
-              <div class="info-card"><h4>PocketNode Movies (Android)</h4><p>Standalone no-login movies app (v0.1.0): PocketNode/Movies library, Continue Watching, poster grid, resume points, VLC hand-off for MKV/AC3. Also via Jellyfin-compatible API in Agent.</p></div>
-              <div class="info-card"><h4>PocketNode Desktop (Windows/Linux)</h4><p>v0.2.27 Electron app combining Client + Movies: Files, Movies, Shared, Transfers, Profile. Separate releases: <code>windows-v0.2.27</code> and <code>linux-v0.2.27</code>. Full guide in <a href="./desktop-app.md" target="_blank" rel="noopener">desktop-app.md</a>.</p></div>
+              <div class="info-card"><h4>Pock Agent (Android)</h4><p>Server-phone admin console with embedded NAS server, user/device management, QR/URL pairing, and the embedded web app. Includes user management with username/password edit.</p></div>
+              <div class="info-card"><h4>Pock Client (Android)</h4><p>User app for browsing files, uploads/downloads, previews, sharing, profile settings, and an in-app Web App screen that opens the server web interface.</p></div>
+              <div class="info-card"><h4>Pock Web (Browser)</h4><p>Browser file manager embedded inside Agent. Supports login, file browsing, upload/download, and profile/password actions with show/hide password toggles.</p></div>
+              <div class="info-card"><h4>Pock Reel (Android)</h4><p>Standalone no-login movies app (v0.1.0): PocketNode/Movies library, Continue Watching, poster grid, resume points, VLC hand-off for MKV/AC3. Also via Jellyfin-compatible API in Agent.</p></div>
+              <div class="info-card"><h4>Pock Client Desktop (Windows/Linux)</h4><p>v0.2.27 Electron app combining Client + Movies: Files, Movies, Shared, Transfers, Profile. Separate releases: <code>windows-v0.2.27</code> and <code>linux-v0.2.27</code>. Full guide in <a href="./desktop-app.md" target="_blank" rel="noopener">desktop-app.md</a>.</p></div>
             </div>
           </section>
 
@@ -233,7 +233,7 @@
                   <tr><td><span class="badge badge-err">401</span> Invalid credentials</td><td>Wrong username/password or wrong server</td><td>Confirm server URL and username; reset password from Agent user management.</td></tr>
                   <tr><td><span class="badge badge-warn">Storage</span> Can't see device folders</td><td>Storage permission not granted</td><td>Grant “All files access” in Android settings, then open Agent Phone Files (Root).</td></tr>
                   <tr><td><span class="badge badge-warn">Upload</span> Upload/download fails</td><td>Network drop, server stopped, quota/storage</td><td>Keep Agent online/charging, check Wi-Fi, retry from Transfers; verify storage/quota.</td></tr>
-                  <tr><td><span class="badge badge-ok">Tip</span> Server stops in background</td><td>Battery optimization</td><td>Disable battery optimization for PocketNode Agent and allow notifications/background activity.</td></tr>
+                  <tr><td><span class="badge badge-ok">Tip</span> Server stops in background</td><td>Battery optimization</td><td>Disable battery optimization for Pock Agent and allow notifications/background activity.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -242,7 +242,7 @@
           <section class="doc-section" id="faq">
             <h2>Frequently Asked Questions &amp; Solutions</h2>
             <div class="faq-list">
-              <details class="faq-item" open><summary>How do I install and set up PocketNode?</summary><div class="faq-answer"><p>Install Agent on the old phone, start server, create owner, then install Client on your main phone and connect using the Agent URL/QR. You can also open the server URL in a browser for the web app.</p></div></details>
+              <details class="faq-item" open><summary>How do I install and set up POCK?</summary><div class="faq-answer"><p>Install Agent on the old phone, start server, create owner, then install Client on your main phone and connect using the Agent URL/QR. You can also open the server URL in a browser for the web app.</p></div></details>
               <details class="faq-item"><summary>How do I unlock a locked account?</summary><div class="faq-answer"><p>Update to the latest Agent build and restart Agent. Expired lockouts clear on next login attempt; for immediate unlock, reset the password in <strong>Agent → More → Users → Edit</strong>.</p></div></details>
               <details class="faq-item"><summary>Can I view an existing password?</summary><div class="faq-answer"><p>No. Passwords are stored as hashes. You can use the show/hide toggle while typing and admins can set a new password.</p></div></details>
               <details class="faq-item"><summary>Do I need Termux?</summary><div class="faq-answer"><p>No for the default embedded NAS server mode.</p></div></details>
@@ -254,7 +254,7 @@
             <div class="code-wrapper">
               <button class="copy-btn" type="button">Copy</button>
               <pre><code>Server phone (old Android phone on Wi-Fi)
-  └─ PocketNode Agent app
+  └─ Pock Agent app
        ├─ Embedded NAS server (Kotlin + local DB)
        │    ├─ REST API: /api/v1/*
        │    ├─ Embedded Web UI: assets/webapp/
@@ -262,10 +262,10 @@
        └─ User/device management + pairing QR/URL
 
 Clients (same Wi-Fi / reachable network)
-  ├─ PocketNode Client (Android, native UI + in-app Web App screen)
-  ├─ PocketNode Movies (Android, no-login movies library)
-  ├─ PocketNode Desktop (Windows/Linux, Client + Movies)
-  └─ PocketNode Web    (desktop &amp; mobile browsers)</code></pre>
+  ├─ Pock Client (Android, native UI + in-app Web App screen)
+  ├─ Pock Reel (Android, no-login movies library)
+  ├─ Pock Client Desktop (Windows/Linux, Client + Reel)
+  └─ Pock Web    (desktop &amp; mobile browsers)</code></pre>
             </div>
           </section>
 
@@ -286,7 +286,7 @@ gradle :agent:assembleDebug :client:assembleDebug :movies:assembleDebug
 # 3. Build Desktop installers (Windows/Linux, Node 18+)
 cd ../desktop
 npm install
-npm run dist:win     # PocketNode Setup *.exe + portable
+npm run dist:win     # Pock Client Setup *.exe + portable
 npm run dist:linux   # *.AppImage + *.deb (on a Linux host)</code></pre>
             </div>
           </section>
@@ -296,7 +296,7 @@ npm run dist:linux   # *.AppImage + *.deb (on a Linux host)</code></pre>
             <div class="grid-2">
               <div class="info-card">
                 <h4>Developer</h4>
-                <p><strong>PocketNode</strong> is developed and maintained by <strong>Rizirfan</strong>.</p>
+                <p><strong>POCK</strong> is developed and maintained by <strong>Rizirfan</strong>.</p>
                 <p style="margin-top:8px;">GitHub: <a href="https://github.com/Rizirfan" target="_blank" rel="noopener">github.com/Rizirfan</a><br/>
                 Project: <a href="https://github.com/Rizirfan/pocketserver" target="_blank" rel="noopener">github.com/Rizirfan/pocketserver</a></p>
               </div>
@@ -314,7 +314,7 @@ npm run dist:linux   # *.AppImage + *.deb (on a Linux host)</code></pre>
           </section>
 
           <footer class="doc-footer">
-            <span>PocketNode · Open-source self-hosted private cloud</span>
+            <span>POCK · Open-source self-hosted private cloud</span>
             <a href="https://github.com/Rizirfan/pocketserver" target="_blank" rel="noopener">github.com/Rizirfan/pocketserver ↗</a>
           </footer>
         </article>

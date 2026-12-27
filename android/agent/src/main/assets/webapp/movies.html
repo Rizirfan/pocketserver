@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>PocketNode · Movies</title>
+<title>Pock Reel</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root,[data-theme="light"]{
-  --accent:#2557d6;--accent-hover:#1d44b8;--accent-soft:#eef3fd;--accent-bd:#d6e2fa;--accent-fg:#fff;
+  --accent:#2563EB;--accent-hover:#1E40AF;--accent-soft:#eef3fd;--accent-bd:#d6e2fa;--accent-fg:#fff;
   --bg:#f7f9fc;--sidebar:rgba(255,255,255,.94);--topbar:rgba(255,255,255,.88);
   --panel:#ffffff;--surface-2:#f1f4f9;--bd:#e5e9f0;--divider:#eef1f5;
   --ink:#111827;--text-2:#64748b;--mut:#94a3b8;
-  --hero:linear-gradient(135deg,#2557d6,#111827);
-  --p1:linear-gradient(155deg,#2557d6,#0f172a);
-  --p2:linear-gradient(155deg,#1d44b8,#0b132b);
+  --hero:linear-gradient(135deg,#2563EB,#0A1A44);
+  --p1:linear-gradient(155deg,#2563EB,#0f172a);
+  --p2:linear-gradient(155deg,#1E40AF,#0b132b);
   --p3:linear-gradient(155deg,#334155,#0f172a);
   --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 12px rgba(15,23,42,.05);
 }
@@ -23,8 +23,8 @@
   --panel:#202736;--surface-2:#28303f;--bd:#36415a;--divider:#2c3547;
   --ink:#f2f5fa;--text-2:#b9c4d6;--mut:#9aa7bb;
   --hero:linear-gradient(135deg,#1e3a8a,#111827);
-  --p1:linear-gradient(155deg,#2557d6,#0f172a);
-  --p2:linear-gradient(155deg,#1d44b8,#141922);
+  --p1:linear-gradient(155deg,#2563EB,#0f172a);
+  --p2:linear-gradient(155deg,#1E40AF,#141922);
   --p3:linear-gradient(155deg,#334155,#0b1220);
   --shadow:0 2px 12px rgba(0,0,0,.45);
 }
@@ -33,7 +33,7 @@
   --bg:#0b1220;--sidebar:#0f172a;--topbar:rgba(11,18,32,.9);
   --panel:#111c33;--surface-2:#172440;--bd:#223254;--divider:#1b2946;
   --ink:#eef3ff;--text-2:#93a6c9;--mut:#64789c;
-  --hero:radial-gradient(circle at 82% 20%,#2557d6,#0f172a 55%,#070b14);
+  --hero:radial-gradient(circle at 82% 20%,#2563EB,#0f172a 55%,#070b14);
   --p1:linear-gradient(155deg,#1e3a8a,#0f172a 60%,#050914);
   --p2:linear-gradient(155deg,#1d4ed8,#0b132b 60%,#050914);
   --p3:linear-gradient(155deg,#172554,#1e293b 55%,#050914);
@@ -75,7 +75,7 @@ svg{width:17px;height:17px;stroke:currentColor;stroke-width:2;stroke-linecap:rou
 .hero-acts{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:6px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
 .btn svg{width:15px;height:15px}
-.btn-play{background:#fff;color:#1d44b8;border-color:#fff}
+.btn-play{background:#fff;color:#1E40AF;border-color:#fff}
 .btn-play:hover{opacity:.93}
 .sec{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .sec h3{margin:0;font-size:15px;font-weight:700}
@@ -104,7 +104,7 @@ svg{width:17px;height:17px;stroke:currentColor;stroke-width:2;stroke-linecap:rou
 video{width:100%;height:100%;background:#000;outline:none;display:block;object-fit:contain}
 .ctl{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .ctl svg{width:14px;height:14px}
-.ctl:hover{background:#2557d6;border-color:#2557d6}
+.ctl:hover{background:#2563EB;border-color:#2563EB}
 .bnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--topbar);backdrop-filter:blur(12px);border-top:1px solid var(--bd);padding:6px 10px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
 .bitem{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--text-2);font-size:10.5px;font-weight:600;padding:4px 0}
 .bicon{display:inline-flex;align-items:center;justify-content:center;padding:5px 18px;border-radius:999px;transition:.15s}
@@ -126,7 +126,7 @@ video{width:100%;height:100%;background:#000;outline:none;display:block;object-f
 <body>
 <div class="app-shell">
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark"></span><span class="brand-title">PocketNode</span></div>
+    <div class="brand"><span class="brand-mark"></span><span class="brand-title">POCK</span></div>
     <nav class="nav-list">
       <a class="nav-btn" href="/"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</a>
       <a class="nav-btn active" href="/movies"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Movies</a>

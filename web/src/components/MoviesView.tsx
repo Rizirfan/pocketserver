@@ -6,7 +6,7 @@ import { formatBytes } from "./FilePreviewModal";
 // On desktop (Electron preload) this launches VLC with the stream URL;
 // in a browser it just opens the URL in a new tab.
 export function openExternalPlayer(url: string) {
-  const bridge = (window as any).pocketnodeDesktop?.openExternalPlayer;
+  const bridge = (window as any).pockDesktop?.openExternalPlayer ?? (window as any).pocketnodeDesktop?.openExternalPlayer;
   if (typeof bridge === "function") void bridge(url);
   else window.open(url, "_blank", "noreferrer");
 }
@@ -59,7 +59,7 @@ export function MoviesView({ serverUrl }: { serverUrl: string }) {
         <button className="btn" onClick={() => void load()}><RefreshCw size={14} /> Refresh</button>
       </div>
 
-      {error && <div className="badge badge-err" style={{ padding: "10px 14px" }}>{error} — is PocketNode Agent started on the server phone, on the same Wi-Fi/LAN?</div>}
+      {error && <div className="badge badge-err" style={{ padding: "10px 14px" }}>{error} — is Pock Agent started on the server phone, on the same Wi-Fi/LAN?</div>}
       {!loading && !error && movies.length === 0 && (
         <div className="panel movies-empty"><Clapperboard size={40} color="var(--blue)" /><strong>No movies found yet</strong>
           <span className="muted">Add .mkv, .mp4, or .mov files to PocketNode/Movies on your server phone.</span></div>

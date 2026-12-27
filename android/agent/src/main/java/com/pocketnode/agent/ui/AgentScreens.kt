@@ -83,7 +83,7 @@ fun DashboardScreen(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "PocketNode Agent",
+                        "Pock Agent",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 19.sp),
                         color = AgentColors.Ink,
                         maxLines = 1,
@@ -265,7 +265,7 @@ fun DashboardScreen(
             val volumes = stats?.volumes
             if (!volumes.isNullOrEmpty()) {
                 val deviceTotal = volumes.firstOrNull { it.mounted }?.totalBytes ?: 0L
-                AgentStorageBar("PocketNode files", stats?.activeBytes ?: 0L, deviceTotal)
+                AgentStorageBar("POCK files", stats?.activeBytes ?: 0L, deviceTotal)
                 if ((stats?.trashBytes ?: 0L) > 0L) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -282,7 +282,7 @@ fun DashboardScreen(
                             "${vol.label} (device)",
                             "${formatBytes(vol.usedBytes)} / ${formatBytes(vol.totalBytes)} used • ${formatBytes(vol.freeBytes)} free",
                         )
-                        MetricRow("↳ PocketNode files on volume", formatBytes(vol.pocketnodeBytes))
+                        MetricRow("↳ POCK files on volume", formatBytes(vol.pocketnodeBytes))
                     } else {
                         MetricRow(vol.label, vol.error ?: "Not mounted", valueColor = AgentColors.TextMuted)
                     }
@@ -1322,7 +1322,7 @@ fun StorageScreen(
                         Text(formatBytes((totalCap - totalUsed).coerceAtLeast(0L)), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Success)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text("PocketNode", fontSize = 10.sp, color = AgentColors.TextMuted)
+                        Text("POCK", fontSize = 10.sp, color = AgentColors.TextMuted)
                         Text(formatBytes(state.storageStats?.activeBytes ?: 0L), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AgentColors.Action)
                     }
                 }
@@ -1357,7 +1357,7 @@ fun StorageScreen(
                             Text(formatBytes(vol.freeBytes), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Ink)
                         }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            Text("PocketNode", fontSize = 10.sp, color = AgentColors.TextMuted)
+                            Text("POCK", fontSize = 10.sp, color = AgentColors.TextMuted)
                             Text(formatBytes(vol.pocketnodeBytes), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Action)
                         }
                     }

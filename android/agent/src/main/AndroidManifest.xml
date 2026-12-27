@@ -25,7 +25,7 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="PocketNode Agent"
+        android:label="Pock Agent"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
@@ -58,7 +58,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Monitors PocketNode local NAS server health and recovery." />
+                android:value="Monitors POCK local NAS server health and recovery." />
         </service>
 
         <receiver
@@ -73,7 +73,7 @@
         <receiver
             android:name=".widget.PocketNodeSmallWidgetProvider"
             android:exported="true"
-            android:label="PocketNode Status (2×2)">
+            android:label="POCK Status (2×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -85,7 +85,7 @@
         <receiver
             android:name=".widget.PocketNodeMediumWidgetProvider"
             android:exported="true"
-            android:label="PocketNode Telemetry (4×2)">
+            android:label="POCK Telemetry (4×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.pocketnode.agent.widget.ACTION_REFRESH" />

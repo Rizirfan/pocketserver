@@ -1,8 +1,8 @@
-# PocketNode Desktop — Windows & Linux Guide
+# Pock Client Desktop — Windows & Linux Guide
 
-PocketNode Desktop is the Windows/Linux version of the **PocketNode Client**
+Pock Client Desktop is the Windows/Linux version of the **Pock Client**
 and **Movies** apps. It is a separate download from the Android APKs, but it
-talks to exactly the same server (PocketNode Agent on your old phone, or the
+talks to exactly the same server (Pock Agent on your old phone, or the
 Python backend) over your LAN or Tailscale network. Nothing about your
 server, accounts, or files changes when you add a desktop.
 
@@ -18,12 +18,12 @@ Download links: <https://github.com/Rizirfan/pocketserver/releases>
 
 | Component | Version | Notes |
 | --- | --- | --- |
-| PocketNode Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
-| PocketNode Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API, manual-stop reconnect fix |
-| PocketNode Movies (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
-| PocketNode Desktop (Windows/Linux) | **0.2.27** | First desktop release; Client + Movies in one app |
-| PocketNode Web | **0.2.0** | Movies tab added |
-| PocketNode Backend (Python) | 0.1.3 | Unchanged in this release |
+| Pock Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
+| Pock Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API, manual-stop reconnect fix |
+| Pock Reel (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
+| Pock Client Desktop (Windows/Linux) | **0.2.27** | First desktop release; Client + Movies in one app |
+| Pock Web | **0.2.0** | Movies tab added |
+| POCK Backend (Python) | 0.1.3 | Unchanged in this release |
 
 ## How the desktop app works
 
@@ -53,18 +53,18 @@ points saved locally per computer).
 
 ## Connect to your server
 
-1. On the server phone, open **PocketNode Agent → Start Server** (same
+1. On the server phone, open **Pock Agent → Start Server** (same
    Wi-Fi/LAN as the computer, or connect the computer to your Tailscale).
 2. Copy the connect URL from Agent → **Network**, e.g.
    `http://192.168.1.50:8443`.
-3. In PocketNode Desktop, enter that URL on the sign-in screen and sign in
+3. In Pock Client Desktop, enter that URL on the sign-in screen and sign in
    with your username/password — or paste a QR pairing payload generated
    in Agent (camera QR scanning is a phone/web feature; paste works
    everywhere).
 4. You land on the dashboard. Everything is stored on the server phone;
    the desktop holds only your session token and movie resume points.
 
-## Using PocketNode Desktop
+## Using Pock Client Desktop
 
 - **Dashboard** — storage/quota, server status, quick folders, recent files.
 - **Files** — browse folders (list/grid), upload with drag-and-drop, create

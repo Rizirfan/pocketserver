@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "PocketNode"
+    app_name: str = "POCK"
     env: str = "development"
     host: str = "0.0.0.0"
     port: int = 8443

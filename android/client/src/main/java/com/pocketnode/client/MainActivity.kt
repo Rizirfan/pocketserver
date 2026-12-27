@@ -427,7 +427,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
             containerColor = ClientColors.Card,
             titleContentColor = ClientColors.Ink,
             textContentColor = ClientColors.Ink,
-            title = { Text("Scan PocketNode QR") },
+            title = { Text("Scan POCK QR") },
             text = {
                 Column {
                     Box(modifier = Modifier.fillMaxWidth().height(320.dp)) {
@@ -438,7 +438,7 @@ fun PocketNodeClientApp(vm: ClientViewModel = viewModel()) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Point the camera at the QR in the PocketNode Agent app (Network tab) to pair this device.",
+                        "Point the camera at the QR in the Pock Agent app (Network tab) to pair this device.",
                         style = MaterialTheme.typography.bodySmall,
                         color = ClientColors.TextSecondary,
                     )

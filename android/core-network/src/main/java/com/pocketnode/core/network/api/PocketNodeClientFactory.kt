@@ -78,7 +78,7 @@ class PocketNodeClientFactory(
     private fun normalizeBaseUrl(raw: String): String {
         val normalized = ServerUrls.normalize(raw)
         require(normalized.isNotBlank()) {
-            "Server URL is blank — paste the connect URL from PocketNode Agent (Network tab)."
+            "Server URL is blank — paste the connect URL from Pock Agent (Network tab)."
         }
         return normalized
     }

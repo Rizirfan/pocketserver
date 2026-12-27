@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 /** Enterprise Cloud design tokens matching the redesigned 5-screen Client UI. */
 object ClientColors {
     val Ink: Color get() = if (PocketThemeState.isDark) Color(0xFFF2F5FA) else Color(0xFF111827)
-    val Action: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2557D6)
+    val Action: Color get() = if (PocketThemeState.isDark) Color(0xFF5B8CFF) else Color(0xFF2563EB)
     val ActionDark: Color get() = if (PocketThemeState.isDark) Color(0xFF3D6FE0) else Color(0xFF1D44B8)
     val ActionSoft: Color get() = if (PocketThemeState.isDark) Color(0xFF1E2A45) else Color(0xFFEEF3FD)
     val ActionBorder: Color get() = if (PocketThemeState.isDark) Color(0xFF2C3E63) else Color(0xFFD6E2FA)
@@ -286,7 +286,7 @@ fun ClientSegmentedStorageBar(
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0xFFE9EDF3)),
         ) {
-            if (seg1 > 0f) Box(Modifier.fillMaxHeight().weight(seg1).background(Color(0xFF2557D6)))
+            if (seg1 > 0f) Box(Modifier.fillMaxHeight().weight(seg1).background(Color(0xFF2563EB)))
             if (seg2 > 0f) Box(Modifier.fillMaxHeight().weight(seg2).background(Color(0xFF3B82F6)))
             if (seg3 > 0f) Box(Modifier.fillMaxHeight().weight(seg3).background(Color(0xFF0E8A7E)))
             if (seg4 > 0f) Box(Modifier.fillMaxHeight().weight(seg4).background(Color(0xFFF59E0B)))
@@ -299,7 +299,7 @@ fun ClientSegmentedStorageBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LegendDot("Photos", Color(0xFF2557D6))
+            LegendDot("Photos", Color(0xFF2563EB))
             LegendDot("Documents", Color(0xFF3B82F6))
             LegendDot("Media", Color(0xFF0E8A7E))
             LegendDot("Archive", Color(0xFFF59E0B))

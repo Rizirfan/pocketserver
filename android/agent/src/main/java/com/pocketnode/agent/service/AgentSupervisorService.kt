@@ -74,7 +74,7 @@ class AgentSupervisorService : Service() {
                     @Suppress("DEPRECATION")
                     WifiManager.WIFI_MODE_FULL_HIGH_PERF
                 }
-                wifiLock = wm?.createWifiLock(mode, "PocketNode:NasWifiLock")?.apply {
+                wifiLock = wm?.createWifiLock(mode, "POCK:NasWifiLock")?.apply {
                     setReferenceCounted(false)
                 }
             }
@@ -83,7 +83,7 @@ class AgentSupervisorService : Service() {
         runCatching {
             if (wakeLock == null) {
                 val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PocketNode:NasWakeLock")?.apply {
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "POCK:NasWakeLock")?.apply {
                     setReferenceCounted(false)
                 }
             }
@@ -113,7 +113,7 @@ class AgentSupervisorService : Service() {
                 embeddedRunning = false,
                 lastStatusMessage = "NAS stopped by admin",
             )
-            updateNotification("NAS stopped • open PocketNode Agent to start")
+            updateNotification("NAS stopped • open Pock Agent to start")
         }
         startMonitoringLoop()
     }
@@ -243,7 +243,7 @@ class AgentSupervisorService : Service() {
             embeddedRunning = false, lanUrl = null, backendReachable = false,
             lastStatusMessage = "NAS server stopped",
         )
-        updateNotification("NAS stopped • open PocketNode Agent to start")
+        updateNotification("NAS stopped • open Pock Agent to start")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -342,10 +342,10 @@ class AgentSupervisorService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "PocketNode NAS Supervisor",
+                "Pock Agent supervisor",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            channel.description = "Keeps PocketNode Agent monitoring active independently of the backend."
+            channel.description = "Keeps Pock Agent monitoring active independently of the backend."
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -359,7 +359,7 @@ class AgentSupervisorService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("PocketNode Agent")
+            .setContentTitle("Pock Agent")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(true)
@@ -411,7 +411,7 @@ class AgentSupervisorService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiping PocketNode Agent from Recents must NOT stop the server.
+        // Swiping Pock Agent from Recents must NOT stop the server.
         // Only the admin's explicit Stop button sets stoppedManually = true.
         if (!stoppedManually) {
             AgentLogBuffer.log("INFO", "App task removed; keeping Agent NAS alive")

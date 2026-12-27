@@ -86,7 +86,7 @@ export function SelectionBar({
       {hasServer && onShareToServer ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Send selected media to PocketNode"
+          accessibilityLabel="Send selected media to POCK server"
           disabled={count === 0}
           onPress={onShareToServer}
           style={styles.action}
@@ -104,7 +104,7 @@ export function SelectionBar({
               },
             ]}
           >
-            PocketNode
+            POCK
           </Text>
         </Pressable>
       ) : null}

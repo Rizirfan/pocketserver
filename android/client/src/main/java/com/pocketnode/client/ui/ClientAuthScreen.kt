@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
@@ -36,6 +35,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pocketnode.core.ui.components.FlatPanel
+import com.pocketnode.core.ui.theme.PockAppVariant
+import com.pocketnode.core.ui.theme.PockLogo
 import com.pocketnode.core.ui.theme.PocketColors
 import com.pocketnode.core.ui.theme.PocketGradients
 
@@ -70,7 +71,7 @@ fun ClientAuthScreen(
             onDismissRequest = { showScanner = false },
             shape = RoundedCornerShape(8.dp),
             containerColor = PocketColors.SurfaceWhite,
-            title = { Text("Scan PocketNode QR") },
+            title = { Text("Scan POCK QR") },
             text = {
                 Box(modifier = Modifier.fillMaxWidth().height(320.dp)) {
                     QrScannerView(onResult = { text ->
@@ -81,7 +82,7 @@ fun ClientAuthScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Point the camera at the QR in the PocketNode Agent app (Network tab).",
+                    "Point the camera at the QR in the Pock Agent app (Network tab).",
                     style = MaterialTheme.typography.bodySmall,
                     color = PocketColors.TextSecondary,
                 )
@@ -102,16 +103,8 @@ fun ClientAuthScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(16.dp))
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(PocketColors.IconBlue),
-            contentAlignment = androidx.compose.ui.Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Cloud, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-        }
-        Text("PocketNode", style = MaterialTheme.typography.headlineSmall, color = PocketColors.InkBlack)
+        PockLogo(variant = PockAppVariant.CLIENT, size = 56.dp)
+        Text("POCK", style = MaterialTheme.typography.headlineSmall, color = PocketColors.InkBlack)
         Text(
             "Your private cloud. Connect to your server phone over Wi-Fi to access photos, videos, documents, and more.",
             style = MaterialTheme.typography.bodyMedium,
@@ -158,7 +151,7 @@ fun ClientAuthScreen(
                         onServerUrlChange(it)
                     },
                     label = { Text("Server URL (e.g. http://192.168.1.50:8443)") },
-                    placeholder = { Text("Paste the URL shown in PocketNode Agent") },
+                    placeholder = { Text("Paste the URL shown in Pock Agent") },
                     supportingText = { Text("Shown in the Agent app under Network → connect URL. Use the same Wi-Fi as the server phone.") },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
@@ -214,7 +207,7 @@ fun ClientAuthScreen(
             }
         } else {
             FlatPanel {
-                Text("Connect to PocketNode Server", style = MaterialTheme.typography.titleMedium)
+                Text("Connect to POCK Server", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "In the Agent app on the server phone: connect to Wi-Fi, start the server, then open Network tab and generate a QR. " +

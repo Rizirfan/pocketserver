@@ -313,13 +313,13 @@ export default function LibraryScreen() {
         <EmptyState
           icon={<BrandLogo variant="mark" size={42} />}
           title="Native Android Build Required"
-          description="PocketGallery accesses Android MediaStore directly through its Kotlin module. Launch the custom Android development build or release APK to browse device media."
+          description="Pock Gallery accesses Android MediaStore directly through its Kotlin module. Launch the custom Android development build or release APK to browse device media."
         />
       ) : permissionStatus !== 'granted' && permissionStatus !== 'limited' ? (
         <EmptyState
           icon={<BrandLogo variant="mark" size={42} />}
           title="Allow Photo & Video Access"
-          description="PocketGallery reads your device MediaStore locally with zero uploads or tracking."
+          description="Pock Gallery reads your device MediaStore locally with zero uploads or tracking."
           actionLabel="Grant Access"
           onAction={() => {
             requestPermissions().catch(() => {});
@@ -373,7 +373,7 @@ export default function LibraryScreen() {
               .then((res) => {
                 clearSelection();
                 Alert.alert(
-                  'PocketNode Transfer',
+                  'Pock Transfer',
                   res.failed === 0
                     ? `Shared ${res.uploaded} item(s) to your home server.`
                     : `Shared ${res.uploaded}, failed ${res.failed}${res.error ? ` (${res.error})` : ''}.`

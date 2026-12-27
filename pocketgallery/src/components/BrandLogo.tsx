@@ -1,258 +1,123 @@
-import React, { useMemo } from 'react';
+import React, { useId } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { ClipPath, Defs, G, Line, Polygon, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 export type BrandLogoVariant = 'mark' | 'wordmark' | 'primary' | 'stacked';
 export type BrandLogoTone = 'auto' | 'light' | 'dark' | 'monochrome';
+export type PockAppVariant = 'agent' | 'client' | 'gallery' | 'movie';
 
 interface BrandLogoProps {
   variant?: BrandLogoVariant;
   tone?: BrandLogoTone;
   size?: number;
   subtitle?: string;
+  /** Which POCK suite app this mark represents. Defaults to gallery. */
+  appVariant?: PockAppVariant;
 }
 
-const VIEWBOX = 100;
-const CX = 50;
-const CY = 50;
-const HEX_R = 15.5;
-const PLANE_SIZE = 56;
-const PLANE_OFFSET = 14.5;
-const PLANE_RADIUS = 13;
+const BLUE = '#2563EB';
+const DEEP = '#0A1A44';
 
-function buildHexPoints(): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const rad = ((-90 + i * 60) * Math.PI) / 180;
-    pts.push(`${(CX + HEX_R * Math.cos(rad)).toFixed(2)},${(CY + HEX_R * Math.sin(rad)).toFixed(2)}`);
+function PockGlyph({ variant, color }: { variant: PockAppVariant; color: string }) {
+  if (variant === 'agent') {
+    return (
+      <Path
+        d="M50 34 C50 44, 56 50, 66 50 C56 50, 50 56, 50 66 C50 56, 44 50, 34 50 C44 50, 50 44, 50 34 Z"
+        fill={color}
+      />
+    );
   }
-  return pts.join(' ');
-}
-
-function buildBladePolygons(): Array<{ points: string; index: number }> {
-  const blades: Array<{ points: string; index: number }> = [];
-  for (let i = 0; i < 6; i++) {
-    const a0 = ((-90 + i * 60) * Math.PI) / 180;
-    const a1 = ((-90 + (i + 1) * 60) * Math.PI) / 180;
-    const a2 = ((-90 + (i + 2) * 60) * Math.PI) / 180;
-
-    const vx0 = Math.cos(a0);
-    const vy0 = Math.sin(a0);
-    const vx1 = Math.cos(a1);
-    const vy1 = Math.sin(a1);
-    const vx2 = Math.cos(a2);
-    const vy2 = Math.sin(a2);
-
-    const dx1 = vx1 - vx0;
-    const dy1 = vy1 - vy0;
-    const dx2 = vx2 - vx1;
-    const dy2 = vy2 - vy1;
-
-    const p0x = CX + HEX_R * vx0;
-    const p0y = CY + HEX_R * vy0;
-    const p1x = CX + HEX_R * vx1;
-    const p1y = CY + HEX_R * vy1;
-    const p2x = p1x + 45 * dx2;
-    const p2y = p1y + 45 * dy2;
-    const p3x = p0x + 45 * dx1;
-    const p3y = p0y + 45 * dy1;
-
-    blades.push({
-      index: i,
-      points: `${p0x.toFixed(2)},${p0y.toFixed(2)} ${p1x.toFixed(2)},${p1y.toFixed(2)} ${p2x.toFixed(2)},${p2y.toFixed(2)} ${p3x.toFixed(2)},${p3y.toFixed(2)}`,
-    });
+  if (variant === 'client') {
+    return (
+      <G>
+        <Path d="M40 50 L58 40 M40 50 L58 60" stroke={color} strokeWidth={4} strokeLinecap="round" />
+        <Circle cx={40} cy={50} r={5} fill={color} />
+        <Circle cx={58} cy={40} r={5} fill={color} />
+        <Circle cx={58} cy={60} r={5} fill={color} />
+      </G>
+    );
   }
-  return blades;
-}
-
-function buildMonochromeLines() {
-  const lines: Array<{ x1: number; y1: number; x2: number; y2: number; key: number }> = [];
-  for (let i = 0; i < 6; i++) {
-    const a0 = ((-90 + i * 60) * Math.PI) / 180;
-    const a1 = ((-90 + (i + 1) * 60) * Math.PI) / 180;
-    const vx0 = Math.cos(a0);
-    const vy0 = Math.sin(a0);
-    const dx = Math.cos(a1) - vx0;
-    const dy = Math.sin(a1) - vy0;
-    const len = Math.hypot(dx, dy);
-    const x1 = CX + HEX_R * vx0;
-    const y1 = CY + HEX_R * vy0;
-    lines.push({
-      key: i,
-      x1,
-      y1,
-      x2: x1 + 25 * (dx / len),
-      y2: y1 + 25 * (dy / len),
-    });
+  if (variant === 'gallery') {
+    return (
+      <Circle
+        cx={50}
+        cy={50}
+        r={14}
+        fill="none"
+        stroke={color}
+        strokeWidth={3}
+        strokeDasharray="10 4"
+      />
+    );
   }
-  return lines;
+  return (
+    <Path
+      d="M44 38 L64 50 L44 62 Z"
+      fill={color}
+      stroke={color}
+      strokeWidth={3}
+      strokeLinejoin="round"
+    />
+  );
 }
 
+/**
+ * POCK "O" mark (guide: viewBox 0 0 100 100, outer ring r=32 stroke=14).
+ * `color`/`mono` themes render the mark only; `auto`/`light`/`dark` render the
+ * brand gradient tile behind a white mark for on-surface use.
+ */
 export function BrandMark({
   size = 40,
   tone = 'auto',
+  appVariant = 'gallery',
 }: {
   size?: number;
   tone?: BrandLogoTone;
+  appVariant?: PockAppVariant;
 }) {
   const { theme } = useAppTheme();
-  const resolvedTone = tone === 'auto' ? theme.mode : tone;
-  const hexPoints = useMemo(() => buildHexPoints(), []);
-  const blades = useMemo(() => buildBladePolygons(), []);
-  const monoLines = useMemo(() => buildMonochromeLines(), []);
-  const clipId = useMemo(
-    () => `pg_inner_${resolvedTone}_${Math.round(size)}`,
-    [resolvedTone, size]
-  );
-
-  if (resolvedTone === 'monochrome') {
-    const fill = theme.mode === 'dark' ? '#FFFFFF' : '#111827';
-    const cutout = theme.colors.background;
-    return (
-      <Svg width={size} height={size} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}>
-        <Rect
-          x={CX - PLANE_SIZE / 2}
-          y={CY - PLANE_OFFSET - PLANE_SIZE / 2}
-          width={PLANE_SIZE}
-          height={PLANE_SIZE}
-          rx={PLANE_RADIUS}
-          fill={fill}
-        />
-        <Rect
-          x={CX - PLANE_OFFSET - PLANE_SIZE / 2}
-          y={CY - PLANE_SIZE / 2}
-          width={PLANE_SIZE}
-          height={PLANE_SIZE}
-          rx={PLANE_RADIUS}
-          fill={fill}
-        />
-        <Rect
-          x={CX + PLANE_OFFSET - PLANE_SIZE / 2}
-          y={CY - PLANE_SIZE / 2}
-          width={PLANE_SIZE}
-          height={PLANE_SIZE}
-          rx={PLANE_RADIUS}
-          fill={fill}
-        />
-        <Rect
-          x={CX - PLANE_SIZE / 2}
-          y={CY + PLANE_OFFSET - PLANE_SIZE / 2}
-          width={PLANE_SIZE}
-          height={PLANE_SIZE}
-          rx={PLANE_RADIUS}
-          fill={fill}
-        />
-        <Polygon points={hexPoints} fill={cutout} />
-        {monoLines.map((l) => (
-          <Line
-            key={l.key}
-            x1={l.x1}
-            y1={l.y1}
-            x2={l.x2}
-            y2={l.y2}
-            stroke={cutout}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-          />
-        ))}
-      </Svg>
-    );
-  }
-
-  const isDark = resolvedTone === 'dark';
-  const bladeColors = isDark
-    ? ['#3B82F6', '#60A5FA', '#E2E8F0', '#CBD5E1', '#93C5FD', '#2563EB']
-    : ['#3B82F6', '#2563EB', '#1E293B', '#0F172A', '#1E3A8A', '#1D4ED8'];
-
-  const centerFill = isDark ? theme.colors.surface : '#FFFFFF';
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const isMono = tone === 'monochrome';
+  const resolved = tone === 'auto' ? theme.mode : tone;
+  const markColor = isMono ? (resolved === 'dark' ? '#FFFFFF' : '#0A1A44') : '#FFFFFF';
 
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}>
-      <Defs>
-        <ClipPath id={clipId}>
-          <Rect x={19.5} y={19.5} width={61} height={61} rx={14} />
-        </ClipPath>
-      </Defs>
-
-      {/* Right plane */}
-      <Rect
-        x={CX + PLANE_OFFSET - PLANE_SIZE / 2}
-        y={CY - PLANE_SIZE / 2}
-        width={PLANE_SIZE}
-        height={PLANE_SIZE}
-        rx={PLANE_RADIUS}
-        fill={isDark ? '#CBD5E1' : '#828E9E'}
-        fillOpacity={0.9}
-      />
-      {/* Bottom plane */}
-      <Rect
-        x={CX - PLANE_SIZE / 2}
-        y={CY + PLANE_OFFSET - PLANE_SIZE / 2}
-        width={PLANE_SIZE}
-        height={PLANE_SIZE}
-        rx={PLANE_RADIUS}
-        fill={isDark ? '#94A3B8' : '#526072'}
-        fillOpacity={0.92}
-      />
-      {/* Left plane */}
-      <Rect
-        x={CX - PLANE_OFFSET - PLANE_SIZE / 2}
-        y={CY - PLANE_SIZE / 2}
-        width={PLANE_SIZE}
-        height={PLANE_SIZE}
-        rx={PLANE_RADIUS}
-        fill="#2563EB"
-        fillOpacity={0.92}
-      />
-      {/* Top plane */}
-      <Rect
-        x={CX - PLANE_SIZE / 2}
-        y={CY - PLANE_OFFSET - PLANE_SIZE / 2}
-        width={PLANE_SIZE}
-        height={PLANE_SIZE}
-        rx={PLANE_RADIUS}
-        fill="#60A5FA"
-        fillOpacity={0.9}
-      />
-
-      {/* 6 interlocking aperture blades */}
-      <G clipPath={`url(#${clipId})`}>
-        {blades.map((b) => (
-          <Polygon
-            key={b.index}
-            points={b.points}
-            fill={bladeColors[b.index]}
-            fillOpacity={0.94}
-          />
-        ))}
+    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={`POCK ${appVariant} mark`}>
+      {!isMono && (
+        <Defs>
+          <LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor={BLUE} />
+            <Stop offset="100%" stopColor={DEEP} />
+          </LinearGradient>
+        </Defs>
+      )}
+      {!isMono && <Rect width={100} height={100} rx={22} fill={`url(#${gid})`} />}
+      <G transform="translate(14 14) scale(0.72)">
+        <Circle cx={50} cy={50} r={32} fill="none" stroke={markColor} strokeWidth={14} />
+        <PockGlyph variant={appVariant} color={markColor} />
       </G>
-
-      {/* Central hexagonal aperture */}
-      <Polygon points={hexPoints} fill={centerFill} />
     </Svg>
   );
 }
 
 export function BrandWordmark({
   fontSize = 20,
+  label = 'Gallery',
 }: {
   fontSize?: number;
+  label?: string;
 }) {
   const { theme } = useAppTheme();
-  const accentBlue = theme.mode === 'dark' ? '#3B82F6' : '#1D63ED';
-
+  const accent = theme.mode === 'dark' ? '#5B8CFF' : BLUE;
   return (
     <Text
-      style={[
-        styles.wordmark,
-        { fontSize, lineHeight: Math.round(fontSize * 1.2) },
-      ]}
+      style={[styles.wordmark, { fontSize, lineHeight: Math.round(fontSize * 1.2) }]}
       accessibilityRole="text"
-      accessibilityLabel="PocketGallery"
+      accessibilityLabel={`POCK ${label}`.trim()}
     >
-      <Text style={{ color: theme.colors.textPrimary }}>Pocket</Text>
-      <Text style={{ color: accentBlue }}>Gallery</Text>
+      <Text style={{ color: theme.colors.textPrimary }}>POCK </Text>
+      <Text style={{ color: accent }}>{label}</Text>
     </Text>
   );
 }
@@ -262,32 +127,24 @@ export function BrandLogo({
   tone = 'auto',
   size = 38,
   subtitle,
+  appVariant = 'gallery',
 }: BrandLogoProps) {
   const { theme } = useAppTheme();
 
   if (variant === 'mark') {
-    return <BrandMark size={size} tone={tone} />;
+    return <BrandMark size={size} tone={tone} appVariant={appVariant} />;
   }
-
   if (variant === 'wordmark') {
-    return <BrandWordmark fontSize={Math.round(size * 0.62)} />;
+    return <BrandWordmark fontSize={Math.round(size * 0.62)} label="Gallery" />;
   }
-
   if (variant === 'stacked') {
     const tagline = subtitle ?? 'LIGHTWEIGHT • LOCAL • SECURE';
     return (
       <View style={styles.stacked}>
-        <BrandMark size={size} tone={tone} />
+        <BrandMark size={size} tone={tone} appVariant={appVariant} />
         <View style={styles.stackedText}>
-          <BrandWordmark fontSize={Math.round(size * 0.44)} />
-          <Text
-            style={[
-              styles.stackedTagline,
-              { color: theme.colors.textSecondary },
-            ]}
-          >
-            {tagline}
-          </Text>
+          <BrandWordmark fontSize={Math.round(size * 0.44)} label="Gallery" />
+          <Text style={[styles.stackedTagline, { color: theme.colors.textSecondary }]}>{tagline}</Text>
         </View>
       </View>
     );
@@ -296,15 +153,10 @@ export function BrandLogo({
   const label = subtitle ?? 'Local Photo & Video';
   return (
     <View style={styles.primaryRow}>
-      <BrandMark size={size} tone={tone} />
+      <BrandMark size={size} tone={tone} appVariant={appVariant} />
       <View style={styles.primaryText}>
-        <BrandWordmark fontSize={Math.round(size * 0.56)} />
-        <Text
-          style={[
-            theme.typography.caption,
-            { color: theme.colors.textSecondary, marginTop: 1 },
-          ]}
-        >
+        <BrandWordmark fontSize={Math.round(size * 0.56)} label="Gallery" />
+        <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 1 }]}>
           {label}
         </Text>
       </View>

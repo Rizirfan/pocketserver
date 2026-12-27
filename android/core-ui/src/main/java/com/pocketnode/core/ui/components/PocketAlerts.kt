@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object PocketAlertColors {
-    val PrimaryBlue = Color(0xFF0078D4)
+    val PrimaryBlue = Color(0xFF2563EB)
     val CriticalRed = Color(0xFFDC2626)
     val WarningAmber = Color(0xFFD97706)
     val SuccessGreen = Color(0xFF16A34A)
@@ -255,7 +255,7 @@ fun ServerConnectionLostAlert(onRetry: () -> Unit, onNetworkDiagnostics: () -> U
     PocketAlertCard(
         variant = PocketAlertVariant.CRITICAL,
         title = "Server Connection Lost",
-        message = "PocketNode went offline at 17:42. Check your local network or power supply.",
+        message = "POCK went offline at 17:42. Check your local network or power supply.",
         icon = Icons.Outlined.Dns,
         primaryAction = PocketAlertAction("Retry Connection", onRetry),
         secondaryAction = PocketAlertAction("Network Diagnostics", onNetworkDiagnostics),
@@ -269,7 +269,7 @@ fun StorageNearlyFullAlert(usedPercent: Int = 94, freeLabel: String = "4.2 GB le
     PocketAlertCard(
         variant = PocketAlertVariant.WARNING,
         title = "Storage Nearly Full ($freeLabel)",
-        message = "PocketNode server disk is reaching maximum capacity. Auto-backups may pause.",
+        message = "POCK server disk is reaching maximum capacity. Auto-backups may pause.",
         icon = Icons.Outlined.WarningAmber,
         progress = usedPercent / 100f,
         progressLabel = "$usedPercent%",
@@ -302,12 +302,12 @@ fun AutoBackupActionCard(onTurnOn: () -> Unit, onNotNow: () -> Unit, modifier: M
 
 @Composable
 fun NewNodeFoundActionCard(ip: String = "192.168.1.142", onConnect: () -> Unit, onIgnore: () -> Unit, modifier: Modifier = Modifier) {
-    PocketActionCard(title = "New PocketNode Found on Wi-Fi", message = "IP: $ip � Strong Signal", icon = Icons.Outlined.Router, iconTint = Color(0xFF0F766E), primaryAction = PocketAlertAction("Connect to Node", onConnect), secondaryAction = PocketAlertAction("Ignore", onIgnore), modifier = modifier)
+    PocketActionCard(title = "New POCK server found on Wi-Fi", message = "IP: $ip � Strong Signal", icon = Icons.Outlined.Router, iconTint = Color(0xFF0F766E), primaryAction = PocketAlertAction("Connect to Node", onConnect), secondaryAction = PocketAlertAction("Ignore", onIgnore), modifier = modifier)
 }
 
 @Composable
 fun FreeUpSpaceActionCard(spaceLabel: String = "4.8 GB", onFreeUp: () -> Unit, modifier: Modifier = Modifier) {
-    PocketActionCard(title = "$spaceLabel can be freed up", message = "These files are already safely backed up to your PocketNode.", icon = Icons.Outlined.PhoneAndroid, iconTint = PocketAlertColors.TextSecondary, primaryAction = PocketAlertAction("Free Up Space", onFreeUp), primaryOutlined = true, modifier = modifier)
+    PocketActionCard(title = "$spaceLabel can be freed up", message = "These files are already safely backed up to your POCK server.", icon = Icons.Outlined.PhoneAndroid, iconTint = PocketAlertColors.TextSecondary, primaryAction = PocketAlertAction("Free Up Space", onFreeUp), primaryOutlined = true, modifier = modifier)
 }
 
 @Composable
@@ -329,7 +329,7 @@ fun UploadPausedBanner(onResume: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun DisconnectNodeBottomSheet(onKeepConnected: () -> Unit, onDisconnect: () -> Unit, onDismiss: () -> Unit = onKeepConnected) {
     PocketConfirmBottomSheet(
-        title = "Disconnect PocketNode Server?",
+        title = "Disconnect POCK Server?",
         message = "You will lose remote access to your private cloud storage. Local files will remain accessible offline.",
         confirmLabel = "Disconnect Server",
         dismissLabel = "Keep Connected",

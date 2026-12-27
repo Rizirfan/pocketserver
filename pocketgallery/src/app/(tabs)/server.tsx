@@ -53,11 +53,11 @@ import {
   clearPairedServer,
   isTailscaleEndpoint,
   loadPairedServer,
-  loginPocketNodeWithPassword,
+  loginPOCKWithPassword,
   normalizeServerEndpoint,
   parsePairingPayload,
   savePairedServer,
-  shareLocalItemsToPocketNode,
+  shareLocalItemsToPOCK,
   syncRemoteLibrary,
   type PairedServerConfig,
   type RemoteAlbumItem,
@@ -288,13 +288,13 @@ export default function ServerScreen() {
       return;
     }
     if (!inputUsername.trim() || !inputPassword) {
-      Alert.alert('Credentials Required', 'Enter your PocketNode username and password.');
+      Alert.alert('Credentials Required', 'Enter your POCK server username and password.');
       return;
     }
 
     setConnectingManual(true);
     try {
-      const loginRes = await loginPocketNodeWithPassword(
+      const loginRes = await loginPOCKWithPassword(
         cleanEndpoint,
         inputUsername,
         inputPassword
@@ -331,7 +331,7 @@ export default function ServerScreen() {
     if (!config || items.length === 0) return;
     setUploadProgressText(`Uploading 0 / ${items.length}...`);
     try {
-      const res = await shareLocalItemsToPocketNode(items, (done, total) => {
+      const res = await shareLocalItemsToPOCK(items, (done, total) => {
         setUploadProgressText(`Uploading ${done} / ${total}...`);
       });
       if (res.uploaded > 0 && res.failed === 0) {
@@ -373,7 +373,7 @@ export default function ServerScreen() {
     if (selected.length === 0) return;
     setGalleryPickerOpen(false);
     setPickedIds(new Set());
-    await runBatchUpload(selected, 'PocketGallery');
+    await runBatchUpload(selected, 'Pock Gallery');
   };
 
   const openQrPairing = async () => {
@@ -385,7 +385,7 @@ export default function ServerScreen() {
   const handleQrPayload = async (rawValue: string) => {
     const parsed = parsePairingPayload(rawValue);
     if (!parsed) {
-      Alert.alert('Invalid QR Code', 'QR code does not contain a valid PocketNode pairing payload.');
+      Alert.alert('Invalid QR Code', 'QR code does not contain a valid POCK pairing payload.');
       return;
     }
     setQrModalOpen(false);
@@ -397,7 +397,7 @@ export default function ServerScreen() {
 
   const handleDisconnect = () => {
     Alert.alert(
-      'Disconnect PocketNode?',
+      'Disconnect POCK server?',
       'Removes saved server credentials from Android Keystore. Local media is untouched.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -810,7 +810,7 @@ export default function ServerScreen() {
                     ]}
                     numberOfLines={1}
                   >
-                    Upload from PocketGallery
+                    Upload from Pock Gallery
                   </Text>
                   <ChevronRightIcon color={theme.colors.textTertiary} size={16} />
                 </Pressable>
@@ -919,7 +919,7 @@ export default function ServerScreen() {
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                Connect to your home PocketNode server to browse remote photos,
+                Connect to your home POCK server to browse remote photos,
                 stream videos, or upload media over LAN.
               </Text>
             </View>
@@ -1142,7 +1142,7 @@ export default function ServerScreen() {
                   isSyncing
                 )}
                 {renderFabAction(
-                  'Upload from PocketGallery',
+                  'Upload from Pock Gallery',
                   <LibraryIcon color="#FFFFFF" size={20} />,
                   () => {
                     setPickedIds(new Set());
@@ -1200,7 +1200,7 @@ export default function ServerScreen() {
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                Connect PocketNode
+                Connect POCK
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -1387,7 +1387,7 @@ export default function ServerScreen() {
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                Upload from PocketGallery
+                Upload from Pock Gallery
               </Text>
               <Pressable
                 accessibilityRole="button"

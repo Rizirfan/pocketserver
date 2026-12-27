@@ -136,7 +136,7 @@ class MoviesViewModel(application: Application) : AndroidViewModel(application) 
                 _ui.update {
                     it.copy(
                         discovering = false,
-                        errorMessage = "No PocketNode Agent found on Wi-Fi. Make sure Agent is started.",
+                        errorMessage = "No Pock Agent found on Wi-Fi. Make sure Agent is started.",
                     )
                 }
             }

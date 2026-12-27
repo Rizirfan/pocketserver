@@ -22,11 +22,11 @@ object ClientNotifications {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_TRANSFERS, "PocketNode transfers", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_TRANSFERS, "Pock transfers", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "Upload/download progress" }
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_UPDATES, "PocketNode updates", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_UPDATES, "Pock updates", NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { description = "New files, shares and server activity" }
         )
     }

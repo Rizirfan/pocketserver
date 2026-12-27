@@ -211,7 +211,7 @@ export class PocketNodeClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         pairing_code: parsed.pairing_code,
-        device_name: "PocketNode Web Browser",
+        device_name: "Pock Web Browser",
         device_type: "web",
         device_identifier: deviceIdentifier,
       }),
@@ -405,3 +405,6 @@ export class PocketNodeClient {
     return res.blob();
   }
 }
+
+/** Rebrand alias: the POCK web client (legacy name kept internally). */
+export { PocketNodeClient as PockClient };

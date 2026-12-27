@@ -86,7 +86,7 @@ function extractSessionFromSetCookie(setCookie: string | null): string | null {
   return match ? (match[2] ?? match[1] ?? null) : null;
 }
 
-export async function loginPocketNodeWithPassword(
+export async function loginPOCKWithPassword(
   endpoint: string,
   username: string,
   password: string
@@ -249,7 +249,7 @@ interface RawV1Folder {
   name?: string;
 }
 
-async function syncViaPocketNodeV1FoldersApi(
+async function syncViaPOCKV1FoldersApi(
   config: PairedServerConfig,
   token: string | null
 ): Promise<{
@@ -511,12 +511,12 @@ async function syncViaPocketNodeV1FoldersApi(
       albums: [],
       storage: null,
       hasMore: false,
-      error: e instanceof Error ? e.message : 'Unable to reach PocketNode server',
+      error: e instanceof Error ? e.message : 'Unable to reach POCK server',
     };
   }
 }
 
-async function syncViaPocketNodeV1DriveApi(
+async function syncViaPOCKV1DriveApi(
   config: PairedServerConfig,
   token: string | null,
   limit: number
@@ -748,12 +748,12 @@ async function syncViaPocketNodeV1DriveApi(
       albums: [],
       storage: null,
       hasMore: false,
-      error: e instanceof Error ? e.message : 'Unable to reach PocketNode server',
+      error: e instanceof Error ? e.message : 'Unable to reach POCK server',
     };
   }
 }
 
-async function syncViaPocketNodeLanApi(
+async function syncViaPOCKLanApi(
   config: PairedServerConfig,
   token: string | null,
   limit: number
@@ -926,7 +926,7 @@ async function syncViaPocketNodeLanApi(
       albums: [],
       storage: null,
       hasMore: false,
-      error: e instanceof Error ? e.message : 'Unable to connect to local PocketNode server',
+      error: e instanceof Error ? e.message : 'Unable to connect to local POCK server',
     };
   }
 }
@@ -946,12 +946,12 @@ export async function syncRemoteLibrary(
   profile?: ServerAuthProfile;
   error?: string;
 }> {
-  const v1Folders = await syncViaPocketNodeV1FoldersApi(config, token);
+  const v1Folders = await syncViaPOCKV1FoldersApi(config, token);
   if (!v1Folders.notSupported) {
     return v1Folders;
   }
 
-  const v1Drive = await syncViaPocketNodeV1DriveApi(config, token, limit);
+  const v1Drive = await syncViaPOCKV1DriveApi(config, token, limit);
   if (!v1Drive.notSupported) {
     return v1Drive;
   }
@@ -984,8 +984,8 @@ export async function syncRemoteLibrary(
     };
   }
 
-  // Fallback seamlessly to PocketNode LAN HTTP server (/api/photos/timeline, /api/media).
-  return syncViaPocketNodeLanApi(config, token, limit);
+  // Fallback seamlessly to POCK LAN HTTP server (/api/photos/timeline, /api/media).
+  return syncViaPOCKLanApi(config, token, limit);
 }
 
 export async function downloadRemoteOriginal(
@@ -1012,13 +1012,13 @@ export interface UploadableMediaInput {
   mimeType: string;
 }
 
-export async function shareLocalItemsToPocketNode(
+export async function shareLocalItemsToPOCK(
   items: UploadableMediaInput[],
   onProgress?: (completed: number, total: number) => void
 ): Promise<{ uploaded: number; failed: number; error?: string }> {
   const { config, token } = await loadPairedServer();
   if (!config) {
-    return { uploaded: 0, failed: items.length, error: 'No PocketNode server paired' };
+    return { uploaded: 0, failed: items.length, error: 'No POCK server paired' };
   }
 
   const base = config.endpoint.replace(/\/+$/, '');

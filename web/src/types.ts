@@ -19,7 +19,7 @@ export interface VolumeStatus {
   free_bytes: number;
   used_percent: number;
   mounted: boolean;
-  /** PocketNode-tracked bytes on this volume (active + trash). */
+  /** POCK-tracked bytes on this volume (active + trash). */
   pocketnode_bytes?: number;
 }
 

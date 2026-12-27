@@ -225,7 +225,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             _ui.value = _ui.value.copy(
                 startingServer = true,
                 errorMessage = null,
-                feedbackMessage = "Starting embedded NAS server (built into PocketNode Agent)…",
+                feedbackMessage = "Starting embedded NAS server (built into Pock Agent)…",
                 agentLogs = AgentLogBuffer.snapshot(),
             )
             repeat(12) {
@@ -460,7 +460,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 if (tokens.user.role !in listOf("owner", "admin")) {
                     _ui.value = _ui.value.copy(
                         busy = false,
-                        errorMessage = "PocketNode Agent requires Owner or Admin role.",
+                        errorMessage = "Pock Agent requires Owner or Admin role.",
                     )
                     return@launch
                 }

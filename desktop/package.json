@@ -1,8 +1,8 @@
 {
-  "name": "pocketnode-desktop",
+  "name": "pock-desktop",
   "private": true,
   "version": "0.2.27",
-  "description": "PocketNode Client + Movies for Windows and Linux (Electron port of the Android apps, reusing web/)",
+  "description": "Pock Client for Windows and Linux (Client + Reel; Electron port of the Android apps, reusing web/)",
   "author": "Rizirfan <Rizirfan@users.noreply.github.com>",
   "homepage": "https://github.com/Rizirfan/pocketserver",
   "main": "main.cjs",
@@ -20,8 +20,8 @@
   },
   "build": {
     "appId": "com.pocketnode.desktop",
-    "productName": "PocketNode",
-    "copyright": "PocketNode",
+    "productName": "Pock Client",
+    "copyright": "POCK",
     "directories": {
       "output": "release",
       "buildResources": "build"

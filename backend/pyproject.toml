@@ -1,7 +1,7 @@
 [project]
-name = "pocketnode-backend"
+name = "pock-backend"
 version = "0.1.3"
-description = "PocketNode personal NAS & private cloud storage backend"
+description = "POCK personal NAS & private cloud storage backend"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

@@ -145,7 +145,7 @@ export default function RemoteViewerScreen() {
             {item.filename}
           </Text>
           <Text style={styles.subtitle}>
-            PocketNode Remote · {formatBytes(item.sizeBytes)}
+            POCK Remote · {formatBytes(item.sizeBytes)}
           </Text>
         </View>
       </View>

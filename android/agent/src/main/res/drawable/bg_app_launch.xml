@@ -2,8 +2,8 @@
 <!-- Matches PocketGradients.AppBackground so cold start blends into the UI. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
-        android:startColor="#E9EFF7"
-        android:centerColor="#F3F6FA"
+        android:startColor="#EFF4FE"
+        android:centerColor="#F8FAFC"
         android:endColor="#F8FAFC"
         android:angle="270" />
 </shape>

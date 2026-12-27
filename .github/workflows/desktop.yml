@@ -36,6 +36,6 @@ jobs:
         run: npm --prefix desktop run dist:${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: pocketnode-desktop-${{ matrix.target }}
+          name: pock-client-${{ matrix.target }}
           path: desktop/release/*
           if-no-files-found: error

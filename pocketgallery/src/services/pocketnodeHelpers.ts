@@ -89,7 +89,7 @@ export function parsePairingPayload(
       const fp = String(
         json.certificateFingerprint ?? json.fingerprint ?? json.fp ?? ''
       );
-      const serverName = String(json.serverName ?? json.name ?? 'PocketNode');
+      const serverName = String(json.serverName ?? json.name ?? 'POCK Server');
       return {
         config: {
           id: 'primary',
@@ -120,7 +120,7 @@ export function parsePairingPayload(
         return {
           config: {
             id: 'primary',
-            serverName: params.get('name') ?? 'PocketNode',
+            serverName: params.get('name') ?? 'POCK Server',
             endpoint,
             certificateFingerprint:
               params.get('fp') ?? params.get('fingerprint') ?? '',
@@ -134,7 +134,7 @@ export function parsePairingPayload(
       return {
         config: {
           id: 'primary',
-          serverName: 'PocketNode',
+          serverName: 'POCK Server',
           endpoint: clean,
           certificateFingerprint: '',
           viaTailscale: isTailscaleEndpoint(clean),

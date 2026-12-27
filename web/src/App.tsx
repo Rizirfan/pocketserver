@@ -39,6 +39,7 @@ import {
 import { FilePreviewModal, formatBytes } from "./components/FilePreviewModal";
 import { MoviesView } from "./components/MoviesView";
 import { CopyBox } from "./components/CopyBox";
+import { PockLogo } from "./components/PockLogo";
 import type {
   BreadcrumbItem,
   FileItem,
@@ -472,8 +473,9 @@ export function App() {
       <div className="auth-wrap">
         <div className="panel auth-box">
           <div style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--blue)", letterSpacing: "0.04em", textTransform: "uppercase", marginBottom: 8 }}>
-              PocketNode Web
+            <PockLogo variant="client" size={48} />
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--blue)", letterSpacing: "0.04em", textTransform: "uppercase", margin: "12px 0 8px" }}>
+              Pock Web
             </div>
             <h1 style={{ margin: "0 0 6px 0", fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }}>Welcome back</h1>
             <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
@@ -570,8 +572,7 @@ export function App() {
             {!qrMode && (
               <p className="muted" style={{ fontSize: 13 }}>
                 Forgot your username or password? Passwords can&apos;t be shown (they&apos;re
-                stored hashed) — recover them on the server phone itself: open the PocketNode
-                Agent app there → &quot;Forgot username or password?&quot;, or run the recovery
+                stored hashed) — recover them on the server phone itself: open the Pock Agent app there → &quot;Forgot username or password?&quot;, or run the recovery
                 CLI on the server. For security this can never be done remotely.
               </p>
             )}
@@ -617,7 +618,7 @@ export function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-title">PocketNode</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><PockLogo variant="client" size={28} /><span className="brand-title">POCK</span></span>
           <span className={`badge ${health?.status === "healthy" ? "badge-ok" : "badge-warn"}`}>
             {health?.status === "healthy" ? "Online" : "Checking"}
           </span>
@@ -725,7 +726,7 @@ export function App() {
             <div className="drawer-backdrop" onClick={() => setMobileMenuOpen(false)} />
             <aside className="drawer" aria-label="Menu">
               <div className="brand">
-                <span className="brand-title">PocketNode</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><PockLogo variant="client" size={28} /><span className="brand-title">POCK</span></span>
                 <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span className={`badge ${health?.status === "healthy" ? "badge-ok" : "badge-warn"}`}>
                     {health?.status === "healthy" ? "Online" : "Checking"}
@@ -834,7 +835,7 @@ export function App() {
                 {storageStats && (
                   <div style={{ marginTop: 10 }}>
                     <div className="muted" style={{ marginBottom: 4 }}>
-                      PocketNode files on server: {formatBytes(storageStats.active_bytes)} active
+                      POCK files on server: {formatBytes(storageStats.active_bytes)} active
                       {storageStats.trash_bytes > 0 ? ` • ${formatBytes(storageStats.trash_bytes)} trash` : ""}
                       {" "}• {formatBytes(storageStats.total_tracked_bytes)} total tracked
                     </div>
@@ -844,7 +845,7 @@ export function App() {
                         <div className="muted" key={v.id} style={{ fontSize: 12 }}>
                           {v.label} (device): {formatBytes(v.used_bytes)} / {formatBytes(v.total_bytes)} used
                           {" "}• {formatBytes(v.free_bytes)} free
-                          {" "}• PocketNode files: {formatBytes(v.pocketnode_bytes ?? 0)}
+                          {" "}• POCK files: {formatBytes(v.pocketnode_bytes ?? 0)}
                         </div>
                       ))}
                     <button

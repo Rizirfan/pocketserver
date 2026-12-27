@@ -32,8 +32,8 @@ internal class JellyfinCompatHandler(
     private val streamFile: (Socket, File, String, String, String) -> Unit,
 ) {
     private val jellyfinVersion = "10.11.5"
-    private val serverName = "PocketNode"
-    private val userName = "PocketNode"
+    private val serverName = "POCK"
+    private val userName = "POCK"
     private val userId by lazy { stableId("pn-jf-user") }
     private val moviesLibraryId by lazy { stableId("pn-jf-library-movies") }
     private val accessToken by lazy { stableId("pn-jf-token-${serverIdProvider()}") }
@@ -108,7 +108,7 @@ internal class JellyfinCompatHandler(
             // ---------- Branding & QuickConnect ----------
             normalized == listOf("branding", "configuration") && m == "GET" -> {
                 writeJson(socket, 200, JsonObject().apply {
-                    addProperty("LoginDisclaimer", "PocketNode Movies (LAN)")
+                    addProperty("LoginDisclaimer", "Pock Reel (LAN)")
                     addProperty("CustomCss", "")
                     addProperty("SplashscreenEnabled", false)
                 })
@@ -409,7 +409,7 @@ internal class JellyfinCompatHandler(
     }
 
     private fun fullSystemInfo(): JsonObject = publicSystemInfo().apply {
-        addProperty("OperatingSystemDisplayName", "Android (PocketNode Agent)")
+        addProperty("OperatingSystemDisplayName", "Android (Pock Agent)")
         addProperty("HasPendingRestart", false)
         addProperty("IsShuttingDown", false)
         addProperty("SupportsLibraryMonitor", false)
@@ -459,7 +459,7 @@ internal class JellyfinCompatHandler(
         addProperty("Id", stableId("pn-jf-session-$remoteIp"))
         addProperty("UserId", userId)
         addProperty("UserName", userName)
-        addProperty("Client", "PocketNode")
+        addProperty("Client", "POCK")
         addProperty("DeviceName", "Jellyfin Client")
         addProperty("DeviceId", stableId("pn-jf-device-$remoteIp"))
         addProperty("ApplicationVersion", jellyfinVersion)

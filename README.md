@@ -1,6 +1,8 @@
-# PocketNode
+# POCK
 
 **Your old phone. Your own private cloud.**
+
+> POCK (short for the PocketNode/PocketGallery ecosystem) — a unified local-first app suite: **Pock Agent**, **Pock Client**, **Pock Reel**, and **Pock Gallery**. Internal package IDs/storage paths keep the `pocketnode` name for backward compatibility.
 
 <p>
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/github/v/release/Rizirfan/pocketserver?label=Latest%20Release&color=111111&style=for-the-badge" alt="Latest Release" /></a>
@@ -24,13 +26,13 @@
 ## Download (Latest: Android, Windows & Linux v0.2.27)
 
 <p>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-client-v0.2.27.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.27-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Client APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-client-v0.2.27.apk"><img src="https://img.shields.io/badge/Download%20Client%20APK-v0.2.27-000000?style=for-the-badge&logo=android&logoColor=white" alt="Download Pock Client APK" /></a>
   &nbsp;
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-agent-v0.2.24.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.24-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Agent APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-agent-v0.2.24.apk"><img src="https://img.shields.io/badge/Download%20Agent%20APK-v0.2.24-333333?style=for-the-badge&logo=android&logoColor=white" alt="Download Pock Agent APK" /></a>
   &nbsp;
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-movies-v0.1.0.apk"><img src="https://img.shields.io/badge/Download%20Movies%20APK-v0.1.0-555555?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Movies APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-movies-v0.1.0.apk"><img src="https://img.shields.io/badge/Download%20Movies%20APK-v0.1.0-555555?style=for-the-badge&logo=android&logoColor=white" alt="Download Pock Reel APK" /></a>
   &nbsp;
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/pocketgallery-v1.0.0/pocketgallery-v1.0.0-arm64.apk"><img src="https://img.shields.io/badge/Download%20PocketGallery%20APK-v1.0.0-007AFF?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketGallery APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/pocketgallery-v1.0.0/pocketgallery-v1.0.0-arm64.apk"><img src="https://img.shields.io/badge/Download%20PocketGallery%20APK-v1.0.0-007AFF?style=for-the-badge&logo=android&logoColor=white" alt="Download Pock Gallery APK" /></a>
   &nbsp;
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/badge/All%20Releases-GitHub-555555?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
 </p>
@@ -39,22 +41,22 @@
 
 | Platform | Release tag | Downloads |
 | --- | --- | --- |
-| **Windows** | [`windows-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/windows-v0.2.27) | `pocketnode-desktop-windows-v0.2.27-setup.exe` (installer), `pocketnode-desktop-windows-v0.2.27-portable.exe` (portable) |
-| **Linux** | [`linux-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/linux-v0.2.27) | `pocketnode-desktop-linux-v0.2.27.AppImage`, `pocketnode-desktop-linux-v0.2.27.deb` |
+| **Windows** | [`windows-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/windows-v0.2.27) | `pock-client-windows-v0.2.27-setup.exe (built as Pock Client) / pocketnode-desktop-windows-v0.2.27-setup.exe (legacy name)` (installer), `pock-client-windows-v0.2.27-portable.exe / pocketnode-desktop-windows-v0.2.27-portable.exe (legacy)` (portable) |
+| **Linux** | [`linux-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/linux-v0.2.27) | `pock-client-linux-v0.2.27.AppImage / pocketnode-desktop-linux-v0.2.27.AppImage (legacy)`, `pock-client-linux-v0.2.27.deb / pocketnode-desktop-linux-v0.2.27.deb (legacy)` |
 
-PocketNode Desktop combines the Android **Client** and **Movies** apps for your computer — same server, same account. Full guide: [docs/desktop-app.md](docs/desktop-app.md).
+Pock Client Desktop combines the Android **Pock Client** and **Pock Reel** apps for your computer — same server, same account. Full guide: [docs/desktop-app.md](docs/desktop-app.md).
 
 ### Current versions
 
 | Component | Version | Notes |
 | --- | --- | --- |
-| Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
-| Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API; manual-stop reconnect fix |
-| Movies (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
-| **PocketGallery (Android — `pocketgallery` branch)** | **1.0.0** ([`pocketgallery-v1.0.0`](https://github.com/Rizirfan/pocketserver/releases/tag/pocketgallery-v1.0.0)) | Apple Photos–inspired offline-first gallery + PocketNode LAN/HTTPS sync (`16.51 MB` ARM64 APK) |
-| Desktop (Windows/Linux) | **0.2.27** | First desktop release — Client + Movies in one app |
-| Web | **0.2.0** | Movies tab added |
-| Backend (Python/FastAPI) | 0.1.3 | Unchanged in this release |
+| Pock Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
+| Pock Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API; manual-stop reconnect fix |
+| Pock Reel (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
+| **Pock Gallery (Android — `pocketgallery` branch)** | **1.0.0** ([`pocketgallery-v1.0.0`](https://github.com/Rizirfan/pocketserver/releases/tag/pocketgallery-v1.0.0)) | Apple Photos–inspired offline-first gallery + PocketNode LAN/HTTPS sync (`16.51 MB` ARM64 APK) |
+| Pock Client Desktop (Windows/Linux) | **0.2.27** | First desktop release — Client + Movies in one app |
+| Pock Web | **0.2.0** | Movies tab added (rebranded to POCK) |
+| Backend (Python/FastAPI) | 0.1.3 | Visible name rebranded to POCK (env/storage IDs unchanged) |
 
 ## Documentation Website
 
@@ -62,9 +64,9 @@ PocketNode Desktop combines the Android **Client** and **Movies** apps for your 
 - Web app guide: [`docs/web-app.md`](docs/web-app.md)
 - Recovery & factory reset guide: [`docs/recovery.md`](docs/recovery.md)
 
-PocketNode is a self-hosted personal NAS/private cloud platform that turns an unused Android phone into a physical storage server. Files are stored on the phone's filesystem (internal storage or SD card) and accessed from other devices over your local network or a private Tailscale network.
+POCK (PocketNode) is a self-hosted personal NAS/private cloud platform that turns an unused Android phone into a physical storage server. Files are stored on the phone's filesystem (internal storage or SD card) and accessed from other devices over your local network or a private Tailscale network.
 
-**New in v0.2.0 — no Termux needed:** the Agent app now contains an embedded NAS server. Connect the old phone to Wi-Fi, tap **Start Server** in PocketNode Agent, then scan its QR (or paste its connect URL, e.g. `http://192.168.1.50:8443`) in the PocketNode User app on your phone to browse photos, videos and documents. Start/Stop/Restart live in the Agent app — no Termux, no Tailscale account on the same Wi-Fi. See [docs/embedded-nas.md](docs/embedded-nas.md).
+**No Termux needed:** the Agent app contains an embedded NAS server. Connect the old phone to Wi-Fi, tap **Start Server** in **Pock Agent**, then scan its QR (or paste its connect URL, e.g. `http://192.168.1.50:8443`) in **Pock Client** on your phone to browse photos, videos and documents. Start/Stop/Restart live in the Agent app — no Termux, no Tailscale account on the same Wi-Fi. See [docs/embedded-nas.md](docs/embedded-nas.md).
 
 > Status: active development. Core backend, web file manager, and native Android Agent/Client apps are implemented in this repository. Validate on your target device before relying on it for important data.
 
@@ -74,12 +76,12 @@ PocketNode is a self-hosted personal NAS/private cloud platform that turns an un
 | --- | --- | --- | --- |
 | **Server (backend)** | Python, FastAPI, SQLite | REST API, auth, users, file/folder operations, shares, transfers, audit logs, backups, storage management (desktop/Termux deployment) | [`backend/`](backend/) |
 | **Embedded server** | Kotlin (in Agent app) | Default on-phone NAS server: same `/api/v1` API, SQLite metadata + files on disk, no Termux/Tailscale required | [`android/agent/.../server/`](android/agent/src/main/java/com/pocketnode/agent/server/) |
-| **Agent (Android)** | Kotlin, Jetpack Compose | Owner/admin console on the server phone: status, users, devices, storage, logs, settings, QR pairing, embedded server start/stop/restart | [`android/agent/`](android/agent/) |
-| **Client (Android)** | Kotlin, Jetpack Compose | User app: scan/paste server URL or QR, then browse, upload/download, organize, share, recent/starred, profile | [`android/client/`](android/client/) |
-| **Movies (Android)** | Kotlin, Jetpack Compose | Standalone no-login movies app: `PocketNode/Movies/` library, Continue Watching, ExoPlayer streaming, VLC hand-off | [`android/movies/`](android/movies/) |
-| **PocketGallery (Android)** | Expo, React Native, Kotlin, Rust + SQLite | Offline-first Apple Photos–style Android gallery with 30-day Trash, `StatFs` storage dashboard, & optional PocketNode sync/upload (`pocketgallery` branch) | [`pocketgallery/`](pocketgallery/README.md) |
-| **Desktop (Windows/Linux)** | Electron (React web UI) | Client + Movies for computers: Files, Movies, Shared, Transfers, Profile — separate `windows-v0.2.27` / `linux-v0.2.27` releases | [`desktop/`](desktop/) |
-| **Web** | React, TypeScript, Vite | Browser-based file manager + landing page (same backend API) | [`web/`](web/) |
+| **Pock Agent (Android)** | Kotlin, Jetpack Compose | Owner/admin console on the server phone: status, users, devices, storage, logs, settings, QR pairing, embedded server start/stop/restart | [`android/agent/`](android/agent/) |
+| **Pock Client (Android)** | Kotlin, Jetpack Compose | User app: scan/paste server URL or QR, then browse, upload/download, organize, share, recent/starred, profile | [`android/client/`](android/client/) |
+| **Pock Reel (Android)** | Kotlin, Jetpack Compose | Standalone no-login movies app: `PocketNode/Movies/` library, Continue Watching, ExoPlayer streaming, VLC hand-off | [`android/movies/`](android/movies/) |
+| **Pock Gallery (Android)** | Expo, React Native, Kotlin, Rust + SQLite | Offline-first Apple Photos–style Android gallery with 30-day Trash, `StatFs` storage dashboard, & optional POCK server sync/upload (`pocketgallery` branch) | [`pocketgallery/`](pocketgallery/README.md) |
+| **Pock Client Desktop (Windows/Linux)** | Electron (React web UI) | Client + Reel for computers: Files, Movies, Shared, Transfers, Profile — separate `windows-v0.2.27` / `linux-v0.2.27` releases | [`desktop/`](desktop/) |
+| **Pock Web** | React, TypeScript, Vite | Browser-based file manager + landing page (same backend API) | [`web/`](web/) |
 | **Termux scripts** | Bash | Legacy Android/Termux install/start/stop helpers for the Python backend (no longer required by the Android apps) | [`termux/`](termux/), [`infrastructure/termux/`](infrastructure/termux/) |
 
 ## Key features (implemented)
@@ -127,7 +129,7 @@ See [docs/architecture.md](docs/architecture.md) for details.
 
 Web app guide (run and open the web app, including from a mobile): [docs/web-app.md](docs/web-app.md).
 
-## Quick start (backend)
+## Quick start (backend / POCK server)
 
 ### 1. Run on an Android phone (Termux)
 
@@ -199,7 +201,7 @@ Two-phone quick start (embedded server, no Termux):
 
 Details: [docs/embedded-nas.md](docs/embedded-nas.md).
 
-### 5. Desktop apps (Windows & Linux)
+### 5. Pock Client Desktop (Windows & Linux)
 
 Download the installer from the separate desktop releases
 ([Windows `windows-v0.2.27`](https://github.com/Rizirfan/pocketserver/releases/tag/windows-v0.2.27) ·
@@ -213,7 +215,7 @@ npm run dist:win     # Windows setup + portable .exe
 npm run dist:linux   # Linux AppImage + .deb (build on Linux)
 ```
 
-Then: start the server in Agent → enter its connect URL in PocketNode
+Then: start the server in Agent → enter its connect URL in Pock Client Desktop
 Desktop → sign in → use **Files** and **Movies**. Full guide:
 [docs/desktop-app.md](docs/desktop-app.md).
 
@@ -247,7 +249,7 @@ Important settings:
 
 ## Security & honesty notes
 
-- PocketNode is intended for **private self-hosted use** (LAN or Tailscale). Do **not** expose it directly to the public internet by default.
+- POCK is intended for **private self-hosted use** (LAN or Tailscale). Do **not** expose it directly to the public internet by default.
 - Backend enforces auth/permissions; the UI is not the security boundary.
 - No end-to-end encryption claim is made unless implemented and verified.
 - Android may kill background processes; test uptime/restart behavior on your device.
