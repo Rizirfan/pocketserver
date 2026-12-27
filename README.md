@@ -30,6 +30,8 @@
   &nbsp;
   <a href="https://github.com/Rizirfan/pocketserver/releases/download/v0.2.27/pocketnode-movies-v0.1.0.apk"><img src="https://img.shields.io/badge/Download%20Movies%20APK-v0.1.0-555555?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketNode Movies APK" /></a>
   &nbsp;
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/pocketgallery-v1.0.0/pocketgallery-v1.0.0-arm64.apk"><img src="https://img.shields.io/badge/Download%20PocketGallery%20APK-v1.0.0-007AFF?style=for-the-badge&logo=android&logoColor=white" alt="Download PocketGallery APK" /></a>
+  &nbsp;
   <a href="https://github.com/Rizirfan/pocketserver/releases/latest"><img src="https://img.shields.io/badge/All%20Releases-GitHub-555555?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
 </p>
 
@@ -49,6 +51,7 @@ PocketNode Desktop combines the Android **Client** and **Movies** apps for your 
 | Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
 | Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API; manual-stop reconnect fix |
 | Movies (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
+| **PocketGallery (Android — `pocketgallery` branch)** | **1.0.0** ([`pocketgallery-v1.0.0`](https://github.com/Rizirfan/pocketserver/releases/tag/pocketgallery-v1.0.0)) | Apple Photos–inspired offline-first gallery + PocketNode LAN/HTTPS sync (`16.51 MB` ARM64 APK) |
 | Desktop (Windows/Linux) | **0.2.27** | First desktop release — Client + Movies in one app |
 | Web | **0.2.0** | Movies tab added |
 | Backend (Python/FastAPI) | 0.1.3 | Unchanged in this release |
@@ -74,6 +77,7 @@ PocketNode is a self-hosted personal NAS/private cloud platform that turns an un
 | **Agent (Android)** | Kotlin, Jetpack Compose | Owner/admin console on the server phone: status, users, devices, storage, logs, settings, QR pairing, embedded server start/stop/restart | [`android/agent/`](android/agent/) |
 | **Client (Android)** | Kotlin, Jetpack Compose | User app: scan/paste server URL or QR, then browse, upload/download, organize, share, recent/starred, profile | [`android/client/`](android/client/) |
 | **Movies (Android)** | Kotlin, Jetpack Compose | Standalone no-login movies app: `PocketNode/Movies/` library, Continue Watching, ExoPlayer streaming, VLC hand-off | [`android/movies/`](android/movies/) |
+| **PocketGallery (Android)** | Expo, React Native, Kotlin, Rust + SQLite | Offline-first Apple Photos–style Android gallery with 30-day Trash, `StatFs` storage dashboard, & optional PocketNode sync/upload (`pocketgallery` branch) | [`pocketgallery/`](pocketgallery/README.md) |
 | **Desktop (Windows/Linux)** | Electron (React web UI) | Client + Movies for computers: Files, Movies, Shared, Transfers, Profile — separate `windows-v0.2.27` / `linux-v0.2.27` releases | [`desktop/`](desktop/) |
 | **Web** | React, TypeScript, Vite | Browser-based file manager + landing page (same backend API) | [`web/`](web/) |
 | **Termux scripts** | Bash | Legacy Android/Termux install/start/stop helpers for the Python backend (no longer required by the Android apps) | [`termux/`](termux/), [`infrastructure/termux/`](infrastructure/termux/) |
