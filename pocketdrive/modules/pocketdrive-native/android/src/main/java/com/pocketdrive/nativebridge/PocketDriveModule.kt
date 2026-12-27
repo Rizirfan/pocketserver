@@ -737,6 +737,7 @@ class PocketDriveModule : Module() {
     }
 
     View(PocketDriveVideoView::class) {
+      Name("PocketDriveVideoView")
       Events("onStatus", "onTap")
       Prop("uri") { view: PocketDriveVideoView, uri: String? -> view.setUri(uri) }
       Prop("paused") { view: PocketDriveVideoView, paused: Boolean? -> view.setPaused(paused == true) }
@@ -747,12 +748,14 @@ class PocketDriveModule : Module() {
     }
 
     View(PocketDriveZoomImageView::class) {
+      Name("PocketDriveZoomImageView")
       Events("onSingleTap", "onZoomChange")
       Prop("uri") { view: PocketDriveZoomImageView, uri: String? -> view.setUri(uri) }
       Prop("authToken") { view: PocketDriveZoomImageView, tok: String? -> view.setAuthToken(tok) }
     }
 
     View(PocketDriveQrScannerView::class) {
+      Name("PocketDriveQrScannerView")
       Events("onQrScanned")
       Prop("active") { view: PocketDriveQrScannerView, active: Boolean? -> view.setActive(active != false) }
     }

@@ -24,6 +24,7 @@ import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
 import org.json.JSONObject
+import java.io.File
 
 /**
  * Native Media3 ExoPlayer view for Pock Drive cinema movie/video playback with HTTP Range
@@ -131,7 +132,8 @@ class PocketDriveVideoView(
       player.clearMediaItems()
       return
     }
-    player.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
+    val parsedUri = if (uri.startsWith("/")) Uri.fromFile(File(uri)) else Uri.parse(uri)
+    player.setMediaItem(MediaItem.fromUri(parsedUri))
     player.prepare()
     player.playWhenReady = !desiredPaused
   }
@@ -184,6 +186,15 @@ class PocketDriveVideoView(
         headers[k] = json.optString(k, "")
       }
       httpFactory.setDefaultRequestProperties(headers)
+      // Re-prepare if uri arrived before headersJson
+      val activeUri = currentUri
+      if (!activeUri.isNullOrBlank() && (activeUri.startsWith("http://") || activeUri.startsWith("https://"))) {
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        player.setMediaItem(MediaItem.fromUri(Uri.parse(activeUri)))
+        player.prepare()
+        if (pos > 0L) player.seekTo(pos)
+        player.playWhenReady = !desiredPaused
+      }
     } catch (_: Exception) {
       // Ignore malformed headers JSON.
     }

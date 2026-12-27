@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { CloseIcon, VideoIcon } from '@/components/Icons';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { MIN_TOUCH_TARGET } from '@/theme/tokens';
 
@@ -9,30 +10,44 @@ export interface AppAlertButton {
   onPress?: () => void | Promise<void>;
 }
 
+export interface AppAlertThumb {
+  uri: string;
+  mediaType?: 'photo' | 'video';
+}
+
+export interface AppAlertOptions {
+  thumbnails?: AppAlertThumb[];
+  totalCount?: number;
+}
+
 interface AppAlertPayload {
   title?: string;
   message?: string;
   buttons: AppAlertButton[];
+  thumbnails?: AppAlertThumb[];
+  totalCount?: number;
 }
 
 let listener: ((payload: AppAlertPayload) => void) | null = null;
 let pending: AppAlertPayload | null = null;
 
 /**
- * Drop-in replacement for React Native's `Alert.alert`, rendered in the
- * app's own design (theme surface, scrim, typography and pill buttons)
- * instead of the default Android dialog.
+ * Custom product alert card replacing React Native's native Alert.alert
+ * across Pock Gallery — single crisp card with close button and optional
+ * mini media preview tiles for delete/trash actions.
  */
 export function showAppAlert(
   title?: string,
   message?: string,
-  buttons?: AppAlertButton[]
+  buttons?: AppAlertButton[],
+  options?: AppAlertOptions
 ) {
   const payload: AppAlertPayload = {
     title,
     message,
-    buttons:
-      buttons && buttons.length > 0 ? buttons : [{ text: 'OK' }],
+    buttons: buttons && buttons.length > 0 ? buttons : [{ text: 'OK' }],
+    thumbnails: options?.thumbnails,
+    totalCount: options?.totalCount,
   };
   if (listener) {
     listener(payload);
@@ -49,7 +64,7 @@ function runButtonPress(button?: AppAlertButton) {
       result.catch(() => {});
     }
   } catch {
-    // Keep the dialog flow resilient; callers handle their own errors.
+    // Keep dialog resilient.
   }
 }
 
@@ -100,6 +115,9 @@ export function AppAlertHost() {
   if (!current) return null;
 
   const isRow = current.buttons.length === 2;
+  const thumbs = current.thumbnails?.slice(0, 4) ?? [];
+  const totalCount = current.totalCount ?? current.thumbnails?.length ?? 0;
+  const extraCount = totalCount > 4 ? totalCount - 4 : 0;
 
   return (
     <Modal
@@ -126,7 +144,7 @@ export function AppAlertHost() {
             },
           ]}
         >
-          {current.title ? (
+          <View style={styles.headerRow}>
             <Text
               style={[
                 theme.typography.sectionTitle,
@@ -135,9 +153,53 @@ export function AppAlertHost() {
                 { color: theme.colors.textPrimary },
               ]}
             >
-              {current.title}
+              {current.title ?? ''}
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close dialog"
+              onPress={handleDismiss}
+              hitSlop={10}
+              style={styles.closeBtn}
+            >
+              <CloseIcon color={theme.colors.textSecondary} size={18} />
+            </Pressable>
+          </View>
+
+          {thumbs.length > 0 ? (
+            <View style={styles.thumbStrip}>
+              {thumbs.map((t, idx) => {
+                const isOverflowTile = idx === 3 && extraCount > 0;
+                return (
+                  <View
+                    key={`${t.uri}-${idx}`}
+                    style={[
+                      styles.miniThumb,
+                      { backgroundColor: theme.colors.surfaceSubtle },
+                    ]}
+                  >
+                    <Image
+                      source={{ uri: t.uri }}
+                      style={styles.miniThumbImg}
+                      resizeMode="cover"
+                      fadeDuration={0}
+                    />
+                    {t.mediaType === 'video' && !isOverflowTile ? (
+                      <View style={styles.videoTag}>
+                        <VideoIcon color="#FFFFFF" size={11} />
+                      </View>
+                    ) : null}
+                    {isOverflowTile ? (
+                      <View style={styles.overflowOverlay}>
+                        <Text style={styles.overflowText}>+{extraCount}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
           ) : null}
+
           {current.message ? (
             <Text
               style={[
@@ -180,9 +242,7 @@ export function AppAlertHost() {
                       theme.typography.calloutMedium,
                       styles.crispText,
                       {
-                        color: isCancel
-                          ? theme.colors.textPrimary
-                          : '#FFFFFF',
+                        color: isCancel ? theme.colors.textPrimary : '#FFFFFF',
                       },
                     ]}
                   >
@@ -210,25 +270,81 @@ const styles = StyleSheet.create({
     maxWidth: 340,
     borderRadius: 20,
     borderWidth: 1,
-    padding: 20,
+    padding: 18,
     shadowColor: '#000000',
     shadowOpacity: 0.22,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     elevation: 12,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   crispText: {
     includeFontPadding: false,
   },
   title: {
-    textAlign: 'center',
+    flex: 1,
+  },
+  thumbStrip: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  miniThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  miniThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  videoTag: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overflowOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.58)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overflowText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
   message: {
-    textAlign: 'center',
-    marginTop: 8,
+    marginTop: 10,
+    lineHeight: 20,
   },
   buttons: {
-    marginTop: 20,
+    marginTop: 18,
     gap: 10,
   },
   buttonsRow: {

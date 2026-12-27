@@ -782,6 +782,8 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         }
     }
 
+    private val movieThumbSem = java.util.concurrent.Semaphore(2)
+
     private fun getOrCreateMovieThumb(video: File): File? {
         val cacheDir = File(store.storageRoot, ".pocketnode/movie_thumbs")
         if (!cacheDir.exists()) runCatching { cacheDir.mkdirs() }
@@ -792,33 +794,39 @@ class EmbeddedNasServer(private val appContext: Context, private val portProvide
         val outFile = File(cacheDir, "$key.jpg")
         if (outFile.exists() && outFile.length() > 0L) return outFile
 
-        val mmr = MediaMetadataRetriever()
-        return try {
-            mmr.setDataSource(video.absolutePath)
-            val durMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            // Pick ~8% into the movie (clamped 10s..180s) to skip black intro logos.
-            val frameUs = when {
-                durMs > 120_000L -> minOf(180_000L, (durMs * 0.08).toLong()) * 1000L
-                durMs > 20_000L -> 10_000_000L
-                else -> 1_000_000L
+        movieThumbSem.acquire()
+        try {
+            if (outFile.exists() && outFile.length() > 0L) return outFile
+            val mmr = MediaMetadataRetriever()
+            return try {
+                mmr.setDataSource(video.absolutePath)
+                val durMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                // Pick ~8% into the movie (clamped 10s..180s) to skip black intro logos.
+                val frameUs = when {
+                    durMs > 120_000L -> minOf(180_000L, (durMs * 0.08).toLong()) * 1000L
+                    durMs > 20_000L -> 10_000_000L
+                    else -> 1_000_000L
+                }
+                val raw = mmr.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: return null
+                val maxW = 540
+                val scaled = if (raw.width > maxW) {
+                    val h = ((raw.height.toFloat() / raw.width.toFloat()) * maxW).toInt().coerceAtLeast(1)
+                    Bitmap.createScaledBitmap(raw, maxW, h, true).also { if (it !== raw) raw.recycle() }
+                } else raw
+                FileOutputStream(outFile).use { fos ->
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+                }
+                scaled.recycle()
+                if (outFile.exists() && outFile.length() > 0L) outFile else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { mmr.release() }
             }
-            val raw = mmr.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                ?: mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                ?: return null
-            val maxW = 540
-            val scaled = if (raw.width > maxW) {
-                val h = ((raw.height.toFloat() / raw.width.toFloat()) * maxW).toInt().coerceAtLeast(1)
-                Bitmap.createScaledBitmap(raw, maxW, h, true).also { if (it !== raw) raw.recycle() }
-            } else raw
-            FileOutputStream(outFile).use { fos ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
-            }
-            scaled.recycle()
-            if (outFile.exists() && outFile.length() > 0L) outFile else null
-        } catch (_: Exception) {
-            null
         } finally {
-            runCatching { mmr.release() }
+            movieThumbSem.release()
         }
     }
 

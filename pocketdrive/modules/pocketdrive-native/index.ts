@@ -7,8 +7,8 @@ import {
 } from 'react-native';
 import {
   EventEmitter,
-  requireNativeModule,
   requireNativeViewManager,
+  requireOptionalNativeModule,
 } from 'expo-modules-core';
 
 export interface PickedDocument {
@@ -141,11 +141,7 @@ let cachedModule: NativeModuleShape | null | undefined;
 function getNative(): NativeModuleShape | null {
   if (Platform.OS !== 'android') return null;
   if (cachedModule !== undefined) return cachedModule;
-  try {
-    cachedModule = requireNativeModule<NativeModuleShape>('PocketDriveNative');
-  } catch {
-    cachedModule = null;
-  }
+  cachedModule = requireOptionalNativeModule<NativeModuleShape>('PocketDriveNative');
   return cachedModule;
 }
 
@@ -497,8 +493,8 @@ export interface NativeVideoViewProps {
 }
 
 const NativeVideoView =
-  Platform.OS === 'android'
-    ? requireNativeViewManager<NativeVideoViewProps>('PocketDriveVideoView')
+  Platform.OS === 'android' && getNative()
+    ? requireNativeViewManager<NativeVideoViewProps>('PocketDriveNative', 'PocketDriveVideoView')
     : null;
 
 export function PocketDriveVideoView(props: NativeVideoViewProps) {
@@ -515,8 +511,8 @@ export interface NativeZoomImageViewProps {
 }
 
 const NativeZoomImageView =
-  Platform.OS === 'android'
-    ? requireNativeViewManager<NativeZoomImageViewProps>('PocketDriveZoomImageView')
+  Platform.OS === 'android' && getNative()
+    ? requireNativeViewManager<NativeZoomImageViewProps>('PocketDriveNative', 'PocketDriveZoomImageView')
     : null;
 
 export function PocketDriveZoomImageView(props: NativeZoomImageViewProps) {
@@ -531,8 +527,8 @@ export interface NativeQrScannerViewProps {
 }
 
 const NativeQrScannerView =
-  Platform.OS === 'android'
-    ? requireNativeViewManager<NativeQrScannerViewProps>('PocketDriveQrScannerView')
+  Platform.OS === 'android' && getNative()
+    ? requireNativeViewManager<NativeQrScannerViewProps>('PocketDriveNative', 'PocketDriveQrScannerView')
     : null;
 
 export function PocketDriveQrScannerView(props: NativeQrScannerViewProps) {

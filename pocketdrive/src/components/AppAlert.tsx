@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { CloseIcon } from '@/components/Icons';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { MIN_TOUCH_TARGET } from '@/theme/tokens';
 
@@ -75,16 +76,25 @@ export function AppAlertHost() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={advance}>
-      <View style={[styles.backdrop, { backgroundColor: theme.colors.scrim }]}>
-        <View
+      <Pressable
+        onPress={advance}
+        style={[styles.backdrop, { backgroundColor: theme.colors.scrim }]}
+      >
+        <Pressable
+          onPress={() => {}}
           style={[
             styles.card,
             { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border },
           ]}
         >
-          {current.title ? (
-            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>{current.title}</Text>
-          ) : null}
+          <View style={styles.headerRow}>
+            <Text style={[styles.title, { color: theme.colors.textPrimary, flex: 1 }]}>
+              {current.title ?? ''}
+            </Text>
+            <Pressable onPress={advance} hitSlop={10} style={styles.closeBtn}>
+              <CloseIcon color={theme.colors.textSecondary} size={18} />
+            </Pressable>
+          </View>
           {current.message ? (
             <Text style={[styles.message, { color: theme.colors.textSecondary }]}>
               {current.message}
@@ -111,8 +121,8 @@ export function AppAlertHost() {
               );
             })}
           </View>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
@@ -129,8 +139,20 @@ const styles = StyleSheet.create({
     maxWidth: 340,
     borderRadius: 20,
     borderWidth: 1,
-    padding: 20,
+    padding: 18,
     gap: 10,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   title: {
     fontSize: 17,

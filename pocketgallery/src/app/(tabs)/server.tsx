@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Image,
   LayoutAnimation,
@@ -18,6 +17,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { showAppAlert } from '@/components/AppAlert';
 import { TopBar } from '@/components/TopBar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CategoryTabs, type CategoryFilter } from '@/components/CategoryTabs';
@@ -53,10 +53,12 @@ import {
   clearPairedServer,
   isTailscaleEndpoint,
   loadPairedServer,
+  loadRemoteLibraryCache,
   loginPOCKWithPassword,
   normalizeServerEndpoint,
   parsePairingPayload,
   savePairedServer,
+  saveRemoteLibraryCache,
   shareLocalItemsToPOCK,
   syncRemoteLibrary,
   type PairedServerConfig,
@@ -223,6 +225,7 @@ export default function ServerScreen() {
           setRemoteItems(res.items);
           setRemoteAlbums(res.albums);
           setRemoteStorage(res.storage);
+          saveRemoteLibraryCache(cfg.endpoint, res.items, res.albums, res.storage).catch(() => {});
         } else {
           setStatus('error');
           setStatusMessage(res.error ?? 'Connection failed');
@@ -245,10 +248,21 @@ export default function ServerScreen() {
       .catch(() => {});
 
     loadPairedServer()
-      .then(({ config: savedCfg, token: savedToken }) => {
+      .then(async ({ config: savedCfg, token: savedToken }) => {
         if (!mounted || !savedCfg) return;
         setConfig(savedCfg);
         setToken(savedToken);
+        const cached = await loadRemoteLibraryCache(savedCfg.endpoint);
+        if (mounted && cached && !hasSyncedOnceRef.current) {
+          setRemoteItems(cached.items);
+          setRemoteAlbums(cached.albums);
+          setRemoteStorage(cached.storage);
+          if (cached.items.length > 0) {
+            hasSyncedOnceRef.current = true;
+            setStatus('reconnecting');
+            setStatusMessage(`${savedCfg.viaTailscale ? 'Tailscale' : 'LAN'} · ${cached.items.length} cached`);
+          }
+        }
         connectAndSync(savedCfg, savedToken, false).catch(() => {});
       })
       .catch(() => {});
@@ -284,11 +298,11 @@ export default function ServerScreen() {
   const handleSaveManual = async () => {
     const cleanEndpoint = normalizeServerEndpoint(inputEndpoint);
     if (!cleanEndpoint) {
-      Alert.alert('Invalid Address', 'Enter a valid server address such as http://192.168.1.50:8080');
+      showAppAlert('Invalid Address', 'Enter a valid server address such as http://192.168.1.50:8080');
       return;
     }
     if (!inputUsername.trim() || !inputPassword) {
-      Alert.alert('Credentials Required', 'Enter your POCK server username and password.');
+      showAppAlert('Credentials Required', 'Enter your POCK server username and password.');
       return;
     }
 
@@ -300,7 +314,7 @@ export default function ServerScreen() {
         inputPassword
       );
       if (!loginRes.ok) {
-        Alert.alert('Login Failed', loginRes.error ?? 'Invalid username or password.');
+        showAppAlert('Login Failed', loginRes.error ?? 'Invalid username or password.');
         return;
       }
 
@@ -335,19 +349,19 @@ export default function ServerScreen() {
         setUploadProgressText(`Uploading ${done} / ${total}...`);
       });
       if (res.uploaded > 0 && res.failed === 0) {
-        Alert.alert(
+        showAppAlert(
           'Upload Complete',
           `Uploaded ${res.uploaded} item(s) from ${sourceLabel} to ${config.serverName}.`
         );
         connectAndSync(config, token, true).catch(() => {});
       } else if (res.uploaded > 0) {
-        Alert.alert(
+        showAppAlert(
           'Partial Upload',
           `Uploaded ${res.uploaded}, ${res.failed} failed${res.error ? ` (${res.error})` : ''}.`
         );
         connectAndSync(config, token, true).catch(() => {});
       } else {
-        Alert.alert('Upload Failed', res.error ?? 'Could not upload selected media.');
+        showAppAlert('Upload Failed', res.error ?? 'Could not upload selected media.');
       }
     } finally {
       setUploadProgressText(null);
@@ -361,7 +375,7 @@ export default function ServerScreen() {
       if (!picked || picked.length === 0) return;
       await runBatchUpload(picked, 'Device Gallery');
     } catch (e) {
-      Alert.alert(
+      showAppAlert(
         'Device Gallery Picker',
         e instanceof Error ? e.message : 'Unable to pick photos or videos.'
       );
@@ -385,7 +399,7 @@ export default function ServerScreen() {
   const handleQrPayload = async (rawValue: string) => {
     const parsed = parsePairingPayload(rawValue);
     if (!parsed) {
-      Alert.alert('Invalid QR Code', 'QR code does not contain a valid POCK pairing payload.');
+      showAppAlert('Invalid QR Code', 'QR code does not contain a valid POCK pairing payload.');
       return;
     }
     setQrModalOpen(false);
@@ -396,7 +410,7 @@ export default function ServerScreen() {
   };
 
   const handleDisconnect = () => {
-    Alert.alert(
+    showAppAlert(
       'Disconnect POCK server?',
       'Removes saved server credentials from Android Keystore. Local media is untouched.',
       [

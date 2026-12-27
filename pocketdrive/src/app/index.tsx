@@ -101,6 +101,7 @@ export default function AppleDriveScreen() {
     server,
     token,
     serverOnline,
+    user,
     filter,
     gridMode,
     searchQuery,
@@ -111,14 +112,14 @@ export default function AppleDriveScreen() {
     sharesWithMe,
     sharesByMe,
     transfers,
-    loading,
+    refreshing,
     audioState,
     pendingShare,
     setFilter,
     toggleGridMode,
     setSearchQuery,
     openFolder,
-    refreshCurrent,
+    manualRefresh,
     createNewFolder,
     createTextNote,
     uploadPickedFiles,
@@ -220,7 +221,17 @@ export default function AppleDriveScreen() {
       });
       return;
     }
-    router.push({ pathname: '/viewer', params: { fileId: file.id } });
+    router.push({
+      pathname: '/viewer',
+      params: {
+        fileId: file.id,
+        name: file.name,
+        mimeType: file.mimeType,
+        sizeBytes: String(file.sizeBytes),
+        folderId: file.folderId ?? '',
+        localPath: file.localPath ?? '',
+      },
+    });
   };
 
   const openMoviePlayer = (movie: MovieItem, restart = false) => {
@@ -292,31 +303,6 @@ export default function AppleDriveScreen() {
     >
       {/* Apple Files Top Chrome */}
       <View style={styles.topBar}>
-        <Pressable
-          onPress={() => (server ? setAccountOpen(true) : setConnectOpen(true))}
-          style={[
-            styles.serverPill,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-          ]}
-        >
-          <BrandLogo size={22} />
-          <View
-            style={[
-              styles.dot,
-              {
-                backgroundColor: server
-                  ? serverOnline
-                    ? theme.colors.success
-                    : theme.colors.danger
-                  : theme.colors.warning,
-              },
-            ]}
-          />
-          <Text style={[styles.serverPillText, { color: theme.colors.textPrimary }]} numberOfLines={1}>
-            {server ? (serverOnline ? 'Connected' : 'Offline') : 'Connect'}
-          </Text>
-        </Pressable>
-
         <View style={styles.topActions}>
           <Pressable
             onPress={() => setTransfersOpen(true)}
@@ -348,6 +334,38 @@ export default function AppleDriveScreen() {
             </Pressable>
           ) : null}
         </View>
+
+        {/* Top-right User Profile + Connected dot symbol (no logo) */}
+        <Pressable
+          onPress={() => (server ? setAccountOpen(true) : setConnectOpen(true))}
+          style={[
+            styles.profilePill,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+          ]}
+        >
+          <View style={[styles.avatarCircle, { backgroundColor: theme.colors.accentSubtle }]}>
+            <Text style={[styles.avatarText, { color: theme.colors.accent }]}>
+              {(user?.displayName || user?.username || server?.username || 'U')
+                .slice(0, 1)
+                .toUpperCase()}
+            </Text>
+          </View>
+          <Text style={[styles.serverPillText, { color: theme.colors.textPrimary }]} numberOfLines={1}>
+            {user?.username || server?.username || (server ? 'LAN' : 'Sign In')}
+          </Text>
+          <View
+            style={[
+              styles.dot,
+              {
+                backgroundColor: server
+                  ? serverOnline
+                    ? theme.colors.success
+                    : theme.colors.danger
+                  : theme.colors.warning,
+              },
+            ]}
+          />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -358,8 +376,8 @@ export default function AppleDriveScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={loading}
-            onRefresh={() => refreshCurrent().catch(() => {})}
+            refreshing={refreshing}
+            onRefresh={() => manualRefresh().catch(() => {})}
             tintColor={theme.colors.accent}
           />
         }
@@ -644,7 +662,11 @@ export default function AppleDriveScreen() {
                 key={sh.id}
                 onPress={() => {
                   if (sh.itemType === 'folder') openFolder(sh.itemId).catch(() => {});
-                  else router.push({ pathname: '/viewer', params: { fileId: sh.itemId } });
+                  else
+                    router.push({
+                      pathname: '/viewer',
+                      params: { fileId: sh.itemId, name: sh.itemName },
+                    });
                 }}
                 style={[
                   styles.fileRow,
@@ -852,7 +874,8 @@ export default function AppleDriveScreen() {
           style={[styles.sheetBackdrop, { backgroundColor: theme.colors.scrim }]}
           onPress={() => setCreateMenuOpen(false)}
         >
-          <View
+          <Pressable
+            onPress={() => {}}
             style={[
               styles.actionSheet,
               {
@@ -861,9 +884,14 @@ export default function AppleDriveScreen() {
               },
             ]}
           >
-            <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}>
-              Add to Drive
-            </Text>
+            <View style={styles.sheetHeaderRow}>
+              <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary, marginBottom: 0 }]}>
+                Add to Drive
+              </Text>
+              <Pressable onPress={() => setCreateMenuOpen(false)} hitSlop={10} style={styles.modalCloseBtn}>
+                <CloseIcon color={theme.colors.textSecondary} size={18} />
+              </Pressable>
+            </View>
             {[
               {
                 label: 'New Note / Markdown Doc',
@@ -908,7 +936,7 @@ export default function AppleDriveScreen() {
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
 
@@ -924,7 +952,8 @@ export default function AppleDriveScreen() {
           onPress={() => setActionFile(null)}
         >
           {actionFile ? (
-            <View
+            <Pressable
+              onPress={() => {}}
               style={[
                 styles.actionSheet,
                 {
@@ -933,12 +962,17 @@ export default function AppleDriveScreen() {
                 },
               ]}
             >
-              <Text
-                style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}
-                numberOfLines={1}
-              >
-                {actionFile.name}
-              </Text>
+              <View style={styles.sheetHeaderRow}>
+                <Text
+                  style={[styles.sheetTitle, { color: theme.colors.textPrimary, flex: 1, marginBottom: 0 }]}
+                  numberOfLines={1}
+                >
+                  {actionFile.name}
+                </Text>
+                <Pressable onPress={() => setActionFile(null)} hitSlop={10} style={styles.modalCloseBtn}>
+                  <CloseIcon color={theme.colors.textSecondary} size={18} />
+                </Pressable>
+              </View>
               {filter === 'trash' ? (
                 <>
                   <Pressable
@@ -1026,7 +1060,7 @@ export default function AppleDriveScreen() {
                   </Pressable>
                 </>
               )}
-            </View>
+            </Pressable>
           ) : null}
         </Pressable>
       </Modal>
@@ -1043,7 +1077,8 @@ export default function AppleDriveScreen() {
           onPress={() => setSelectedMovie(null)}
         >
           {selectedMovie ? (
-            <View
+            <Pressable
+              onPress={() => {}}
               style={[
                 styles.actionSheet,
                 {
@@ -1052,9 +1087,17 @@ export default function AppleDriveScreen() {
                 },
               ]}
             >
-              <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}>
-                {selectedMovie.cleanTitle}
-              </Text>
+              <View style={styles.sheetHeaderRow}>
+                <Text
+                  style={[styles.sheetTitle, { color: theme.colors.textPrimary, flex: 1, marginBottom: 0 }]}
+                  numberOfLines={1}
+                >
+                  {selectedMovie.cleanTitle}
+                </Text>
+                <Pressable onPress={() => setSelectedMovie(null)} hitSlop={10} style={styles.modalCloseBtn}>
+                  <CloseIcon color={theme.colors.textSecondary} size={18} />
+                </Pressable>
+              </View>
               <Pressable
                 onPress={() => openMoviePlayer(selectedMovie, false)}
                 style={[styles.sheetItem, { borderTopColor: theme.colors.separator }]}
@@ -1089,7 +1132,7 @@ export default function AppleDriveScreen() {
                   Open in VLC / External Player
                 </Text>
               </Pressable>
-            </View>
+            </Pressable>
           ) : null}
         </Pressable>
       </Modal>
@@ -1108,7 +1151,12 @@ export default function AppleDriveScreen() {
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
             ]}
           >
-            <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}>New Note</Text>
+            <View style={styles.sheetHeaderRow}>
+              <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary, marginBottom: 0 }]}>New Note</Text>
+              <Pressable onPress={() => setNoteModalOpen(false)} hitSlop={10} style={styles.modalCloseBtn}>
+                <CloseIcon color={theme.colors.textSecondary} size={18} />
+              </Pressable>
+            </View>
             <TextInput
               value={noteTitle}
               onChangeText={setNoteTitle}
@@ -1174,7 +1222,12 @@ export default function AppleDriveScreen() {
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
             ]}
           >
-            <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}>New Folder</Text>
+            <View style={styles.sheetHeaderRow}>
+              <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary, marginBottom: 0 }]}>New Folder</Text>
+              <Pressable onPress={() => setFolderModalOpen(false)} hitSlop={10} style={styles.modalCloseBtn}>
+                <CloseIcon color={theme.colors.textSecondary} size={18} />
+              </Pressable>
+            </View>
             <TextInput
               value={folderNameDraft}
               onChangeText={setFolderNameDraft}
@@ -1222,7 +1275,12 @@ export default function AppleDriveScreen() {
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
             ]}
           >
-            <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}>Rename File</Text>
+            <View style={styles.sheetHeaderRow}>
+              <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary, marginBottom: 0 }]}>Rename File</Text>
+              <Pressable onPress={() => setRenameTarget(null)} hitSlop={10} style={styles.modalCloseBtn}>
+                <CloseIcon color={theme.colors.textSecondary} size={18} />
+              </Pressable>
+            </View>
             <TextInput
               value={renameDraft}
               onChangeText={setRenameDraft}
@@ -1269,9 +1327,14 @@ export default function AppleDriveScreen() {
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
             ]}
           >
-            <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}>
-              Share {shareTarget?.name}
-            </Text>
+            <View style={styles.sheetHeaderRow}>
+              <Text style={[styles.sheetTitle, { color: theme.colors.textPrimary, flex: 1, marginBottom: 0 }]} numberOfLines={1}>
+                Share {shareTarget?.name}
+              </Text>
+              <Pressable onPress={() => setShareTarget(null)} hitSlop={10} style={styles.modalCloseBtn}>
+                <CloseIcon color={theme.colors.textSecondary} size={18} />
+              </Pressable>
+            </View>
             <TextInput
               value={shareRecipient}
               onChangeText={setShareRecipient}
@@ -1359,18 +1422,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  serverPill: {
+  profilePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
     maxWidth: 185,
   },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  serverPillText: { fontSize: 13, fontWeight: '600' },
+  avatarCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: { fontSize: 12, fontWeight: '700' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  serverPillText: { fontSize: 13, fontWeight: '600', maxWidth: 110 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconCircle: {
     width: 38,
@@ -1522,6 +1593,20 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 18,
+  },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
+  },
+  modalCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   sheetTitle: { fontSize: 17, fontWeight: '700', marginBottom: 12 },
   sheetItem: {

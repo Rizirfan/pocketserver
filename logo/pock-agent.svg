@@ -1,13 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="POCK agent">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="tileBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F3F6FA"/>
+      <stop offset="100%" stop-color="#E6ECF4"/>
+    </linearGradient>
+    <linearGradient id="glyphBlue" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#2563EB"/>
-      <stop offset="100%" stop-color="#0A1A44"/>
+      <stop offset="55%" stop-color="#1741A8"/>
+      <stop offset="100%" stop-color="#0A1D4D"/>
+    </linearGradient>
+    <linearGradient id="accentBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#93C5FD"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
     </linearGradient>
   </defs>
-  <rect width="100" height="100" rx="22" fill="url(#g)"/>
-  <g transform="translate(14 14) scale(0.72)">
-    <circle cx="50" cy="50" r="32" fill="none" stroke="#FFFFFF" stroke-width="14"/>
-    <path d="M50 34 C50 44, 56 50, 66 50 C56 50, 50 56, 50 66 C50 56, 44 50, 34 50 C44 50, 50 44, 50 34 Z" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="98" height="98" rx="22" fill="url(#tileBg)" stroke="#D4DCE8" stroke-width="1.5"/>
+  <!-- 3-tier server rack -->
+  <g>
+    <path fill="#1E54D6" d="M30.5 23.0H69.5Q72.2 23.0 73.6 25.4L78.0 34.2H22.0L26.4 25.4Q27.8 23.0 30.5 23.0Z"/>
+    <rect x="22.0" y="36.2" width="56.0" height="12.2" rx="4.0" fill="url(#glyphBlue)"/>
+    <rect x="22.0" y="50.6" width="56.0" height="12.2" rx="4.0" fill="url(#glyphBlue)"/>
+    <rect x="22.0" y="65.0" width="56.0" height="12.2" rx="4.0" fill="url(#glyphBlue)"/>
+    <!-- slanted vents + status bars & LEDs -->
+    <g fill="#93C5FD" opacity="0.88">
+      <path d="M27.0 45.2 L29.5 39.4 H31.6 L29.1 45.2 Z M31.2 45.2 L33.7 39.4 H35.8 L33.3 45.2 Z M35.4 45.2 L37.9 39.4 H40.0 L37.5 45.2 Z M39.6 45.2 L42.1 39.4 H44.2 L41.7 45.2 Z M43.8 45.2 L46.3 39.4 H48.4 L45.9 45.2 Z"/>
+      <rect x="53.5" y="41.4" width="10.0" height="1.8" rx="0.9"/><circle cx="66.6" cy="42.3" r="1.4"/><circle cx="71.6" cy="42.3" r="1.9"/>
+      <path d="M27.0 59.6 L29.5 53.8 H31.6 L29.1 59.6 Z M31.2 59.6 L33.7 53.8 H35.8 L33.3 59.6 Z M35.4 59.6 L37.9 53.8 H40.0 L37.5 59.6 Z M39.6 59.6 L42.1 53.8 H44.2 L41.7 59.6 Z M43.8 59.6 L46.3 53.8 H48.4 L45.9 59.6 Z"/>
+      <rect x="53.5" y="55.8" width="10.0" height="1.8" rx="0.9"/><circle cx="66.6" cy="56.7" r="1.4"/><circle cx="71.6" cy="56.7" r="1.9"/>
+      <path d="M27.0 74.0 L29.5 68.2 H31.6 L29.1 74.0 Z M31.2 74.0 L33.7 68.2 H35.8 L33.3 74.0 Z M35.4 74.0 L37.9 68.2 H40.0 L37.5 74.0 Z M39.6 74.0 L42.1 68.2 H44.2 L41.7 74.0 Z M43.8 74.0 L46.3 68.2 H48.4 L45.9 74.0 Z"/>
+      <rect x="53.5" y="70.2" width="10.0" height="1.8" rx="0.9"/><circle cx="66.6" cy="71.1" r="1.4"/><circle cx="71.6" cy="71.1" r="1.9"/>
+    </g>
   </g>
 </svg>

@@ -74,7 +74,8 @@ async function apiFetch(
   endpoint: string,
   path: string,
   token: string | null,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  timeoutMs = 5000
 ): Promise<Response> {
   const base = endpoint.replace(/\/+$/, '');
   const headers: Record<string, string> = {
@@ -82,17 +83,22 @@ async function apiFetch(
     ...((init.headers as Record<string, string>) ?? {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  return fetch(`${base}${path}`, { ...init, headers });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(`${base}${path}`, {
+      ...init,
+      headers,
+      signal: init.signal ?? controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function checkServerHealth(endpoint: string): Promise<{ ok: boolean; serverId?: string }> {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const resp = await fetch(`${endpoint.replace(/\/+$/, '')}/api/v1/health`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
+    const resp = await apiFetch(endpoint, '/api/v1/health', null, {}, 2500);
     if (!resp.ok) return { ok: false };
     const data = (await resp.json().catch(() => ({}))) as { server_id?: string };
     return { ok: true, serverId: data.server_id };
@@ -475,9 +481,12 @@ export async function deleteQuickMsg(endpoint: string, id: string): Promise<bool
 
 export async function fetchMovies(endpoint: string): Promise<MovieItem[]> {
   const base = endpoint.replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
   const resp = await fetch(`${base}/api/v1/movies`, {
     headers: { 'Cache-Control': 'no-store' },
-  });
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timer));
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const rawList = (await resp.json()) as {
     name?: string;

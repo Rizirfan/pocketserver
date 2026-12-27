@@ -42,15 +42,35 @@ import {
 } from '@/utils/format';
 
 export default function UniversalViewerScreen() {
-  const params = useLocalSearchParams<{ fileId?: string }>();
+  const params = useLocalSearchParams<{
+    fileId?: string;
+    name?: string;
+    mimeType?: string;
+    sizeBytes?: string;
+    folderId?: string;
+    localPath?: string;
+  }>();
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { files, server, token, saveEditedTextFile } = useDrive();
 
-  const file: DriveFile | undefined = useMemo(
-    () => files.find((f) => f.id === params.fileId),
-    [files, params.fileId]
-  );
+  const file: DriveFile | undefined = useMemo(() => {
+    const matched = files.find((f) => f.id === params.fileId);
+    if (matched) return matched;
+    if (params.fileId && params.name) {
+      return {
+        id: params.fileId,
+        name: params.name,
+        mimeType: params.mimeType ?? 'application/octet-stream',
+        sizeBytes: Number(params.sizeBytes ?? 0) || 0,
+        folderId: params.folderId ?? null,
+        localPath: params.localPath ?? null,
+        isStarred: false,
+        updatedAt: '',
+      };
+    }
+    return undefined;
+  }, [files, params.fileId, params.folderId, params.localPath, params.mimeType, params.name, params.sizeBytes]);
 
   const category = file ? classifyFile(file.name, file.mimeType) : 'other';
   const editable = file ? isEditableText(file.name, file.mimeType) : false;
@@ -76,12 +96,13 @@ export default function UniversalViewerScreen() {
   const [zipPreview, setZipPreview] = useState<{ name: string; text: string } | null>(null);
 
   useEffect(() => {
-    if (!file || !server) return;
+    if (!file) return;
     if (category === 'image') return; // Image streams directly in PocketDriveZoomImageView
     if (file.localPath) {
       setLocalPath(file.localPath);
       return;
     }
+    if (!server) return;
 
     let cancelled = false;
     setLoading(true);
@@ -153,17 +174,6 @@ export default function UniversalViewerScreen() {
     };
   }, [category, localPath, pdfPage, pdfPageCount]);
 
-  if (!file) {
-    return (
-      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
-        <Text style={{ color: theme.colors.textSecondary }}>File not found</Text>
-        <Pressable onPress={() => router.back()} style={{ marginTop: 12 }}>
-          <Text style={{ color: theme.colors.accent, fontWeight: '600' }}>Go Back</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
   const formattedJson = useMemo(() => {
     if (category !== 'json' || !prettyJson) return textContent;
     try {
@@ -177,6 +187,17 @@ export default function UniversalViewerScreen() {
     if (category !== 'csv') return [];
     return parseCsvRows(textContent);
   }, [category, textContent]);
+
+  if (!file) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
+        <Text style={{ color: theme.colors.textSecondary }}>File not found</Text>
+        <Pressable onPress={() => router.back()} style={{ marginTop: 12 }}>
+          <Text style={{ color: theme.colors.accent, fontWeight: '600' }}>Go Back</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   const handleSaveEdit = async () => {
     setSaving(true);

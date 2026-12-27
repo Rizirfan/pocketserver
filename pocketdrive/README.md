@@ -20,4 +20,4 @@ npx expo prebuild --platform android --no-install
 cd android && ./gradlew assembleRelease --no-daemon
 ```
 
-Release APK output: `android/app/build/outputs/apk/release/app-release.apk` (ARM64, ~15.3 MB).
+Release APK output: `android/app/build/outputs/apk/release/app-release.apk` (ARM64, ~15.4 MB, v1.0.0).

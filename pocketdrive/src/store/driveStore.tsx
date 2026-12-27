@@ -99,6 +99,7 @@ interface DriveContextValue {
   quickMsgs: QuickMsgEntry[];
   transfers: TransferEntry[];
   loading: boolean;
+  refreshing: boolean;
   audioState: AudioStatusEvent;
   pendingShare: { text?: string | null; items: PickedDocument[] } | null;
 
@@ -109,6 +110,7 @@ interface DriveContextValue {
   setSearchQuery: (q: string) => void;
   openFolder: (folderId: string | null) => Promise<void>;
   refreshCurrent: () => Promise<void>;
+  manualRefresh: () => Promise<void>;
   discoverLanServer: () => Promise<PairedServer | null>;
   connectWithPassword: (endpoint: string, username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   connectWithQrPayload: (raw: string) => Promise<{ ok: boolean; error?: string; needsPassword?: boolean; endpoint?: string }>;
@@ -176,6 +178,7 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
   const [quickMsgs, setQuickMsgs] = useState<QuickMsgEntry[]>([]);
   const [transfers, setTransfers] = useState<TransferEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [pendingShare, setPendingShare] = useState<{ text?: string | null; items: PickedDocument[] } | null>(null);
 
   const [audioState, setAudioState] = useState<AudioStatusEvent>({
@@ -332,18 +335,20 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
     [loadFolder, loadMoviesFromServer]
   );
 
-  // Initial boot: Rust core + stored credentials + LAN discovery fallback + Share intent check
+  // Initial boot: Rust core + stored credentials + instant cache render + parallel sync
   useEffect(() => {
     let mounted = true;
     (async () => {
       await initRustCore();
-      const [creds, shared, trRows] = await Promise.all([
+      const [creds, shared, trRows, cachedRoot] = await Promise.all([
         loadSessionCredentials(),
         getPendingSharedIntent(),
         listTransfersRust<TransferEntry>(),
+        listCachedFilesRust<DriveFile>(null, false),
       ]);
       if (!mounted) return;
       setTransfers(trRows);
+      if (cachedRoot.length > 0) setFiles(cachedRoot);
       if (shared && (shared.items.length > 0 || (shared.text && shared.text.trim().length > 0))) {
         setPendingShare(shared);
       }
@@ -352,42 +357,53 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
         setServer(creds.server);
         setToken(creds.token);
         setRefreshToken(creds.refreshToken);
+      }
 
-        const health = await checkServerHealth(creds.server.endpoint);
-        let activeServer = creds.server;
-        if (!health.ok) {
-          // Auto-discover in case server phone Wi-Fi IP changed
-          const found = await discoverServerOnLan(3000);
-          if (found && mounted) {
-            activeServer = { ...creds.server, endpoint: found.url };
-            setServer(activeServer);
-            await saveSessionCredentials(activeServer, creds.token, creds.refreshToken);
+      // Render UI immediately from local cache instead of blocking on network
+      setReady(true);
+
+      if (!creds.server) return;
+
+      let activeServer = creds.server;
+      let activeTok = creds.token;
+
+      if (activeTok) {
+        let me = await fetchMe(activeServer.endpoint, activeTok).catch(() => null);
+        if (!me) {
+          // Try LAN discovery fallback if saved IP is unreachable
+          const health = await checkServerHealth(activeServer.endpoint);
+          if (!health.ok) {
+            const found = await discoverServerOnLan(2000);
+            if (found && mounted) {
+              activeServer = { ...activeServer, endpoint: found.url };
+              setServer(activeServer);
+              await saveSessionCredentials(activeServer, activeTok, creds.refreshToken);
+            }
           }
-        }
-        if (!mounted) return;
-
-        let activeTok = creds.token;
-        if (activeTok) {
-          let me = await fetchMe(activeServer.endpoint, activeTok);
-          if (!me && creds.refreshToken) {
+          if (creds.refreshToken) {
             const refreshed = await tryRefreshToken(activeServer.endpoint, creds.refreshToken);
             if (refreshed) {
               activeTok = refreshed;
-              setToken(refreshed);
-              me = await fetchMe(activeServer.endpoint, refreshed);
+              if (mounted) setToken(refreshed);
+              me = await fetchMe(activeServer.endpoint, refreshed).catch(() => null);
             }
           }
-          if (me && mounted) {
-            setUser(me);
-            setServerOnline(true);
-            fetchSessions(activeServer.endpoint, activeTok).then((s) => mounted && setSessions(s)).catch(() => {});
-            fetchQuickMsgs(activeServer.endpoint).then((m) => mounted && setQuickMsgs(m)).catch(() => {});
-          }
         }
-        await refreshAllForFilter(activeServer, activeTok, 'all', null, 'name', 'asc', '');
-        loadMoviesFromServer(activeServer).catch(() => {});
+        if (me && mounted) {
+          setUser(me);
+          setServerOnline(true);
+        }
       }
-      if (mounted) setReady(true);
+
+      if (!mounted) return;
+      await Promise.allSettled([
+        refreshAllForFilter(activeServer, activeTok, 'all', null, 'name', 'asc', ''),
+        loadMoviesFromServer(activeServer),
+        activeTok
+          ? fetchSessions(activeServer.endpoint, activeTok).then((s) => mounted && setSessions(s))
+          : Promise.resolve(),
+        fetchQuickMsgs(activeServer.endpoint).then((m) => mounted && setQuickMsgs(m)),
+      ]);
     })();
     return () => {
       mounted = false;
@@ -420,6 +436,15 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
     }
     await refreshAllForFilter(server, token, filter, currentFolderId, sortBy, sortOrder, searchQuery);
   }, [currentFolderId, filter, refreshAllForFilter, searchQuery, server, sortBy, sortOrder, token]);
+
+  const manualRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refreshCurrent();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshCurrent]);
 
   const setFilter = useCallback(
     (f: DriveFilter) => {
@@ -493,9 +518,11 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
         certificateFingerprint: '',
         username: nextServer.username ?? '',
       }).catch(() => {});
-      await refreshAllForFilter(nextServer, res.token, 'all', null, sortBy, sortOrder, '');
-      loadMoviesFromServer(nextServer).catch(() => {});
-      fetchQuickMsgs(nextServer.endpoint).then(setQuickMsgs).catch(() => {});
+      Promise.allSettled([
+        refreshAllForFilter(nextServer, res.token, 'all', null, sortBy, sortOrder, ''),
+        loadMoviesFromServer(nextServer),
+        fetchQuickMsgs(nextServer.endpoint).then(setQuickMsgs),
+      ]).catch(() => {});
       return { ok: true };
     },
     [loadMoviesFromServer, refreshAllForFilter, server?.serverName, sortBy, sortOrder]
@@ -909,6 +936,7 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
       quickMsgs,
       transfers,
       loading,
+      refreshing,
       audioState,
       pendingShare,
       setFilter,
@@ -921,6 +949,7 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
       },
       openFolder,
       refreshCurrent,
+      manualRefresh,
       discoverLanServer,
       connectWithPassword,
       connectWithQrPayload,
@@ -970,6 +999,8 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
       folders,
       gridMode,
       loading,
+      refreshing,
+      manualRefresh,
       movies,
       openFolder,
       pendingShare,

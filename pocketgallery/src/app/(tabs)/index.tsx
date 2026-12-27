@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -9,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { showAppAlert } from '@/components/AppAlert';
 import { TopBar } from '@/components/TopBar';
 import { EmptyState } from '@/components/EmptyState';
 import { MediaGrid } from '@/components/MediaGrid';
@@ -372,7 +372,7 @@ export default function LibraryScreen() {
             shareLocalItemsToPOCK(selectedItems)
               .then((res) => {
                 clearSelection();
-                Alert.alert(
+                showAppAlert(
                   'Pock Transfer',
                   res.failed === 0
                     ? `Shared ${res.uploaded} item(s) to your home server.`

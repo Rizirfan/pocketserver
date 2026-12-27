@@ -115,11 +115,9 @@ export function ConnectModal({
       >
         <View style={styles.header}>
           <BrandLogo size={34} showWordmark />
-          {server ? (
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <CloseIcon color={theme.colors.textSecondary} size={22} />
-            </Pressable>
-          ) : null}
+          <Pressable onPress={onClose} style={styles.closeBtn}>
+            <CloseIcon color={theme.colors.textSecondary} size={22} />
+          </Pressable>
         </View>
 
         {scanningQr ? (

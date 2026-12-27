@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/EmptyState';
 import {
   AlbumsIcon,
   ChevronRightIcon,
+  CloseIcon,
   LibraryIcon,
   PlusIcon,
   TrashIcon,
@@ -411,14 +412,28 @@ export default function AlbumsScreen() {
               { backgroundColor: theme.colors.surface },
             ]}
           >
-            <Text
-              style={[
-                theme.typography.sectionTitle,
-                { color: theme.colors.textPrimary },
-              ]}
-            >
-              New Album
-            </Text>
+            <View style={styles.modalHeader}>
+              <Text
+                style={[
+                  theme.typography.sectionTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                New Album
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                onPress={() => {
+                  setNewAlbumName('');
+                  setNewAlbumModalOpen(false);
+                }}
+                hitSlop={10}
+                style={styles.modalCloseBtn}
+              >
+                <CloseIcon color={theme.colors.textSecondary} size={18} />
+              </Pressable>
+            </View>
             <TextInput
               value={newAlbumName}
               onChangeText={setNewAlbumName}
@@ -523,6 +538,18 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 20,
     gap: 14,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalInput: {
     minHeight: 46,

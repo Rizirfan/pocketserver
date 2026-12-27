@@ -37,6 +37,24 @@ export {
 const SECURE_KEY_CONFIG = 'pg_pocketnode_config_v1';
 const SECURE_KEY_TOKEN = 'pg_pocketnode_token_v1';
 const SECURE_KEY_REFRESH = 'pg_pocketnode_refresh_v1';
+const SECURE_KEY_REMOTE_CACHE = 'pg_remote_cache_v1';
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 5000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface RemoteMediaItem {
   id: string;
@@ -103,20 +121,24 @@ export async function loginPOCKWithPassword(
     return { ok: false, error: 'Enter both username and password.' };
   }
 
-  const loginPaths = ['/api/auth/login', '/api/login', '/api/v1/auth/login'];
+  const loginPaths = ['/api/v1/auth/login', '/api/auth/login', '/api/login'];
   let lastError = 'Login failed';
 
   for (const loginPath of loginPaths) {
     try {
-      const resp = await fetch(`${clean}${loginPath}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
+      const resp = await fetchWithTimeout(
+        `${clean}${loginPath}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify({ username: cleanUser, password }),
         },
-        credentials: 'include',
-        body: JSON.stringify({ username: cleanUser, password }),
-      });
+        5500
+      );
 
       if (resp.status === 404) {
         lastError = `Endpoint not found (${loginPath})`;
@@ -214,18 +236,67 @@ export async function clearPairedServer(): Promise<void> {
     removeSecureSecret(SECURE_KEY_CONFIG),
     removeSecureSecret(SECURE_KEY_TOKEN),
     removeSecureSecret(SECURE_KEY_REFRESH),
+    removeSecureSecret(SECURE_KEY_REMOTE_CACHE),
   ]);
+}
+
+export interface CachedRemoteLibrary {
+  endpoint: string;
+  items: RemoteMediaItem[];
+  albums: RemoteAlbumItem[];
+  storage: RemoteStorageSummary | null;
+  savedAtMs: number;
+}
+
+export async function saveRemoteLibraryCache(
+  endpoint: string,
+  items: RemoteMediaItem[],
+  albums: RemoteAlbumItem[],
+  storage: RemoteStorageSummary | null
+): Promise<void> {
+  try {
+    const payload: CachedRemoteLibrary = {
+      endpoint,
+      items: items.slice(0, 90),
+      albums: albums.slice(0, 40),
+      storage,
+      savedAtMs: Date.now(),
+    };
+    await setSecureSecret(SECURE_KEY_REMOTE_CACHE, JSON.stringify(payload));
+  } catch {
+    // Non-fatal cache write
+  }
+}
+
+export async function loadRemoteLibraryCache(
+  endpoint: string
+): Promise<CachedRemoteLibrary | null> {
+  try {
+    const raw = await getSecureSecret(SECURE_KEY_REMOTE_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedRemoteLibrary;
+    if (!parsed || parsed.endpoint !== endpoint || !Array.isArray(parsed.items)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 async function tryRefreshAccessToken(base: string): Promise<string | null> {
   const refresh = await getSecureSecret(SECURE_KEY_REFRESH);
   if (!refresh || !refresh.trim()) return null;
   try {
-    const resp = await fetch(`${base}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ refresh_token: refresh.trim() }),
-    });
+    const resp = await fetchWithTimeout(
+      `${base}/api/v1/auth/refresh`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ refresh_token: refresh.trim() }),
+      },
+      4500
+    );
     if (!resp.ok) return null;
     const data = (await resp.json().catch(() => ({}))) as {
       access_token?: string;
@@ -275,14 +346,14 @@ async function syncViaPOCKV1FoldersApi(
 
   try {
     const rootUrl = `${base}/api/v1/folders?sort_by=updated_at&sort_order=desc`;
-    let resp = await fetch(rootUrl, { headers: buildHeaders(activeToken) });
+    let resp = await fetchWithTimeout(rootUrl, { headers: buildHeaders(activeToken) }, 4500);
 
     if (resp.status === 401) {
       const nextTok = await tryRefreshAccessToken(base);
       if (nextTok) {
         activeToken = nextTok;
         refreshedToken = nextTok;
-        resp = await fetch(rootUrl, { headers: buildHeaders(activeToken) });
+        resp = await fetchWithTimeout(rootUrl, { headers: buildHeaders(activeToken) }, 4500);
       }
     }
 
@@ -332,9 +403,36 @@ async function syncViaPOCKV1FoldersApi(
     }
 
     const rootFolders = Array.isArray(rootData.folders) ? rootData.folders : [];
-    const [recentResp, meResp] = await Promise.all([
-      fetch(`${base}/api/v1/files/recent?mode=all`, { headers: authHeaders }).catch(() => null),
-      fetch(`${base}/api/v1/auth/me`, { headers: authHeaders }).catch(() => null),
+    const folderQueue = rootFolders.slice(0, 8);
+    const [recentResp, meResp, adminResp, subResults] = await Promise.all([
+      fetchWithTimeout(`${base}/api/v1/files/recent?mode=all`, { headers: authHeaders }, 4500).catch(() => null),
+      fetchWithTimeout(`${base}/api/v1/auth/me`, { headers: authHeaders }, 4500).catch(() => null),
+      fetchWithTimeout(`${base}/api/v1/admin/storage`, { headers: authHeaders }, 4500).catch(() => null),
+      folderQueue.length === 0
+        ? Promise.resolve([])
+        : Promise.all(
+            folderQueue.map(async (folder) => {
+              const folderId = typeof folder.id === 'string' ? folder.id : '';
+              const folderName = typeof folder.name === 'string' ? folder.name : 'Folder';
+              if (!folderId) return null;
+              const fResp = await fetchWithTimeout(
+                `${base}/api/v1/folders?folder_id=${encodeURIComponent(folderId)}&sort_by=updated_at&sort_order=desc`,
+                { headers: authHeaders },
+                4500
+              ).catch(() => null);
+              if (!fResp || !fResp.ok) {
+                return { id: folderId, name: folderName, files: [] as RawV1DriveFile[] };
+              }
+              const fData = (await fResp.json().catch(() => ({}))) as {
+                files?: RawV1DriveFile[];
+              };
+              return {
+                id: folderId,
+                name: folderName,
+                files: fData.files ?? [],
+              };
+            })
+          ),
     ]);
 
     if (recentResp && recentResp.ok) {
@@ -356,30 +454,7 @@ async function syncViaPOCKV1FoldersApi(
     }
 
     const albums: RemoteAlbumItem[] = [];
-    const folderQueue = rootFolders.slice(0, 16);
-    if (folderQueue.length > 0) {
-      const subResults = await Promise.all(
-        folderQueue.map(async (folder) => {
-          const folderId = typeof folder.id === 'string' ? folder.id : '';
-          const folderName = typeof folder.name === 'string' ? folder.name : 'Folder';
-          if (!folderId) return null;
-          const fResp = await fetch(
-            `${base}/api/v1/folders?folder_id=${encodeURIComponent(folderId)}&sort_by=updated_at&sort_order=desc`,
-            { headers: authHeaders }
-          ).catch(() => null);
-          if (!fResp || !fResp.ok) {
-            return { id: folderId, name: folderName, files: [] as RawV1DriveFile[] };
-          }
-          const fData = (await fResp.json().catch(() => ({}))) as {
-            files?: RawV1DriveFile[];
-          };
-          return {
-            id: folderId,
-            name: folderName,
-            files: fData.files ?? [],
-          };
-        })
-      );
+    if (subResults.length > 0) {
 
       for (const sr of subResults) {
         if (!sr) continue;
@@ -449,32 +524,27 @@ async function syncViaPOCKV1FoldersApi(
       }
     }
 
-    if (isAdmin) {
-      const adminResp = await fetch(`${base}/api/v1/admin/storage`, {
-        headers: authHeaders,
-      }).catch(() => null);
-      if (adminResp && adminResp.ok) {
-        const aData = (await adminResp.json().catch(() => ({}))) as {
-          total_bytes?: number;
-          used_bytes?: number;
-          free_bytes?: number;
-          available_bytes?: number;
-        };
-        const total = Number(aData.total_bytes ?? userQuotaBytes);
-        const used = Number(aData.used_bytes ?? userUsedBytes);
-        const avail = Number(
-          aData.available_bytes ??
-            aData.free_bytes ??
-            (total > used ? total - used : 0)
-        );
-        storage = {
-          totalBytes: total,
-          usedBytes: used,
-          availableBytes: avail,
-          photoBytes,
-          videoBytes,
-        };
-      }
+    if (isAdmin && adminResp && adminResp.ok) {
+      const aData = (await adminResp.json().catch(() => ({}))) as {
+        total_bytes?: number;
+        used_bytes?: number;
+        free_bytes?: number;
+        available_bytes?: number;
+      };
+      const total = Number(aData.total_bytes ?? userQuotaBytes);
+      const used = Number(aData.used_bytes ?? userUsedBytes);
+      const avail = Number(
+        aData.available_bytes ??
+          aData.free_bytes ??
+          (total > used ? total - used : 0)
+      );
+      storage = {
+        totalBytes: total,
+        usedBytes: used,
+        availableBytes: avail,
+        photoBytes,
+        videoBytes,
+      };
     }
 
     if (profile) {

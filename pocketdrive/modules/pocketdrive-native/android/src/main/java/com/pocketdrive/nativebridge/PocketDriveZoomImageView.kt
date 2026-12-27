@@ -17,6 +17,7 @@ import androidx.exifinterface.media.ExifInterface
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -231,6 +232,11 @@ class PocketDriveZoomImageView(
         } finally {
           conn.disconnect()
         }
+      } else if (uriStr.startsWith("/")) {
+        File(uriStr).takeIf { it.exists() }?.readBytes()
+      } else if (uriStr.startsWith("file://")) {
+        val path = Uri.parse(uriStr).path
+        if (path != null) File(path).takeIf { it.exists() }?.readBytes() else null
       } else {
         val uri = Uri.parse(uriStr)
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }

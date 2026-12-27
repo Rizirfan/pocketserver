@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 export type BrandLogoVariant = 'mark' | 'wordmark' | 'primary' | 'stacked';
@@ -17,55 +17,34 @@ interface BrandLogoProps {
 }
 
 const BLUE = '#2563EB';
-const DEEP = '#0A1A44';
+const GALLERY_LOGO_SOURCE = require('../../assets/favicon.png');
 
-function PockGlyph({ variant, color }: { variant: PockAppVariant; color: string }) {
+function MonochromeOrAltGlyph({ variant, color }: { variant: PockAppVariant; color: string }) {
   if (variant === 'agent') {
     return (
-      <Path
-        d="M50 34 C50 44, 56 50, 66 50 C56 50, 50 56, 50 66 C50 56, 44 50, 34 50 C44 50, 50 44, 50 34 Z"
-        fill={color}
-      />
-    );
-  }
-  if (variant === 'client') {
-    return (
-      <G>
-        <Path d="M40 50 L58 40 M40 50 L58 60" stroke={color} strokeWidth={4} strokeLinecap="round" />
-        <Circle cx={40} cy={50} r={5} fill={color} />
-        <Circle cx={58} cy={40} r={5} fill={color} />
-        <Circle cx={58} cy={60} r={5} fill={color} />
+      <G fill={color}>
+        <Path d="M30.5 23.0H69.5Q72.2 23.0 73.6 25.4L78.0 34.2H22.0L26.4 25.4Q27.8 23.0 30.5 23.0Z" />
+        <Rect x={22} y={36.2} width={56} height={12.2} rx={4} />
+        <Rect x={22} y={50.6} width={56} height={12.2} rx={4} />
+        <Rect x={22} y={65.0} width={56} height={12.2} rx={4} />
       </G>
     );
   }
-  if (variant === 'gallery') {
-    return (
-      <Circle
-        cx={50}
-        cy={50}
-        r={14}
-        fill="none"
-        stroke={color}
-        strokeWidth={3}
-        strokeDasharray="10 4"
-      />
-    );
-  }
   return (
-    <Path
-      d="M44 38 L64 50 L44 62 Z"
-      fill={color}
-      stroke={color}
-      strokeWidth={3}
-      strokeLinejoin="round"
-    />
+    <G fill={color}>
+      <Path d="M51.8 22.2 A28 28 0 0 1 75.5 38.5 L53.2 38.5 Z" />
+      <Path d="M76.5 41.2 A28 28 0 0 1 72.2 68.5 L61.0 49.2 L74.2 41.2 Z" />
+      <Path d="M70.0 70.6 A28 28 0 0 1 46.8 77.8 L58.8 57.2 Z" />
+      <Path d="M44.2 77.3 A28 28 0 0 1 24.5 61.5 L46.8 61.5 Z" />
+      <Path d="M23.5 58.8 A28 28 0 0 1 27.8 31.5 L39.0 50.8 L25.8 58.8 Z" />
+      <Path d="M30.0 29.4 A28 28 0 0 1 49.2 22.2 L41.2 42.8 Z" />
+    </G>
   );
 }
 
 /**
- * POCK "O" mark (guide: viewBox 0 0 100 100, outer ring r=32 stroke=14).
- * `color`/`mono` themes render the mark only; `auto`/`light`/`dark` render the
- * brand gradient tile behind a white mark for on-surface use.
+ * POCK brand mark: uses the official frosted-squircle Gallery shutter logo,
+ * with vector fallback for monochrome or alternate suite variants.
  */
 export function BrandMark({
   size = 40,
@@ -80,23 +59,37 @@ export function BrandMark({
   const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const isMono = tone === 'monochrome';
   const resolved = tone === 'auto' ? theme.mode : tone;
-  const markColor = isMono ? (resolved === 'dark' ? '#FFFFFF' : '#0A1A44') : '#FFFFFF';
 
+  if (!isMono && appVariant === 'gallery') {
+    return (
+      <Image
+        source={GALLERY_LOGO_SOURCE}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.225),
+        }}
+        resizeMode="contain"
+        accessibilityLabel="Pock Gallery logo"
+      />
+    );
+  }
+
+  const markColor = isMono ? (resolved === 'dark' ? '#FFFFFF' : '#0A1A44') : BLUE;
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={`POCK ${appVariant} mark`}>
       {!isMono && (
         <Defs>
           <LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0%" stopColor={BLUE} />
-            <Stop offset="100%" stopColor={DEEP} />
+            <Stop offset="0%" stopColor="#FFFFFF" />
+            <Stop offset="100%" stopColor="#E6ECF4" />
           </LinearGradient>
         </Defs>
       )}
-      {!isMono && <Rect width={100} height={100} rx={22} fill={`url(#${gid})`} />}
-      <G transform="translate(14 14) scale(0.72)">
-        <Circle cx={50} cy={50} r={32} fill="none" stroke={markColor} strokeWidth={14} />
-        <PockGlyph variant={appVariant} color={markColor} />
-      </G>
+      {!isMono && (
+        <Rect x={1} y={1} width={98} height={98} rx={22} fill={`url(#${gid})`} stroke="#D4DCE8" strokeWidth={1.5} />
+      )}
+      <MonochromeOrAltGlyph variant={appVariant} color={markColor} />
     </Svg>
   );
 }

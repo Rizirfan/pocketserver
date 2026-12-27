@@ -277,6 +277,10 @@ export function ServerAccountModal({
                 </Text>
               </Pressable>
             ) : null}
+
+            <Text style={[styles.brandFooter, { color: theme.colors.textTertiary }]}>
+              Pock Drive
+            </Text>
           </ScrollView>
         </View>
       </View>
@@ -352,5 +356,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  brandFooter: {
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    opacity: 0.45,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
 });

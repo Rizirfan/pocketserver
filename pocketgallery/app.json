@@ -24,7 +24,7 @@
       "package": "com.pocketgallery.app",
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#0A1A44",
+        "backgroundColor": "#F4F7FB",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

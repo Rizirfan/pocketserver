@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/pocketgallery-v1.0.0"><img src="https://img.shields.io/badge/Release-pocketgallery--v1.0.0-007AFF?style=for-the-badge&logo=android&logoColor=white" alt="Release v1.0.0" /></a>
-  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v1.0.0/pock-gallery.apk"><img src="https://img.shields.io/badge/Download%20APK-16.2%20MB%20(ARM64)-1E8E3E?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/Release-v1.1.0-007AFF?style=for-the-badge&logo=android&logoColor=white" alt="Release v1.1.0" /></a>
+  <a href="https://github.com/Rizirfan/pocketserver/releases/download/v1.1.0/pock-gallery-v1.1.0.apk"><img src="https://img.shields.io/badge/Download%20APK-16.4%20MB%20(ARM64)-1E8E3E?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a>
   <a href="https://github.com/Rizirfan/pocketserver/tree/pocketgallery"><img src="https://img.shields.io/badge/Branch-pocketgallery-171719?style=for-the-badge&logo=github&logoColor=white" alt="Branch pocketgallery" /></a>
 </p>
 
@@ -122,7 +122,7 @@ cd android
 ./gradlew assembleRelease --no-daemon
 ```
 
-Release APK output: `android/app/build/outputs/apk/release/app-release.apk` (**16.2 MB**, `arm64-v8a`).
+Release APK output: `android/app/build/outputs/apk/release/app-release.apk` (**16.4 MB**, `arm64-v8a`, v1.1.0).
 
 Install onto a USB-connected Android phone:
 

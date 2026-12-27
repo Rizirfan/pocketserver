@@ -22,11 +22,11 @@
 
 ## Prebuilt Android APKs
 
-Latest ARM64 / Android APKs are stored in [`assets/apks/`](assets/apks/) (and mirrored in [`dist_apks/`](dist_apks/) locally):
+Latest ARM64 / Android APKs are stored in [`assets/apks/`](assets/apks/) (and mirrored in [`dist_apks/`](dist_apks/) locally), and published as version-named assets in the [`v1.1.0` release](https://github.com/Rizirfan/pocketserver/releases/tag/v1.1.0):
 
-- [`pock-agent.apk`](assets/apks/pock-agent.apk) — Server & admin console (`23.2 MB`)
-- [`pock-drive.apk`](assets/apks/pock-drive.apk) — Unified Drive, Docs/Audio studio & Cinema Movies (`15.3 MB`, ARM64 release)
-- [`pock-gallery.apk`](assets/apks/pock-gallery.apk) — Offline-first Photo & Video Gallery + Sync (`16.2 MB`, ARM64 release)
+- [`pock-agent.apk`](assets/apks/pock-agent.apk) — Server & admin console (`24.0 MB`, v0.2.24)
+- [`pock-drive.apk`](assets/apks/pock-drive.apk) — Unified Drive, Docs/Audio studio & Cinema Movies (`15.4 MB`, v1.0.0 ARM64 release)
+- [`pock-gallery.apk`](assets/apks/pock-gallery.apk) — Offline-first Photo & Video Gallery + Sync (`16.4 MB`, v1.1.0 ARM64 release)
 
 ## Quick Start (No Termux Required)
 
