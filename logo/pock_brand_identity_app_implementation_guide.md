@@ -12,6 +12,7 @@
 | **Client** | `Pock Client` | 3 connected link nodes | Sync, transport, and node connection |
 | **Gallery** | `Pock` / `Pock Gallery` | 6-blade camera aperture | Photo & visual library |
 | **Movie** | `Pock Reel` / `Pock Movie` | Rounded play triangle | Video & cinema playback |
+| **Drive** | `Pock Drive` | Inbox tray with status dot | File drive & storage |
 
 ## 3. Master Prompt for AI Coding & Design Tools
 Copy and paste this prompt into your coding assistant or design generator to scaffold the identity and code:
@@ -25,6 +26,7 @@ Copy and paste this prompt into your coding assistant or design generator to sca
 >   2. `client` — `O` ring with 3 connected link nodes
 >   3. `gallery` — `O` ring with a 6-blade camera aperture
 >   4. `movie` — `O` ring with a rounded play triangle
+>   5. `drive` — `O` ring with an inbox tray and status dot
 >
 > **Color Identity (Blue, White, Black):**
 > - Primary Blue Gradient: `#2563EB` -> `#0A1A44`
@@ -71,7 +73,7 @@ export const PockBrand = {
   },
 } as const;
 
-export type PockAppVariant = 'agent' | 'client' | 'gallery' | 'movie';
+export type PockAppVariant = 'agent' | 'client' | 'gallery' | 'movie' | 'drive';
 ```
 
 ## 5. Unified SVG `O` Mark Geometry
@@ -112,6 +114,13 @@ Keep the outer ring consistent across all four variants (`viewBox="0 0 100 100"`
     stroke="currentColor"
     stroke-width="3"
     stroke-linejoin="round"
+  />
+
+  <!-- Drive: Inbox Tray (cavity + dot knocked out) -->
+  <path
+    fill-rule="evenodd"
+    fill="currentColor"
+    d="M38 44H62Q64.5 44 65 46.5L66.8 53Q67 62 61 62.5H39Q33 62 33.2 53L35 46.5Q35.5 44 38 44Z M38.8 46.3H61.2Q62.8 46.3 63.2 48L64 52.5H57.5Q56 55.8 50 55.8Q44 55.8 42.5 52.5H36L36.8 48Q37.2 46.3 38.8 46.3Z M62.1 58.8a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0Z"
   />
 </svg>
 ```
@@ -204,6 +213,13 @@ export const PockLogo: React.FC<PockLogoProps> = ({
             stroke="currentColor"
             strokeWidth="3"
             strokeLinejoin="round"
+          />
+        )}
+        {variant === 'drive' && (
+          <path
+            fillRule="evenodd"
+            fill="currentColor"
+            d="M38 44H62Q64.5 44 65 46.5L66.8 53Q67 62 61 62.5H39Q33 62 33.2 53L35 46.5Q35.5 44 38 44Z M38.8 46.3H61.2Q62.8 46.3 63.2 48L64 52.5H57.5Q56 55.8 50 55.8Q44 55.8 42.5 52.5H36L36.8 48Q37.2 46.3 38.8 46.3Z M62.1 58.8a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0Z"
           />
         )}
       </svg>

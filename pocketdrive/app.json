@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Pock Drive",
+    "slug": "pocketdrive",
+    "scheme": "pocketdrive",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8FAFC",
+      "dark": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#09090B"
+      }
+    },
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.pocketdrive.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0A1A44",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true,
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "*/*" }]
+        },
+        {
+          "action": "SEND_MULTIPLE",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "*/*" }]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "./plugins/withPocketDriveBuildOptimizations"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

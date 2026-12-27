@@ -233,6 +233,10 @@ class PocketGalleryModule : Module() {
         requestMethod = "GET"
         connectTimeout = 15_000
         readTimeout = 120_000
+        // Save the real file bytes: never accept transfer-level gzip, which
+        // HttpURLConnection would stream through untouched and be written
+        // to disk as a smaller, corrupt "photo".
+        setRequestProperty("Accept-Encoding", "identity")
         if (!token.isNullOrBlank()) {
           setRequestProperty("Authorization", "Bearer ${token.trim()}")
         }
@@ -259,6 +263,8 @@ class PocketGalleryModule : Module() {
         val shaHex = digest.digest().joinToString("") { "%02x".format(it) }
         """{"ok":true,"data":{"outputPath":${org.json.JSONObject.quote(destFile.absolutePath)},"bytesWritten":$totalBytes,"sha256Hex":"$shaHex","resumed":false}}"""
       } catch (e: Exception) {
+        // Never leave a partial file behind to be mistaken for the saved photo.
+        runCatching { destFile.delete() }
         """{"ok":false,"error":${org.json.JSONObject.quote(e.message ?: "Download failed")}}"""
       } finally {
         conn.disconnect()

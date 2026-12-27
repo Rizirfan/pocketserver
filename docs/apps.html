@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Apps &amp; Features — POCK Docs</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
+        <img class="doc-logo" src="./logo.svg" alt="POCK logo" />
+        <div class="doc-title-group">
+          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v1.0.0</span></div>
+          <span class="doc-subtitle">Apps &amp; Features</span>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="docSearch" placeholder="Filter sections on this page..." aria-label="Filter sections" />
+        <button class="search-clear" id="searchClear" aria-label="Clear search">✕</button>
+      </div>
+      <div class="topbar-right">
+        <div class="theme-group" role="group" aria-label="Theme switcher">
+          <button type="button" data-mode="default" class="active">Auto</button>
+          <button type="button" data-mode="light">Light</button>
+          <button type="button" data-mode="dark">Dark</button>
+        </div>
+        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Releases ↗</a>
+      </div>
+    </header>
+
+    <div class="backdrop" id="backdrop"></div>
+    <div class="workspace">
+      <nav class="left-nav" id="leftNav" aria-label="Documentation Navigation">
+        <div class="nav-section-label">Documentation</div>
+        <a href="./index.html">Overview</a>
+        <a href="./getting-started.html">Getting Started</a>
+        <a href="./apps.html" class="active">Apps &amp; Features</a>
+        <a href="./api.html">REST &amp; WS API</a>
+        <a href="./recovery-security.html">Recovery &amp; Security</a>
+        <a href="./troubleshooting.html">Troubleshooting</a>
+      </nav>
+
+      <main class="doc-main">
+        <article class="paper-sheet">
+          <div class="breadcrumb"><a href="./index.html">Docs</a><span>›</span><span>Apps &amp; Features</span></div>
+          <div class="doc-hero">
+            <h1>Apps &amp; Features</h1>
+            <p class="doc-lead">Three focused Android apps — <strong>Pock Agent</strong>, <strong>Pock Drive</strong>, and <strong>Pock Gallery</strong> — plus <strong>Pock Desktop</strong> and <strong>Pock Web</strong>.</p>
+          </div>
+
+          <div class="no-results" id="noResults"><h3>No matching sections</h3></div>
+
+          <section class="doc-section">
+            <h2>1. Pock Agent (Server Phone Console)</h2>
+            <ul>
+              <li><strong>Embedded NAS Server:</strong> Kotlin HTTP/1.1 Keep-Alive server + SQLite store on port <code>8443</code> with mDNS (<code>_pocketnode._tcp.</code>) auto-discovery.</li>
+              <li><strong>Live Telemetry &amp; Widgets:</strong> CPU, RAM, Disk, and Network gauges, live transfer monitor (<code>↑ / ↓</code>), and 2×2 / 4×2 Android home screen widgets.</li>
+              <li><strong>Users, Pairing &amp; Backups:</strong> Create users with quotas, generate 120s QR pairing tokens, revoke devices, browse root storage, and create DB or full <code>.zip</code> backups.</li>
+              <li><strong>Jellyfin &amp; Embedded Web UI:</strong> Serves Pock Web (<code>/</code>), Movies (<code>/movies</code>), Quick Msg (<code>/msg</code>), and a Jellyfin-compatible Movies API.</li>
+            </ul>
+          </section>
+
+          <section class="doc-section">
+            <h2>2. Pock Drive (Unified Drive, Docs, Audio &amp; Movies)</h2>
+            <p>Built with <strong>React Native (Expo 58) + Kotlin + Rust SQLite WAL</strong> (~14.6 MB ARM64 release APK).</p>
+            <ul>
+              <li><strong>Apple Files–Style Zero-Tab Workspace:</strong> Large header, instant search, grid/list toggle, breadcrumbs, 2×2 folder cards, and filter pills (<code>All</code>, <code>Movies</code>, <code>Audio</code>, <code>Docs</code>, <code>Starred</code>, <code>Shared</code>, <code>Offline</code>, <code>Trash</code>).</li>
+              <li><strong>Built-In Viewers &amp; Live Editor:</strong> Edit <code>.txt</code>, <code>.md</code>, <code>.json</code>, <code>.csv</code>, <code>.log</code>, and code directly back to the server; view CSV tables, pretty JSON, <code>.zip</code> archives, native PDF pages (<code>PdfRenderer</code>), and pinch-to-zoom images.</li>
+              <li><strong>Cinema Movies Player:</strong> Lists <code>PocketNode/Movies/</code> with Rust-parsed title/year/language/codec badges, <strong>Continue Watching</strong> resume positions in SQLite WAL, fullscreen Media3 playback, speed control (<code>0.75×–2×</code>), and VLC hand-off.</li>
+              <li><strong>Floating Audio Player:</strong> Stream <code>.mp3</code>, <code>.m4a</code>, <code>.flac</code>, <code>.ogg</code>, and <code>.wav</code> with a persistent mini-player bar and expandable scrubber sheet.</li>
+              <li><strong>Quick Capture &amp; Offline Vault:</strong> Create Markdown notes, paste clipboard to Drive, receive Android <code>Share → Pock Drive</code> (<code>ACTION_SEND</code>), and pin files for offline use (<code>Keep Offline</code>).</li>
+            </ul>
+          </section>
+
+          <section class="doc-section">
+            <h2>3. Pock Gallery (Offline-First Photos &amp; Videos)</h2>
+            <p>Built with <strong>React Native (Expo 58) + Kotlin + Rust SQLite WAL</strong> (~15.4 MB ARM64 release APK).</p>
+            <ul>
+              <li><strong>Offline-First Library:</strong> Fast chronological grid (<code>Years</code> / <code>Months</code> / <code>All Photos</code>) backed by <code>MediaStore</code> and Rust SQLite WAL indexing.</li>
+              <li><strong>Albums, 30-Day Trash &amp; Storage Dashboard:</strong> Real device folders, custom albums, 30-day auto-expiring Trash, and <code>StatFs</code> storage analytics.</li>
+              <li><strong>POCK Server Sync:</strong> Connect via QR or URL to browse remote media, stream videos via Media3, download originals with SHA-256 verification, and upload from Gallery or system picker.</li>
+            </ul>
+          </section>
+
+          <section class="doc-section">
+            <h2>4. Pock Desktop (Windows &amp; Linux) &amp; Pock Web</h2>
+            <ul>
+              <li><strong>Pock Desktop (<code>desktop/</code>):</strong> Electron wrapper around the React web UI with drag-and-drop uploads, Range media previews, and Movies with Continue Watching. Build with <code>npm run dist:win</code> or <code>npm run dist:linux</code>.</li>
+              <li><strong>Pock Web (<code>web/</code>):</strong> Bundled inside Pock Agent at <code>assets/webapp/</code> and served at <code>http://&lt;server-ip&gt;:8443/</code> (plus <code>/movies</code> and <code>/msg</code>).</li>
+            </ul>
+          </section>
+
+          <footer class="doc-footer">
+            <a href="./getting-started.html">← Getting Started</a>
+            <a href="./api.html">Next: REST &amp; WS API →</a>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="./docs.js"></script>
+  </body>
+</html>

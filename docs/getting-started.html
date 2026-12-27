@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Getting Started — POCK Docs</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
+        <img class="doc-logo" src="./logo.svg" alt="POCK logo" />
+        <div class="doc-title-group">
+          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v1.0.0</span></div>
+          <span class="doc-subtitle">Getting Started</span>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="docSearch" placeholder="Filter sections on this page..." aria-label="Filter sections" />
+        <button class="search-clear" id="searchClear" aria-label="Clear search">✕</button>
+      </div>
+      <div class="topbar-right">
+        <div class="theme-group" role="group" aria-label="Theme switcher">
+          <button type="button" data-mode="default" class="active">Auto</button>
+          <button type="button" data-mode="light">Light</button>
+          <button type="button" data-mode="dark">Dark</button>
+        </div>
+        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Releases ↗</a>
+      </div>
+    </header>
+
+    <div class="backdrop" id="backdrop"></div>
+    <div class="workspace">
+      <nav class="left-nav" id="leftNav" aria-label="Documentation Navigation">
+        <div class="nav-section-label">Documentation</div>
+        <a href="./index.html">Overview</a>
+        <a href="./getting-started.html" class="active">Getting Started</a>
+        <a href="./apps.html">Apps &amp; Features</a>
+        <a href="./api.html">REST &amp; WS API</a>
+        <a href="./recovery-security.html">Recovery &amp; Security</a>
+        <a href="./troubleshooting.html">Troubleshooting</a>
+      </nav>
+
+      <main class="doc-main">
+        <article class="paper-sheet">
+          <div class="breadcrumb"><a href="./index.html">Docs</a><span>›</span><span>Getting Started</span></div>
+          <div class="doc-hero">
+            <h1>Getting Started</h1>
+            <p class="doc-lead">Set up your private cloud on an unused Android phone in minutes — no Termux required for the default embedded server.</p>
+          </div>
+
+          <div class="no-results" id="noResults"><h3>No matching sections</h3></div>
+
+          <section class="doc-section">
+            <h2>Two-Phone Quick Start (Embedded NAS)</h2>
+            <div class="callout"><div><strong>Zero Termux setup:</strong> Pock Agent includes a built-in Kotlin HTTP/1.1 + SQLite NAS server on port <code>8443</code>.</div></div>
+            <ol class="steps">
+              <li><span class="step-num">1</span><div class="step-body"><strong>Install Pock Agent on the server phone</strong>Install <code>pock-agent.apk</code> on your spare Android phone, connect to Wi-Fi, tap <strong>Start Server</strong>, and create your <strong>Owner</strong> account.</div></li>
+              <li><span class="step-num">2</span><div class="step-body"><strong>Grant storage access</strong>In <strong>Agent → Server</strong>, grant All Files Access so files are stored visibly under <code>/storage/emulated/0/PocketNode/</code>.</div></li>
+              <li><span class="step-num">3</span><div class="step-body"><strong>Get your URL or Pairing QR</strong>Open <strong>Agent → Network</strong> to copy your LAN URL (e.g. <code>http://192.168.1.50:8443</code>) or generate a 120-second pairing QR.</div></li>
+              <li><span class="step-num">4</span><div class="step-body"><strong>Install Pock Drive &amp; Pock Gallery on your daily phone</strong>Install <code>pock-drive.apk</code> (Drive, Docs, Audio &amp; Movies) and/or <code>pock-gallery.apk</code> (Photos &amp; Videos). Tap <strong>Find on Wi-Fi</strong> or <strong>Scan QR</strong> to connect.</div></li>
+            </ol>
+          </section>
+
+          <section class="doc-section">
+            <h2>LAN Movies Without Login</h2>
+            <p>Place movie files inside <code>PocketNode/Movies/</code> on the server phone. In <strong>Pock Drive</strong>, tap <strong>Browse Movies Only (No Login on LAN)</strong> — or visit <code>http://&lt;server-ip&gt;:8443/movies</code> in any browser on the same Wi-Fi.</p>
+          </section>
+
+          <section class="doc-section">
+            <h2>Remote Access via Tailscale (Optional)</h2>
+            <ul>
+              <li>Install <strong>Tailscale</strong> on both the server phone and your client devices.</li>
+              <li>Connect using the server's Tailscale IP (<code>http://100.x.y.z:8443</code>) or Tailscale Serve HTTPS URL.</li>
+              <li>Never expose port <code>8443</code> directly to the public internet.</li>
+            </ul>
+          </section>
+
+          <section class="doc-section">
+            <h2>Optional Standalone Python Backend (Desktop / Linux / Termux)</h2>
+            <div class="code-wrapper">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>cd backend
+cp .env.example .env
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8443</code></pre>
+            </div>
+            <p>Key <code>backend/.env</code> options: <code>POCKETNODE_ROOT</code>, <code>POCKETNODE_SD_ROOT</code>, <code>POCKETNODE_HOST</code>, <code>POCKETNODE_PORT</code>, and <code>POCKETNODE_SECRET_KEY</code>.</p>
+          </section>
+
+          <footer class="doc-footer">
+            <a href="./index.html">← Overview</a>
+            <a href="./apps.html">Next: Apps &amp; Features →</a>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="./docs.js"></script>
+  </body>
+</html>

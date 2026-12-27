@@ -803,6 +803,20 @@ async function syncViaPOCKLanApi(
           const thumbRel = typeof r.thumb_url === 'string' && r.thumb_url ? r.thumb_url : `/thumb/${encodedPath}?w=480`;
           const mediaRel = typeof r.url === 'string' && r.url ? r.url : `/media/${encodedPath}`;
           const streamRel = typeof r.stream_url === 'string' && r.stream_url ? r.stream_url : mediaRel;
+          // Saving must always fetch the full-size original file, never the
+          // server's display/preview `url` (which may be a resized copy).
+          // Prefer an explicit original/download URL when the server sends
+          // one; otherwise build the canonical original endpoint from the
+          // media path.
+          const explicitOriginalRel =
+            (typeof r.download_url === 'string' && r.download_url) ||
+            (typeof r.original_url === 'string' && r.original_url) ||
+            (typeof r.downloadUrl === 'string' && r.downloadUrl) ||
+            null;
+          const originalRel = explicitOriginalRel ?? `/media/${encodedPath}`;
+          const originalDownloadUrl = originalRel.startsWith('http')
+            ? originalRel
+            : `${base}${originalRel}${originalRel.includes('?') ? '&' : '?'}download=1`;
           return {
             id: relPath,
             filename: String(r.name ?? relPath.split('/').pop() ?? 'media'),
@@ -815,7 +829,7 @@ async function syncViaPOCKLanApi(
             dateModified: Number(r.modified ?? 0),
             thumbUrl: thumbRel.startsWith('http') ? thumbRel : `${base}${thumbRel}`,
             streamUrl: streamRel.startsWith('http') ? streamRel : `${base}${streamRel}`,
-            downloadUrl: `${base}${mediaRel}${mediaRel.includes('?') ? '&' : '?'}download=1`,
+            downloadUrl: originalDownloadUrl,
             isFavorite: Boolean(r.is_favorite ?? r.isFavorite ?? r.favorite ?? r.is_starred ?? false),
           };
         });
@@ -988,22 +1002,123 @@ export async function syncRemoteLibrary(
   return syncViaPOCKLanApi(config, token, limit);
 }
 
+type RemoteDownloadResult = Awaited<ReturnType<typeof downloadDirectRemoteUrl>>;
+
+/** True when a URL points at a thumbnail/preview (resized) copy, not the original file. */
+function looksLikePreviewUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname.toLowerCase();
+    if (
+      path.includes('/thumb/') ||
+      path.includes('/thumbnail') ||
+      path.endsWith('/preview')
+    ) {
+      return true;
+    }
+    return ['w', 'width', 'maxwidth', 'max_width', 'resize'].some((key) =>
+      parsed.searchParams.has(key)
+    );
+  } catch {
+    return /\/thumb\/|\/thumbnail|\/preview|[?&](w|width|maxwidth|max_width|resize)=/i.test(url);
+  }
+}
+
+/** Canonical full-size original endpoint for classic LAN (path-style) media ids. */
+function buildLanOriginalDownloadUrl(config: PairedServerConfig, item: RemoteMediaItem): string {
+  const base = config.endpoint.replace(/\/+$/, '');
+  return `${base}/media/${encodePathSegments(item.id)}?download=1`;
+}
+
 export async function downloadRemoteOriginal(
   config: PairedServerConfig,
   token: string | null,
   item: RemoteMediaItem
-) {
-  if (item.downloadUrl) {
-    return downloadDirectRemoteUrl(item.downloadUrl, token, item.filename);
+): Promise<RemoteDownloadResult> {
+  const expectedBytes = Number(item.sizeBytes ?? 0);
+  const expectedSha256 = (item.sha256 ?? '').trim().toLowerCase();
+  const hasExpected = expectedBytes > 0 || expectedSha256.length > 0;
+  const matchesOriginal = (res: RemoteDownloadResult): boolean => {
+    if (!res.ok || !res.data) return false;
+    if (!hasExpected) return true;
+    if (expectedBytes > 0 && res.data.bytesWritten !== expectedBytes) return false;
+    if (
+      expectedSha256 &&
+      res.data.sha256Hex &&
+      res.data.sha256Hex.toLowerCase() !== expectedSha256
+    ) {
+      return false;
+    }
+    return true;
+  };
+
+  const endpoint = config.endpoint.replace(/\/+$/, '');
+  const isPathStyleId = item.id.includes('/') || /\.[a-z0-9]+$/i.test(item.id);
+  const downloadViaRust = () =>
+    remoteDownloadMedia(
+      config.endpoint,
+      token,
+      config.certificateFingerprint || null,
+      item.id,
+      item.filename,
+      item.sha256 ?? null
+    );
+  const downloadViaMediaEndpoint = () =>
+    downloadDirectRemoteUrl(
+      `${endpoint}/api/v1/media/${encodeURIComponent(item.id)}/download`,
+      token,
+      item.filename
+    );
+
+  // Primary route: explicit original download URL when it is not a
+  // thumbnail/preview, otherwise the canonical original endpoint for the
+  // server family this item came from. Thumbnails/previews are display-only
+  // and must never be saved as the photo.
+  let primary: () => Promise<RemoteDownloadResult>;
+  let alternate: () => Promise<RemoteDownloadResult>;
+  if (item.downloadUrl && !looksLikePreviewUrl(item.downloadUrl)) {
+    const url = item.downloadUrl;
+    primary = () => downloadDirectRemoteUrl(url, token, item.filename);
+    alternate = downloadViaRust;
+  } else if (isPathStyleId) {
+    primary = () => downloadDirectRemoteUrl(buildLanOriginalDownloadUrl(config, item), token, item.filename);
+    alternate = downloadViaRust;
+  } else {
+    primary = downloadViaRust;
+    alternate = downloadViaMediaEndpoint;
   }
-  return remoteDownloadMedia(
-    config.endpoint,
-    token,
-    config.certificateFingerprint || null,
-    item.id,
-    item.filename,
-    item.sha256 ?? null
-  );
+
+  const first = await primary();
+  if (matchesOriginal(first)) {
+    return first;
+  }
+
+  // The primary route failed or saved a file that does not match the
+  // server-listed original size/hash (i.e. a compressed preview) — retry
+  // once via the other original-file route before giving up.
+  const second = await alternate().catch(() => null);
+  if (second && matchesOriginal(second)) {
+    return second;
+  }
+
+  if (first.ok && first.data && hasExpected) {
+    const actual = second?.ok && second.data ? second.data.bytesWritten : first.data.bytesWritten;
+    const largest = Math.max(first.data.bytesWritten, actual);
+    if (expectedBytes > 0 && largest !== expectedBytes) {
+      return {
+        ok: false,
+        error: `Saved file does not match the original size (expected ${expectedBytes} bytes, got ${largest} bytes). The server sent a compressed preview instead of the full-size original.`,
+      };
+    }
+    if (expectedSha256) {
+      return {
+        ok: false,
+        error: 'Downloaded file failed SHA-256 verification against the original.',
+      };
+    }
+  }
+
+  return second?.ok ? second : first;
 }
 
 export interface UploadableMediaInput {

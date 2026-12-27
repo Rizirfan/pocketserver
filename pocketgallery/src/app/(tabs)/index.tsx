@@ -20,7 +20,7 @@ import {
   SearchIcon,
   SortIcon,
 } from '@/components/Icons';
-import { shareLocalItemsToPocketNode } from '@/services/pocketnode';
+import { shareLocalItemsToPOCK } from '@/services/pocketnode';
 import { useGallery } from '@/store/galleryStore';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { MIN_TOUCH_TARGET } from '@/theme/tokens';
@@ -369,7 +369,7 @@ export default function LibraryScreen() {
               .catch(() => {});
           }}
           onShareToServer={() => {
-            shareLocalItemsToPocketNode(selectedItems)
+            shareLocalItemsToPOCK(selectedItems)
               .then((res) => {
                 clearSelection();
                 Alert.alert(

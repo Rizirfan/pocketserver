@@ -3,127 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>POCK — Documentation &amp; Setup Guide</title>
-    <meta name="description" content="POCK turns an unused Android phone into your own private NAS & cloud. Complete install, setup, features, and troubleshooting documentation." />
+    <title>POCK — Documentation</title>
+    <meta name="description" content="POCK turns an unused Android phone into your own private NAS & media server." />
     <link rel="icon" href="./logo.svg" type="image/svg+xml" />
-    <style>
-      :root {
-        --bg-app: #f8f9fa; --bg-surface: #ffffff; --bg-surface-hover: #f1f3f4; --bg-nav-active: #e8f0fe; --bg-code: #f1f3f4; --bg-code-block: #202124; --fg-code-block: #e8eaed;
-        --text-primary: #202124; --text-secondary: #5f6368; --text-muted: #80868b; --border-color: #dadce0; --border-subtle: #e8eaed;
-        --accent: #1a73e8; --accent-hover: #1557b0; --accent-soft: #e8f0fe;
-        --ok-bg: #e6f4ea; --ok-fg: #137333; --warn-bg: #fef7e0; --warn-fg: #b06000; --err-bg: #fce8e6; --err-fg: #c5221f; --info-bg: #e8f0fe; --info-fg: #1967d2;
-        --shadow-sm: 0 1px 2px 0 rgba(60,64,67,.08), 0 1px 3px 1px rgba(60,64,67,.05); --shadow-md: 0 2px 6px 2px rgba(60,64,67,.1);
-        --header-h: 64px; --left-w: 256px; --right-w: 210px;
-      }
-      :root[data-theme="dark"] {
-        --bg-app:#17181a;--bg-surface:#202124;--bg-surface-hover:#2d2e31;--bg-nav-active:rgba(138,180,248,.14);--bg-code:#2d2e31;--bg-code-block:#0d0e10;--fg-code-block:#e8eaed;
-        --text-primary:#e8eaed;--text-secondary:#9aa0a6;--text-muted:#80868b;--border-color:#3c4043;--border-subtle:#2d2e31;
-        --accent:#8ab4f8;--accent-hover:#aecbfa;--accent-soft:rgba(138,180,248,.14);
-        --ok-bg:rgba(129,201,149,.14);--ok-fg:#81c995;--warn-bg:rgba(253,214,99,.14);--warn-fg:#fdd663;--err-bg:rgba(242,139,130,.14);--err-fg:#f28b82;--info-bg:rgba(138,180,248,.14);--info-fg:#8ab4f8;
-        --shadow-sm:0 1px 2px 0 rgba(0,0,0,.35);--shadow-md:0 4px 12px rgba(0,0,0,.45);
-      }
-      @media (prefers-color-scheme: dark) {
-        :root[data-theme="default"] {
-          --bg-app:#17181a;--bg-surface:#202124;--bg-surface-hover:#2d2e31;--bg-nav-active:rgba(138,180,248,.14);--bg-code:#2d2e31;--bg-code-block:#0d0e10;--fg-code-block:#e8eaed;
-          --text-primary:#e8eaed;--text-secondary:#9aa0a6;--text-muted:#80868b;--border-color:#3c4043;--border-subtle:#2d2e31;
-          --accent:#8ab4f8;--accent-hover:#aecbfa;--accent-soft:rgba(138,180,248,.14);
-          --ok-bg:rgba(129,201,149,.14);--ok-fg:#81c995;--warn-bg:rgba(253,214,99,.14);--warn-fg:#fdd663;--err-bg:rgba(242,139,130,.14);--err-fg:#f28b82;--info-bg:rgba(138,180,248,.14);--info-fg:#8ab4f8;
-          --shadow-sm:0 1px 2px 0 rgba(0,0,0,.35);--shadow-md:0 4px 12px rgba(0,0,0,.45);
-        }
-      }
-      *,*::before,*::after{box-sizing:border-box} html{scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 24px)}
-      body{margin:0;font-family:"Google Sans","Segoe UI",Roboto,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;background:var(--bg-app);color:var(--text-primary);line-height:1.65;font-size:15px;-webkit-font-smoothing:antialiased}
-      a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
-      .topbar{position:sticky;top:0;z-index:100;height:var(--header-h);background:var(--bg-surface);border-bottom:1px solid var(--border-color);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:16px}
-      .topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
-      .menu-btn{display:none;background:transparent;border:none;color:var(--text-secondary);width:40px;height:40px;border-radius:50%;cursor:pointer;place-items:center;font-size:20px}
-      .menu-btn:hover{background:var(--bg-surface-hover)}
-      .doc-logo{width:36px;height:36px;border-radius:10px;flex-shrink:0;display:block}
-      .doc-title-group{display:flex;flex-direction:column;min-width:0}
-      .doc-title-row{display:flex;align-items:center;gap:8px}
-      .doc-title{font-size:18px;font-weight:500;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .version-chip{font-size:11px;font-weight:600;padding:1px 8px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
-      .doc-subtitle{font-size:12px;color:var(--text-secondary);white-space:nowrap}
-      .search-wrap{flex:1;max-width:460px;position:relative}
-      .search-wrap input{width:100%;height:40px;padding:0 38px 0 40px;border-radius:8px;border:1px solid transparent;background:var(--bg-surface-hover);color:var(--text-primary);font-size:14px;outline:none}
-      .search-wrap input:focus{background:var(--bg-surface);border-color:var(--border-color);box-shadow:var(--shadow-sm)}
-      .search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none}
-      .search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:var(--text-secondary);cursor:pointer;width:26px;height:26px;border-radius:50%;display:none;place-items:center}
-      .search-clear:hover{background:var(--border-subtle)}
-      .topbar-right{display:flex;align-items:center;gap:10px}
-      .theme-group{display:inline-flex;background:var(--bg-surface-hover);border:1px solid var(--border-subtle);border-radius:20px;padding:2px}
-      .theme-group button{border:none;background:transparent;color:var(--text-secondary);font-size:12px;font-weight:500;padding:5px 10px;border-radius:16px;cursor:pointer}
-      .theme-group button.active{background:var(--bg-surface);color:var(--accent);box-shadow:var(--shadow-sm)}
-      .btn-header{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:18px;font-size:13px;font-weight:500;background:var(--accent);color:#fff;border:none;white-space:nowrap}
-      .btn-header:hover{background:var(--accent-hover);text-decoration:none}
-      .workspace{display:grid;grid-template-columns:var(--left-w) minmax(0,1fr) var(--right-w);max-width:1480px;margin:0 auto;min-height:calc(100vh - var(--header-h))}
-      .left-nav{position:sticky;top:var(--header-h);height:calc(100vh - var(--header-h));overflow-y:auto;padding:20px 12px;border-right:1px solid var(--border-subtle);background:var(--bg-surface)}
-      .nav-section-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);padding:14px 12px 6px}
-      .nav-section-label:first-child{padding-top:2px}
-      .left-nav a{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:0 20px 20px 0;margin-left:-12px;padding-left:26px;font-size:13.5px;font-weight:500;color:var(--text-secondary)}
-      .left-nav a:hover{background:var(--bg-surface-hover);color:var(--text-primary);text-decoration:none}
-      .left-nav a.active{background:var(--bg-nav-active);color:var(--accent);font-weight:600}
-      .doc-main{padding:28px 32px 64px;min-width:0}
-      .paper-sheet{max-width:860px;margin:0 auto;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:8px;box-shadow:var(--shadow-sm);padding:48px 56px}
-      .breadcrumb{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);margin-bottom:16px}
-      .doc-hero h1{margin:0 0 12px;font-size:32px;font-weight:600;letter-spacing:-.02em;line-height:1.2;color:var(--text-primary)}
-      .doc-lead{font-size:16px;color:var(--text-secondary);margin:0 0 20px;line-height:1.6}
-      .meta-bar{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--text-secondary);padding:12px 0;border-top:1px solid var(--border-subtle);border-bottom:1px solid var(--border-subtle);margin-bottom:24px}
-      .cta-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:32px}
-      .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:6px;font-size:13.5px;font-weight:500;border:1px solid var(--border-color);background:var(--bg-surface);color:var(--text-primary);cursor:pointer}
-      .btn:hover{background:var(--bg-surface-hover);text-decoration:none}
-      .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
-      .btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
-      .doc-section{padding-top:28px;margin-top:28px;border-top:1px solid var(--border-subtle)}
-      .doc-section.hidden-by-search{display:none}
-      .doc-section h2{margin:0 0 12px;font-size:22px;font-weight:600;color:var(--text-primary)}
-      .doc-section h3{margin:20px 0 8px;font-size:16px;font-weight:600;color:var(--text-primary)}
-      .doc-section p{margin:0 0 14px;color:var(--text-secondary)}
-      .callout{display:flex;gap:12px;padding:14px 16px;border-radius:8px;border-left:4px solid var(--accent);background:var(--info-bg);color:var(--text-primary);font-size:14px;margin:16px 0}
-      .callout strong{color:var(--info-fg)}
-      .steps{list-style:none;padding:0;margin:16px 0;display:grid;gap:14px}
-      .steps li{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-app)}
-      .step-num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center;flex-shrink:0;margin-top:1px}
-      .step-body{font-size:14px;color:var(--text-secondary)} .step-body strong{color:var(--text-primary);display:block;margin-bottom:2px}
-      .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}
-      .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:16px 0}
-      .info-card{border:1px solid var(--border-color);border-radius:8px;padding:16px;background:var(--bg-surface)}
-      .info-card h4{margin:0 0 6px;font-size:14.5px;font-weight:600;color:var(--text-primary)}
-      .info-card p{margin:0;font-size:13px;color:var(--text-secondary)}
-      code{font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--bg-code);color:var(--text-primary);padding:2px 6px;border-radius:4px}
-      .code-wrapper{position:relative;margin:14px 0}
-      pre{margin:0;background:var(--bg-code-block);color:var(--fg-code-block);padding:16px 18px;border-radius:8px;overflow-x:auto;font-size:12.5px;line-height:1.55}
-      pre code{background:transparent;color:inherit;padding:0}
-      .copy-btn{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.12);color:#e8eaed;border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:4px 10px;font-size:11.5px;cursor:pointer}
-      .table-wrap{overflow-x:auto;border:1px solid var(--border-color);border-radius:8px;margin:14px 0}
-      table{width:100%;border-collapse:collapse;font-size:13.5px}
-      th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--border-subtle);vertical-align:top}
-      tr:last-child td{border-bottom:none}
-      th{background:var(--bg-app);color:var(--text-primary);font-weight:600;font-size:12.5px}
-      td{color:var(--text-secondary)}
-      .badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
-      .badge-ok{background:var(--ok-bg);color:var(--ok-fg)} .badge-warn{background:var(--warn-bg);color:var(--warn-fg)} .badge-err{background:var(--err-bg);color:var(--err-fg)}
-      .faq-list{display:grid;gap:10px;margin-top:14px}
-      details.faq-item{border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);overflow:hidden}
-      details.faq-item[open]{border-color:var(--accent)}
-      details.faq-item summary{list-style:none;padding:14px 16px;font-size:14px;font-weight:600;color:var(--text-primary);cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px}
-      details.faq-item summary::-webkit-details-marker{display:none}
-      details.faq-item summary::after{content:"+";font-size:18px;color:var(--text-secondary)}
-      details.faq-item[open] summary::after{content:"−";color:var(--accent)}
-      .faq-answer{padding:12px 16px 16px;font-size:13.5px;color:var(--text-secondary);border-top:1px solid var(--border-subtle);line-height:1.6}
-      .faq-answer p{margin:0 0 8px}.faq-answer p:last-child{margin-bottom:0}
-      .right-toc{position:sticky;top:var(--header-h);height:calc(100vh - var(--header-h));overflow-y:auto;padding:28px 18px}
-      .toc-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-primary);margin-bottom:12px}
-      .right-toc a{display:block;font-size:12.5px;color:var(--text-secondary);padding:5px 0 5px 12px;border-left:2px solid var(--border-subtle)}
-      .right-toc a:hover{color:var(--text-primary);text-decoration:none}
-      .right-toc a.active{color:var(--accent);border-left-color:var(--accent);font-weight:600}
-      .no-results{display:none;text-align:center;padding:40px 20px;color:var(--text-secondary)}
-      .doc-footer{margin-top:36px;padding-top:20px;border-top:1px solid var(--border-subtle);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--text-muted)}
-      .backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:90}.backdrop.show{display:block}
-      @media (max-width:1180px){.workspace{grid-template-columns:var(--left-w) minmax(0,1fr)}.right-toc{display:none}}
-      @media (max-width:860px){.menu-btn{display:grid}.doc-subtitle,.btn-header{display:none}.workspace{grid-template-columns:1fr}.left-nav{position:fixed;top:var(--header-h);left:0;width:270px;z-index:95;transform:translateX(-100%);transition:transform .2s ease;box-shadow:var(--shadow-md)}.left-nav.open{transform:translateX(0)}.doc-main{padding:16px 12px 48px}.paper-sheet{padding:24px 20px}.grid-3,.grid-2{grid-template-columns:1fr}}
-      @media (max-width:560px){.search-wrap{display:none}}
-    </style>
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header class="topbar">
@@ -131,185 +14,133 @@
         <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
         <img class="doc-logo" src="./logo.svg" alt="POCK logo" />
         <div class="doc-title-group">
-          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v0.2.27</span></div>
-          <span class="doc-subtitle">Self-Hosted Private NAS &amp; Cloud Guide</span>
+          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v1.0.0</span></div>
+          <span class="doc-subtitle">Private Cloud · Agent · Drive · Gallery</span>
         </div>
       </div>
       <div class="search-wrap">
-        <span class="search-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-        <input type="search" id="docSearch" placeholder="Search documentation..." aria-label="Search documentation" />
-        <button class="search-clear" id="searchClear" aria-label="Clear search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="docSearch" placeholder="Filter sections on this page..." aria-label="Filter sections" />
+        <button class="search-clear" id="searchClear" aria-label="Clear search">✕</button>
       </div>
       <div class="topbar-right">
         <div class="theme-group" role="group" aria-label="Theme switcher">
-          <button type="button" data-mode="default" class="active">Auto</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
+          <button type="button" data-mode="default" class="active">Auto</button>
+          <button type="button" data-mode="light">Light</button>
+          <button type="button" data-mode="dark">Dark</button>
         </div>
-        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download App ↗</a>
+        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Releases ↗</a>
       </div>
     </header>
+
     <div class="backdrop" id="backdrop"></div>
     <div class="workspace">
       <nav class="left-nav" id="leftNav" aria-label="Documentation Navigation">
-        <div class="nav-section-label">Getting Started</div>
-        <a href="#overview" class="active">Overview</a><a href="#install">Install &amp; Quick Setup</a>
-        <div class="nav-section-label">Platform</div>
-        <a href="#apps">Agent, Client &amp; Web</a><a href="#features">All Features</a><a href="#widgets">Web &amp; Theme</a>
-        <div class="nav-section-label">Reference</div>
-        <a href="#errors">Error Reference</a><a href="#faq">FAQ &amp; Solutions</a><a href="#architecture">Architecture</a><a href="#build">Build from Source</a><a href="#support">Developer &amp; Support</a>
+        <div class="nav-section-label">Documentation</div>
+        <a href="./index.html" class="active">Overview</a>
+        <a href="./getting-started.html">Getting Started</a>
+        <a href="./apps.html">Apps &amp; Features</a>
+        <a href="./api.html">REST &amp; WS API</a>
+        <a href="./recovery-security.html">Recovery &amp; Security</a>
+        <a href="./troubleshooting.html">Troubleshooting</a>
         <div class="nav-section-label">External</div>
-        <a href="https://github.com/Rizirfan/pocketserver" target="_blank" rel="noopener">GitHub Repository ↗</a>
+        <a href="https://github.com/Rizirfan/pocketserver" target="_blank" rel="noopener">GitHub Repo ↗</a>
+        <a href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download APKs ↗</a>
       </nav>
+
       <main class="doc-main">
         <article class="paper-sheet">
-          <div class="breadcrumb"><span>Docs</span><span>›</span><span>POCK</span><span>›</span><span style="color:var(--text-primary);font-weight:500;">Setup &amp; Reference</span></div>
-          <div class="doc-hero" id="overview">
+          <div class="breadcrumb"><span>Docs</span><span>›</span><span>Overview</span></div>
+          <div class="doc-hero">
             <h1>Your Old Phone. Your Own Private Cloud.</h1>
-            <p class="doc-lead">POCK turns any unused Android phone into a personal NAS server over your Wi-Fi — no Termux required, no cloud subscriptions, and full control over your files.</p>
+            <p class="doc-lead">POCK turns an unused Android phone into a local-first NAS &amp; media server over Wi-Fi or Tailscale — powered by <strong>Pock Agent</strong>, <strong>Pock Drive</strong> (Drive + Docs + Audio + Movies), and <strong>Pock Gallery</strong>.</p>
             <div class="meta-bar">
-              <span><strong>Latest:</strong> Agent v0.2.24 / Client v0.2.27 / Movies v0.1.0 / Desktop v0.2.27</span>
-              <span><strong>Platform:</strong> Android + Windows + Linux + Web</span>
-              <span><strong>License:</strong> Open Source</span>
-              <span><strong>Repo:</strong> Rizirfan/pocketserver</span>
+              <span><strong>Android APKs:</strong> Pock Agent · Pock Drive (14.6 MB) · Pock Gallery (15.4 MB)</span>
+              <span><strong>Desktop &amp; Web:</strong> Windows · Linux · Browser</span>
+              <span><strong>Stack:</strong> Kotlin · React Native · Rust SQLite WAL</span>
             </div>
             <div class="cta-row">
-              <a class="btn btn-primary" href="#install">Get Started</a>
-              <a class="btn" href="#errors">Error Reference</a>
-              <a class="btn" href="https://github.com/Rizirfan/pocketserver/releases/latest" target="_blank" rel="noopener">Download App ↗</a>
-              <a class="btn" href="./desktop-app.md" target="_blank" rel="noopener">Desktop Guide ↗</a>
+              <a class="btn btn-primary" href="./getting-started.html">Get Started →</a>
+              <a class="btn" href="./apps.html">Explore Apps</a>
+              <a class="btn" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download APKs ↗</a>
             </div>
           </div>
-          <div class="no-results" id="noResults"><h3>No matching sections found</h3><p>Try searching for another keyword like <code>port</code>, <code>QR</code>, <code>password</code>, or <code>locked</code>.</p></div>
 
-          <section class="doc-section" id="install">
-            <h2>Install &amp; Quick Setup</h2>
-            <div class="callout"><div><strong>Note:</strong> No Termux installation is required. The embedded NAS server is built directly inside <strong>Pock Agent</strong>.</div></div>
-            <ol class="steps">
-              <li><span class="step-num">1</span><div class="step-body"><strong>Install Pock Agent on the server phone</strong>Install <code>pocketnode-agent-vX.Y.Z.apk</code> on your old Android phone and connect it to Wi-Fi.</div></li>
-              <li><span class="step-num">2</span><div class="step-body"><strong>Start the embedded NAS server</strong>Open Agent → tap <strong>Start</strong> → create your Owner account (username + password, min 8 chars).</div></li>
-              <li><span class="step-num">3</span><div class="step-body"><strong>Copy URL or show QR</strong>Copy your LAN URL (e.g. <code>http://192.168.1.50:8080</code>) or show the pairing QR from Agent.</div></li>
-              <li><span class="step-num">4</span><div class="step-body"><strong>Install Pock Client on your daily phone</strong>Install <code>pocketnode-client-vX.Y.Z.apk</code>, enter/scan the server URL, and sign in.</div></li>
-              <li><span class="step-num">5</span><div class="step-body"><strong>Open the Web App</strong>Visit the Agent server URL in a browser. The web UI is embedded and served by the Agent.</div></li>
-              <li><span class="step-num">6</span><div class="step-body"><strong>Or install Pock Client Desktop (Windows/Linux)</strong>Download from the <code>windows-v0.2.27</code> / <code>linux-v0.2.27</code> releases, enter the same server URL, and sign in — Files + Movies on your computer. See the <a href="./desktop-app.md" target="_blank" rel="noopener">Desktop Guide</a>.</div></li>
-            </ol>
-          </section>
+          <div class="no-results" id="noResults"><h3>No matching sections</h3><p>Try another keyword or browse the pages in the sidebar.</p></div>
 
-          <section class="doc-section" id="apps">
-            <h2>All Applications Included</h2>
+          <section class="doc-section">
+            <h2>Documentation Pages</h2>
             <div class="grid-3">
-              <div class="info-card"><h4>Pock Agent (Android)</h4><p>Server-phone admin console with embedded NAS server, user/device management, QR/URL pairing, and the embedded web app. Includes user management with username/password edit.</p></div>
-              <div class="info-card"><h4>Pock Client (Android)</h4><p>User app for browsing files, uploads/downloads, previews, sharing, profile settings, and an in-app Web App screen that opens the server web interface.</p></div>
-              <div class="info-card"><h4>Pock Web (Browser)</h4><p>Browser file manager embedded inside Agent. Supports login, file browsing, upload/download, and profile/password actions with show/hide password toggles.</p></div>
-              <div class="info-card"><h4>Pock Reel (Android)</h4><p>Standalone no-login movies app (v0.1.0): PocketNode/Movies library, Continue Watching, poster grid, resume points, VLC hand-off for MKV/AC3. Also via Jellyfin-compatible API in Agent.</p></div>
-              <div class="info-card"><h4>Pock Client Desktop (Windows/Linux)</h4><p>v0.2.27 Electron app combining Client + Movies: Files, Movies, Shared, Transfers, Profile. Separate releases: <code>windows-v0.2.27</code> and <code>linux-v0.2.27</code>. Full guide in <a href="./desktop-app.md" target="_blank" rel="noopener">desktop-app.md</a>.</p></div>
+              <a class="info-card" href="./getting-started.html">
+                <h4>Getting Started</h4>
+                <p>Two-phone setup with Pock Agent, Pock Drive, Pock Gallery, Tailscale, and optional Python backend.</p>
+                <span class="card-link">Open guide →</span>
+              </a>
+              <a class="info-card" href="./apps.html">
+                <h4>Apps &amp; Features</h4>
+                <p>Full feature overview of Pock Agent, Pock Drive (Drive + Audio + Movies), Pock Gallery, Desktop, and Web.</p>
+                <span class="card-link">View apps →</span>
+              </a>
+              <a class="info-card" href="./api.html">
+                <h4>REST &amp; WS API</h4>
+                <p>Endpoints for Auth, Folders, Files, Chunked Transfers, Shares, Movies, Quick Msg, and Admin.</p>
+                <span class="card-link">API docs →</span>
+              </a>
+              <a class="info-card" href="./recovery-security.html">
+                <h4>Recovery &amp; Security</h4>
+                <p>Local-only username/password recovery, owner factory reset, and security boundaries.</p>
+                <span class="card-link">Security &amp; reset →</span>
+              </a>
+              <a class="info-card" href="./troubleshooting.html">
+                <h4>Troubleshooting</h4>
+                <p>Fixes for LAN discovery, auth lockouts, MKV/AC3 codecs, Rust NDK builds, and release APKs.</p>
+                <span class="card-link">Troubleshoot →</span>
+              </a>
             </div>
           </section>
 
-          <section class="doc-section" id="features">
-            <h2>Complete Features</h2>
-            <div class="grid-2">
-              <div class="info-card"><h4>Embedded NAS + Pairing</h4><p>Start/stop the embedded server from Agent, create owner/users, and connect clients via URL or QR code.</p></div>
-              <div class="info-card"><h4>File Management</h4><p>Browse folders, upload/download, create folders, rename/move/delete (where permitted), and preview images/videos in-app.</p></div>
-              <div class="info-card"><h4>Password Controls</h4><p>Show/hide password toggles across Agent, Client, and Web. Admin can reset usernames/passwords; password reset clears lockout.</p></div>
-              <div class="info-card"><h4>Transfers &amp; Sharing</h4><p>Transfer queue with progress/cancel. Shared view for shared-with-me / shared-by-me items.</p></div>
-            </div>
-          </section>
-
-          <section class="doc-section" id="widgets">
-            <h2>Web App &amp; Theme</h2>
-            <div class="grid-2">
-              <div class="info-card"><h4>Embedded Web App</h4><p>The Agent serves the web UI from its embedded assets. The Client also includes an in-app Web App screen (Profile → Web App) to open the server web interface.</p></div>
-              <div class="info-card"><h4>Docs Theme Switcher</h4><p>This documentation page supports Auto/Light/Dark theme and remembers your choice locally.</p></div>
-            </div>
-          </section>
-
-          <section class="doc-section" id="errors">
-            <h2>Common Errors &amp; Troubleshooting</h2>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Error / Symptom</th><th>Cause</th><th>Recommended Fix</th></tr></thead>
-                <tbody>
-                  <tr><td><span class="badge badge-err">Locked</span> Account temporarily locked</td><td>Too many failed login attempts</td><td>Wait for lock expiry (new builds clear expired locks on next login) or reset the user's password in <strong>Agent → More → Users → Edit</strong> (clears lock immediately). Restart Agent after updating.</td></tr>
-                  <tr><td><span class="badge badge-warn">Unreachable</span> Can't connect</td><td>Wrong URL / different Wi-Fi / server offline</td><td>Use the LAN URL shown by Agent (not <code>localhost</code>). Keep both devices on same network and Agent server Online.</td></tr>
-                  <tr><td><span class="badge badge-err">401</span> Invalid credentials</td><td>Wrong username/password or wrong server</td><td>Confirm server URL and username; reset password from Agent user management.</td></tr>
-                  <tr><td><span class="badge badge-warn">Storage</span> Can't see device folders</td><td>Storage permission not granted</td><td>Grant “All files access” in Android settings, then open Agent Phone Files (Root).</td></tr>
-                  <tr><td><span class="badge badge-warn">Upload</span> Upload/download fails</td><td>Network drop, server stopped, quota/storage</td><td>Keep Agent online/charging, check Wi-Fi, retry from Transfers; verify storage/quota.</td></tr>
-                  <tr><td><span class="badge badge-ok">Tip</span> Server stops in background</td><td>Battery optimization</td><td>Disable battery optimization for Pock Agent and allow notifications/background activity.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="doc-section" id="faq">
-            <h2>Frequently Asked Questions &amp; Solutions</h2>
-            <div class="faq-list">
-              <details class="faq-item" open><summary>How do I install and set up POCK?</summary><div class="faq-answer"><p>Install Agent on the old phone, start server, create owner, then install Client on your main phone and connect using the Agent URL/QR. You can also open the server URL in a browser for the web app.</p></div></details>
-              <details class="faq-item"><summary>How do I unlock a locked account?</summary><div class="faq-answer"><p>Update to the latest Agent build and restart Agent. Expired lockouts clear on next login attempt; for immediate unlock, reset the password in <strong>Agent → More → Users → Edit</strong>.</p></div></details>
-              <details class="faq-item"><summary>Can I view an existing password?</summary><div class="faq-answer"><p>No. Passwords are stored as hashes. You can use the show/hide toggle while typing and admins can set a new password.</p></div></details>
-              <details class="faq-item"><summary>Do I need Termux?</summary><div class="faq-answer"><p>No for the default embedded NAS server mode.</p></div></details>
-            </div>
-          </section>
-
-          <section class="doc-section" id="architecture">
-            <h2>Architecture</h2>
+          <section class="doc-section">
+            <h2>Architecture Overview</h2>
             <div class="code-wrapper">
               <button class="copy-btn" type="button">Copy</button>
-              <pre><code>Server phone (old Android phone on Wi-Fi)
-  └─ Pock Agent app
-       ├─ Embedded NAS server (Kotlin + local DB)
-       │    ├─ REST API: /api/v1/*
-       │    ├─ Embedded Web UI: assets/webapp/
-       │    └─ Storage: app-managed NAS storage on device
-       └─ User/device management + pairing QR/URL
+              <pre><code>Server Phone (unused Android phone on Wi-Fi / Tailscale)
+  └─ Pock Agent (android/agent)
+       ├─ EmbeddedNasServer (:8443) + NasStore (SQLite)
+       │    ├─ REST API: /api/v1/* + /api/v1/movies + /api/v1/msg
+       │    ├─ mDNS broadcast: _pocketnode._tcp.
+       │    └─ Embedded Web UI: assets/webapp/
+       └─ Storage: PocketNode/{Images,Videos,Audio,Documents,Others,Movies}/
 
-Clients (same Wi-Fi / reachable network)
-  ├─ Pock Client (Android, native UI + in-app Web App screen)
-  ├─ Pock Reel (Android, no-login movies library)
-  ├─ Pock Client Desktop (Windows/Linux, Client + Reel)
-  └─ Pock Web    (desktop &amp; mobile browsers)</code></pre>
+Client Apps
+  ├─ Pock Drive (pocketdrive/)     — React Native + Rust · Apple-style Drive + Docs + Audio + Movies
+  ├─ Pock Gallery (pocketgallery/) — React Native + Rust · Offline-first Photos/Videos + 30-day Trash + Sync
+  ├─ Pock Desktop (desktop/)       — Windows &amp; Linux Electron app
+  └─ Pock Web (web/)               — Browser UI (/, /movies, /msg)</code></pre>
             </div>
           </section>
 
-          <section class="doc-section" id="build">
+          <section class="doc-section">
             <h2>Build from Source</h2>
             <div class="code-wrapper">
               <button class="copy-btn" type="button">Copy</button>
-              <pre><code># 1. Build Web app and embed into Agent assets
-cd web
-npm install
-npm run build
-# Copy web/dist/* into android/agent/src/main/assets/webapp/
+              <pre><code># 1. Web UI (bundled into Agent assets)
+cd web &amp;&amp; npm install &amp;&amp; npm run build
 
-# 2. Build Android Agent, Client &amp; Movies APKs (JDK 17 + Gradle 9.4.1+)
-cd ../android
-gradle :agent:assembleDebug :client:assembleDebug :movies:assembleDebug
+# 2. Pock Agent (JDK 17 + Gradle 9.4+)
+cd ../android &amp;&amp; gradle :agent:assembleDebug
 
-# 3. Build Desktop installers (Windows/Linux, Node 18+)
-cd ../desktop
-npm install
-npm run dist:win     # Pock Client Setup *.exe + portable
-npm run dist:linux   # *.AppImage + *.deb (on a Linux host)</code></pre>
-            </div>
-          </section>
+# 3. Pock Drive (ARM64 Release APK ~14.6 MB)
+cd ../pocketdrive
+npm install --legacy-peer-deps &amp;&amp; npm run typecheck &amp;&amp; npm test
+cd rust &amp;&amp; cargo test --offline &amp;&amp; cd ..
+npx expo prebuild --platform android --no-install
+cd android &amp;&amp; ./gradlew assembleRelease --no-daemon
 
-          <section class="doc-section" id="support">
-            <h2>Developer, Contact &amp; Support</h2>
-            <div class="grid-2">
-              <div class="info-card">
-                <h4>Developer</h4>
-                <p><strong>POCK</strong> is developed and maintained by <strong>Rizirfan</strong>.</p>
-                <p style="margin-top:8px;">GitHub: <a href="https://github.com/Rizirfan" target="_blank" rel="noopener">github.com/Rizirfan</a><br/>
-                Project: <a href="https://github.com/Rizirfan/pocketserver" target="_blank" rel="noopener">github.com/Rizirfan/pocketserver</a></p>
-              </div>
-              <div class="info-card">
-                <h4>Contact &amp; Support</h4>
-                <p>For bug reports, feature requests, and support:</p>
-                <p style="margin-top:8px;">
-                  • <a href="https://github.com/Rizirfan/pocketserver/issues" target="_blank" rel="noopener">Open a GitHub Issue</a><br/>
-                  • <a href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Download latest releases</a><br/>
-                  • <a href="https://github.com/Rizirfan/pocketserver/discussions" target="_blank" rel="noopener">GitHub Discussions</a> (if enabled)
-                </p>
-                <p style="margin-top:8px;" class="muted">When reporting an issue, include app version, Android version, device model, steps to reproduce, and screenshots/logs.</p>
-              </div>
+# 4. Pock Gallery (ARM64 Release APK ~15.4 MB)
+cd ../../pocketgallery
+npm install &amp;&amp; npm run typecheck &amp;&amp; npm test
+npx expo prebuild --platform android --no-install
+cd android &amp;&amp; ./gradlew assembleRelease --no-daemon</code></pre>
             </div>
           </section>
 
@@ -319,29 +150,8 @@ npm run dist:linux   # *.AppImage + *.deb (on a Linux host)</code></pre>
           </footer>
         </article>
       </main>
-      <aside class="right-toc" aria-label="On this page">
-        <div class="toc-title">On this page</div>
-        <a href="#overview" class="active">Overview</a><a href="#install">Install &amp; Setup</a><a href="#apps">Applications</a><a href="#features">All Features</a><a href="#widgets">Web &amp; Theme</a><a href="#errors">Error Reference</a><a href="#faq">FAQ &amp; Solutions</a><a href="#architecture">Architecture</a><a href="#build">Build from Source</a>
-      </aside>
     </div>
-    <script>
-      (function () {
-        const root=document.documentElement; const themeButtons=document.querySelectorAll('.theme-group button');
-        function applyTheme(mode){ root.setAttribute('data-theme',mode); try{localStorage.setItem('pn_docs_theme',mode);}catch(e){} themeButtons.forEach(b=>b.classList.toggle('active',b.dataset.mode===mode)); }
-        const savedTheme=(function(){ try{return localStorage.getItem('pn_docs_theme')||'default';}catch(e){return 'default';}})(); applyTheme(savedTheme);
-        themeButtons.forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.mode)));
-        const menuToggle=document.getElementById('menuToggle'), leftNav=document.getElementById('leftNav'), backdrop=document.getElementById('backdrop');
-        function closeNav(){ leftNav.classList.remove('open'); backdrop.classList.remove('show'); }
-        menuToggle.addEventListener('click',()=>{ leftNav.classList.toggle('open'); backdrop.classList.toggle('show'); });
-        backdrop.addEventListener('click',closeNav); leftNav.querySelectorAll('a').forEach(link=>link.addEventListener('click',closeNav));
-        document.querySelectorAll('.copy-btn').forEach(btn=>{ btn.addEventListener('click',async()=>{ const code=btn.nextElementSibling.innerText; try{await navigator.clipboard.writeText(code); btn.textContent='Copied!'; setTimeout(()=>{btn.textContent='Copy';},1600);}catch(err){btn.textContent='Failed'; setTimeout(()=>{btn.textContent='Copy';},1600);} }); });
-        const searchInput=document.getElementById('docSearch'), searchClear=document.getElementById('searchClear'), sections=Array.from(document.querySelectorAll('.doc-section')), noResults=document.getElementById('noResults');
-        function filterDocs(){ const q=searchInput.value.trim().toLowerCase(); searchClear.style.display=q?'grid':'none'; let visibleCount=0; sections.forEach(sec=>{ const match=!q||sec.innerText.toLowerCase().includes(q); sec.classList.toggle('hidden-by-search',!match); if(match) visibleCount++; }); noResults.style.display=visibleCount===0?'block':'none'; }
-        searchInput.addEventListener('input',filterDocs); searchClear.addEventListener('click',()=>{ searchInput.value=''; filterDocs(); searchInput.focus(); });
-        const spyTargets=Array.from(document.querySelectorAll('#overview, .doc-section')); const navLinks=Array.from(document.querySelectorAll('.left-nav a[href^="#"], .right-toc a[href^="#"]'));
-        const observer=new IntersectionObserver(entries=>{ entries.forEach(entry=>{ if(entry.isIntersecting){ const id='#'+entry.target.id; navLinks.forEach(link=>{ link.classList.toggle('active', link.getAttribute('href')===id); }); } }); }, {rootMargin:'-80px 0px -70% 0px', threshold:0});
-        spyTargets.forEach(t=>observer.observe(t));
-      })();
-    </script>
+
+    <script src="./docs.js"></script>
   </body>
 </html>

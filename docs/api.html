@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>REST &amp; WS API — POCK Docs</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
+        <img class="doc-logo" src="./logo.svg" alt="POCK logo" />
+        <div class="doc-title-group">
+          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v1.0.0</span></div>
+          <span class="doc-subtitle">REST &amp; WebSocket API</span>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="docSearch" placeholder="Filter endpoints..." aria-label="Filter endpoints" />
+        <button class="search-clear" id="searchClear" aria-label="Clear search">✕</button>
+      </div>
+      <div class="topbar-right">
+        <div class="theme-group" role="group" aria-label="Theme switcher">
+          <button type="button" data-mode="default" class="active">Auto</button>
+          <button type="button" data-mode="light">Light</button>
+          <button type="button" data-mode="dark">Dark</button>
+        </div>
+        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Releases ↗</a>
+      </div>
+    </header>
+
+    <div class="backdrop" id="backdrop"></div>
+    <div class="workspace">
+      <nav class="left-nav" id="leftNav" aria-label="Documentation Navigation">
+        <div class="nav-section-label">Documentation</div>
+        <a href="./index.html">Overview</a>
+        <a href="./getting-started.html">Getting Started</a>
+        <a href="./apps.html">Apps &amp; Features</a>
+        <a href="./api.html" class="active">REST &amp; WS API</a>
+        <a href="./recovery-security.html">Recovery &amp; Security</a>
+        <a href="./troubleshooting.html">Troubleshooting</a>
+      </nav>
+
+      <main class="doc-main">
+        <article class="paper-sheet">
+          <div class="breadcrumb"><a href="./index.html">Docs</a><span>›</span><span>REST &amp; WS API</span></div>
+          <div class="doc-hero">
+            <h1>REST &amp; WebSocket API</h1>
+            <p class="doc-lead">Base URL: <code>http://&lt;lan-or-tailscale-ip&gt;:8443/api/v1</code> — shared identically by Pock Agent's embedded server and the Python backend.</p>
+          </div>
+
+          <div class="no-results" id="noResults"><h3>No matching endpoints</h3></div>
+
+          <section class="doc-section">
+            <h2>Authentication &amp; Sessions</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr></thead>
+                <tbody>
+                  <tr><td><code>GET</code></td><td><code>/auth/setup-status</code></td><td>Public</td><td>Check whether owner bootstrap is required</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/auth/bootstrap</code></td><td>Public (first run)</td><td>Create initial owner account</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/auth/login</code></td><td>Public</td><td>Authenticate with username/password</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/auth/refresh</code></td><td>Public</td><td>Rotate refresh token (reuse revokes session family)</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/auth/logout</code></td><td>Bearer</td><td>Revoke current session</td></tr>
+                  <tr><td><code>GET</code></td><td><code>/auth/me</code></td><td>Bearer</td><td>Current user summary and quota</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/auth/password</code></td><td>Bearer</td><td>Change password and revoke other sessions</td></tr>
+                  <tr><td><code>GET / DELETE</code></td><td><code>/auth/sessions</code></td><td>Bearer</td><td>List or revoke sessions (<code>/auth/sessions/{id}</code>)</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/auth/qr-pairing</code> · <code>/auth/qr-exchange</code></td><td>Bearer / Public</td><td>Generate or exchange 120s single-use QR pairing token</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="doc-section">
+            <h2>Folders, Files, Transfers &amp; Sharing</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr></thead>
+                <tbody>
+                  <tr><td><code>GET / POST</code></td><td><code>/folders</code></td><td>Bearer</td><td>Browse folder contents or create folder</td></tr>
+                  <tr><td><code>PATCH / DELETE</code></td><td><code>/folders/{id}</code></td><td>Bearer</td><td>Rename, move, or trash folder</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/files/upload</code></td><td>Bearer</td><td>Streaming multipart upload</td></tr>
+                  <tr><td><code>GET</code></td><td><code>/files/search?q=</code> · <code>/starred</code> · <code>/trash</code></td><td>Bearer</td><td>Search files or fetch Starred / Trash</td></tr>
+                  <tr><td><code>GET</code></td><td><code>/files/{id}/download</code></td><td>Bearer</td><td>Stream download with HTTP <code>Range</code> (206) support</td></tr>
+                  <tr><td><code>PATCH / DELETE</code></td><td><code>/files/{id}</code></td><td>Bearer</td><td>Rename, move, star, trash, or permanent delete</td></tr>
+                  <tr><td><code>POST</code></td><td><code>/files/{id}/copy</code> · <code>/restore</code></td><td>Bearer</td><td>Duplicate file or restore from Trash</td></tr>
+                  <tr><td><code>POST / PUT</code></td><td><code>/transfers/upload/init</code> · <code>/{id}/chunk</code> · <code>/complete</code></td><td>Bearer</td><td>Resumable chunked upload with SHA-256 verification</td></tr>
+                  <tr><td><code>GET / POST / DELETE</code></td><td><code>/shares/with-me</code> · <code>/by-me</code> · <code>/shares</code></td><td>Bearer</td><td>List, create, or revoke file/folder shares</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="doc-section">
+            <h2>Movies, Quick Msg &amp; Admin</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr></thead>
+                <tbody>
+                  <tr><td><code>GET</code></td><td><code>/movies</code> · <code>/movies/stream?name=</code> · <code>/movies/thumb?name=</code></td><td>LAN / Loopback</td><td>List movies, Range stream, and thumbnail JPEGs</td></tr>
+                  <tr><td><code>GET / POST / DELETE</code></td><td><code>/msg</code></td><td>LAN / Loopback</td><td>Shared LAN clipboard entries</td></tr>
+                  <tr><td><code>GET</code></td><td><code>/health</code></td><td>Public</td><td>Database &amp; storage health status</td></tr>
+                  <tr><td><code>GET</code></td><td><code>/admin/monitor</code> · <code>/storage</code> · <code>/audit-logs</code> · <code>/logs</code></td><td>Owner / Admin</td><td>Telemetry, volumes, audit trail, and logs</td></tr>
+                  <tr><td><code>POST / GET</code></td><td><code>/admin/backups</code></td><td>Owner / Admin</td><td>Create or download <code>.zip</code> backups</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer class="doc-footer">
+            <a href="./apps.html">← Apps &amp; Features</a>
+            <a href="./recovery-security.html">Next: Recovery &amp; Security →</a>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="./docs.js"></script>
+  </body>
+</html>

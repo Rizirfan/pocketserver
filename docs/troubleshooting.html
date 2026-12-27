@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Troubleshooting — POCK Docs</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" id="menuToggle" aria-label="Toggle navigation">☰</button>
+        <img class="doc-logo" src="./logo.svg" alt="POCK logo" />
+        <div class="doc-title-group">
+          <div class="doc-title-row"><span class="doc-title">POCK Docs</span><span class="version-chip">v1.0.0</span></div>
+          <span class="doc-subtitle">Troubleshooting</span>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="docSearch" placeholder="Filter issues..." aria-label="Filter issues" />
+        <button class="search-clear" id="searchClear" aria-label="Clear search">✕</button>
+      </div>
+      <div class="topbar-right">
+        <div class="theme-group" role="group" aria-label="Theme switcher">
+          <button type="button" data-mode="default" class="active">Auto</button>
+          <button type="button" data-mode="light">Light</button>
+          <button type="button" data-mode="dark">Dark</button>
+        </div>
+        <a class="btn-header" href="https://github.com/Rizirfan/pocketserver/releases" target="_blank" rel="noopener">Releases ↗</a>
+      </div>
+    </header>
+
+    <div class="backdrop" id="backdrop"></div>
+    <div class="workspace">
+      <nav class="left-nav" id="leftNav" aria-label="Documentation Navigation">
+        <div class="nav-section-label">Documentation</div>
+        <a href="./index.html">Overview</a>
+        <a href="./getting-started.html">Getting Started</a>
+        <a href="./apps.html">Apps &amp; Features</a>
+        <a href="./api.html">REST &amp; WS API</a>
+        <a href="./recovery-security.html">Recovery &amp; Security</a>
+        <a href="./troubleshooting.html" class="active">Troubleshooting</a>
+      </nav>
+
+      <main class="doc-main">
+        <article class="paper-sheet">
+          <div class="breadcrumb"><a href="./index.html">Docs</a><span>›</span><span>Troubleshooting</span></div>
+          <div class="doc-hero">
+            <h1>Troubleshooting &amp; Build Fixes</h1>
+            <p class="doc-lead">Common fixes across Pock Agent, Pock Drive, Pock Gallery, Pock Desktop, and source builds.</p>
+          </div>
+
+          <div class="no-results" id="noResults"><h3>No matching items</h3></div>
+
+          <section class="doc-section">
+            <h2>Network &amp; Connection</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Symptom</th><th>Likely Cause</th><th>Fix</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="badge badge-err">Offline</span> NAS server won't start</td><td>Port <code>8443</code> already in use</td><td>Change port in <strong>Agent → Server → Runtime Policy</strong> and tap <strong>Start NAS</strong>.</td></tr>
+                  <tr><td><span class="badge badge-warn">Unreachable</span> Can't connect from phone</td><td>Using <code>127.0.0.1</code> or guest Wi-Fi AP isolation</td><td>Use the LAN IP in <strong>Agent → Network</strong> or tap <strong>Find on Wi-Fi</strong> in Pock Drive; disable router AP isolation.</td></tr>
+                  <tr><td><span class="badge badge-ok">Sleep</span> Server stops in background</td><td>OEM battery saver</td><td>Exempt <strong>Pock Agent</strong> from battery optimization and enable <strong>Start on device boot</strong>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="doc-section">
+            <h2>Auth, Media &amp; Storage</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Symptom</th><th>Likely Cause</th><th>Fix</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="badge badge-err">Locked</span> Account locked</td><td>Too many failed logins</td><td>Reset password in <strong>Agent → More → Users</strong> or via local recovery on the server phone.</td></tr>
+                  <tr><td><span class="badge badge-warn">Codec</span> MKV / AC3 plays silently</td><td>Hardware decoder lacks AC3/DTS</td><td>Tap <strong>VLC</strong> in Pock Drive's cinema player (or <strong>Open in VLC</strong> on Desktop).</td></tr>
+                  <tr><td><span class="badge badge-warn">Quota</span> Quota exceeded</td><td>User storage limit reached</td><td>Delete unneeded files / empty Trash, or increase quota in <strong>Agent → More → Users</strong>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="doc-section">
+            <h2>Build &amp; Release APK Notes</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Issue</th><th>Fix</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Expo APK crashes on startup (missing JS bundle)</strong></td><td>Built with <code>assembleDebug</code> instead of <code>assembleRelease</code>. Always run <code>npx expo prebuild --platform android --no-install</code> and <code>./gradlew assembleRelease --no-daemon</code>.</td></tr>
+                  <tr><td><strong>Gradle <code>JAVA_HOME</code> mismatch</strong></td><td>Use <strong>JDK 17</strong> (e.g. Eclipse Adoptium <code>jdk-17</code>) with Gradle 9.4+.</td></tr>
+                  <tr><td><strong>Rust Android linker error on Windows</strong></td><td>Set <code>CC_aarch64_linux_android</code>, <code>AR_aarch64_linux_android</code>, and <code>CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER</code> to NDK <code>27.1.12297006</code> clang/ar.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer class="doc-footer">
+            <a href="./recovery-security.html">← Recovery &amp; Security</a>
+            <a href="./index.html">Back to Overview</a>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="./docs.js"></script>
+  </body>
+</html>

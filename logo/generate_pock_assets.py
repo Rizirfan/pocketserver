@@ -2,7 +2,8 @@
 outer ring r=32 stroke=14, gradient #2563EB -> #0A1A44, white mark).
 
 Outputs:
-  logo/pock-{agent,client,gallery,movie}.svg          gradient tile + white mark
+  logo/pock-{agent,client,gallery,movie,drive}.svg    gradient tile + white mark
+  logo/drive/*.png                                     Drive raster icon set
   docs/logo.svg                                        agent tile (docs header)
   web/public/favicon.svg                               client tile
   android/<app>/.../ic_launcher_foreground.xml         adaptive foreground (white mark)
@@ -22,6 +23,9 @@ BLUE = "#2563EB"
 DEEP = "#0A1A44"
 WHITE = "#FFFFFF"
 BLACK = "#000000"
+# Drive tile ring: frosted light-silver gradient (reference artwork).
+SILVER_HI = "#FFFFFF"
+SILVER_LO = "#C9D4E6"
 
 # ---------------------------------------------------------------- SVG glyphs
 RING = '<circle cx="50" cy="50" r="32" fill="none" stroke="{c}" stroke-width="14"/>'
@@ -35,21 +39,48 @@ GLYPHS = {
     ),
     "gallery": '<circle cx="50" cy="50" r="14" fill="none" stroke="{c}" stroke-width="3" stroke-dasharray="10 4"/>',
     "movie": '<path d="M44 38 L64 50 L44 62 Z" fill="{c}" stroke="{c}" stroke-width="3" stroke-linejoin="round"/>',
+    # Drive: open inbox tray (outer) with recessed cavity/notch + status dot
+    # knocked out via even-odd fill, so the tile gradient shows through.
+    "drive": (
+        '<path fill-rule="evenodd" fill="{c}" d="'
+        'M38 44H62Q64.5 44 65 46.5L66.8 53Q67 62 61 62.5H39Q33 62 33.2 53L35 46.5Q35.5 44 38 44Z '
+        'M38.8 46.3H61.2Q62.8 46.3 63.2 48L64 52.5H57.5Q56 55.8 50 55.8Q44 55.8 42.5 52.5H36L36.8 48Q37.2 46.3 38.8 46.3Z '
+        'M62.1 58.8a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0Z"/>'
+    ),
 }
+
+# Drive tray geometry in guide coords (shared by SVG, VectorDrawable and PIL).
+DRIVE_TRAY_OUTER = [(38, 44), (62, 44), (65, 46.5), (66.8, 53), (61, 62.5), (39, 62.5), (33.2, 53), (35, 46.5)]
+DRIVE_TRAY_SLOT = [(38.8, 46.3), (61.2, 46.3), (63.2, 48), (64, 52.5), (57.5, 52.5), (54, 55.5),
+                   (46, 55.5), (42.5, 52.5), (36, 52.5), (36.8, 48)]
+DRIVE_DOT = (60.5, 58.8, 1.6)  # cx, cy, r
 
 
 def tile_svg(variant: str) -> str:
     glyph = GLYPHS[variant].format(c=WHITE)
+    # Drive reference: frosted silver ring + subtle bevel on the tile edge.
+    silver_defs = ""
+    ring_stroke = WHITE
+    bevel = ""
+    if variant == "drive":
+        ring_stroke = "url(#silver)"
+        bevel = ' stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"'
+        silver_defs = f'''
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="{SILVER_HI}"/>
+      <stop offset="55%" stop-color="#E8EEF7"/>
+      <stop offset="100%" stop-color="{SILVER_LO}"/>
+    </linearGradient>'''
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="POCK {variant}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="{BLUE}"/>
       <stop offset="100%" stop-color="{DEEP}"/>
-    </linearGradient>
+    </linearGradient>{silver_defs}
   </defs>
-  <rect width="100" height="100" rx="22" fill="url(#g)"/>
+  <rect width="100" height="100" rx="22" fill="url(#g)"{bevel}/>
   <g transform="translate(14 14) scale(0.72)">
-    {RING.format(c=WHITE)}
+    {RING.format(c=ring_stroke)}
     {glyph}
   </g>
 </svg>
@@ -112,6 +143,21 @@ def glyph_vector(variant: str, color: str) -> str:
         return (f'<path android:strokeColor="{color}" android:strokeWidth="2.9" '
                 f'android:strokeLineCap="round" android:fillColor="#00000000" '
                 f'android:pathData="{" ".join(segs)}"/>')
+    if variant == "drive":
+        # Inbox tray: outer + slot + dot in one even-odd path (slot/dot are holes).
+        def P(x, y):
+            return f"{f(t(x))},{f(t(y))}"
+        d = (
+            f"M{P(38,44)} H{P(62,44).split(',')[0]} Q{P(64.5,44)} {P(65,46.5)} L{P(66.8,53)} "
+            f"Q{P(67,62)} {P(61,62.5)} H{P(39,62.5).split(',')[0]} Q{P(33,62)} {P(33.2,53)} "
+            f"L{P(35,46.5)} Q{P(35.5,44)} {P(38,44)} Z "
+            f"M{P(38.8,46.3)} H{P(61.2,46.3).split(',')[0]} Q{P(62.8,46.3)} {P(63.2,48)} L{P(64,52.5)} "
+            f"H{P(57.5,52.5).split(',')[0]} Q{P(56,55.8)} {P(50,55.8)} Q{P(44,55.8)} {P(42.5,52.5)} "
+            f"H{P(36,52.5).split(',')[0]} L{P(36.8,48)} Q{P(37.2,46.3)} {P(38.8,46.3)} Z "
+            f"{circle_path(t(60.5), t(58.8), 1.6 * 0.95)}"
+        )
+        return (f'<path android:fillColor="{color}" android:fillType="evenOdd" '
+                f'android:pathData="{d}"/>')
     # movie
     d = f"M{f(t(44))},{f(t(38))} L{f(t(64))},{f(t(50))} L{f(t(44))},{f(t(62))} Z"
     return (f'<path android:fillColor="{color}" android:strokeColor="{color}" '
@@ -187,7 +233,7 @@ def _gradient(size):
     return img.resize((size, size), Image.BILINEAR).convert("RGBA")
 
 
-def draw_mark(draw, variant, size, color, box=None):
+def draw_mark(draw, variant, size, color, box=None, img=None):
     """Draw the O mark. box = (cx, cy, mark_size) in px; default centered 72%."""
     from PIL import ImageDraw  # noqa: F401  (draw passed in)
     cx, cy, ms = box or (size / 2, size / 2, size * 0.72)
@@ -198,7 +244,10 @@ def draw_mark(draw, variant, size, color, box=None):
 
     ink = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
     r = 32 * u
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=max(1, round(14 * u)))
+    # Drive (with canvas) draws its ring as a centered band in the mask below,
+    # matching SVG; the generic PIL stroke grows inward from r=32 only.
+    if variant != "drive" or img is None:
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=max(1, round(14 * u)))
     if variant == "agent":
         pts = []
         pts += _bezier(P(50, 34), P(50, 44), P(56, 50), P(66, 50))
@@ -221,6 +270,25 @@ def draw_mark(draw, variant, size, color, box=None):
             start = -90 + i * 60 + 10
             draw.arc([cx - r2, cy - r2, cx + r2, cy + r2], start=start, end=start + 40,
                      fill=ink, width=w)
+    elif variant == "drive":
+        # Tray with knocked-out slot + dot: build a mask, then paste the ink.
+        from PIL import Image, ImageDraw as _ImageDraw
+        outer = [P(x, y) for x, y in DRIVE_TRAY_OUTER]
+        if img is None:
+            draw.polygon(outer, fill=ink)
+        else:
+            mask = Image.new("L", img.size, 0)
+            md = _ImageDraw.Draw(mask)
+            ro, ri = 39 * u, 25 * u  # centered ring band (r32 stroke14), as in SVG
+            md.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=255)
+            md.ellipse([cx - ri, cy - ri, cx + ri, cy + ri], fill=0)
+            md.polygon(outer, fill=255)
+            md.polygon([P(x, y) for x, y in DRIVE_TRAY_SLOT], fill=0)
+            dx, dy, dr = DRIVE_DOT
+            x, y = P(dx, dy)
+            rr = dr * u
+            md.ellipse([x - rr, y - rr, x + rr, y + rr], fill=0)
+            img.paste(Image.new("RGBA", img.size, ink), (0, 0), mask)
     elif variant == "movie":
         draw.polygon([P(44, 38), P(64, 50), P(44, 62)], fill=ink)
 
@@ -233,7 +301,7 @@ def tile_png(variant, size, rounded=False):
         mask = Image.new("L", (S, S), 0)
         ImageDraw.Draw(mask).rounded_rectangle([0, 0, S, S], radius=S * 0.22, fill=255)
         img.putalpha(mask)
-    draw_mark(ImageDraw.Draw(img), variant, S, WHITE)
+    draw_mark(ImageDraw.Draw(img), variant, S, WHITE, img=img)
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -241,7 +309,7 @@ def fg_png(variant, size, color=WHITE):
     from PIL import Image, ImageDraw
     S = size * 4
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    draw_mark(ImageDraw.Draw(img), variant, S, color)
+    draw_mark(ImageDraw.Draw(img), variant, S, color, img=img)
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -283,6 +351,27 @@ def main():
     icon = tile_png("client", 1024, rounded=True)
     icon.save(desk / "icon.png")
     icon.save(desk / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+    # Pock Drive Expo assets (same recipe as Gallery above, drive variant)
+    pd = ROOT / "pocketdrive/assets"
+    if pd.exists():
+        tile_png("drive", 1024).save(pd / "icon.png")
+        fg_png("drive", 1024).save(pd / "android-icon-foreground.png")
+        _gradient(1024).convert("RGBA").save(pd / "android-icon-background.png")
+        fg_png("drive", 1024, BLACK).save(pd / "android-icon-monochrome.png")
+        splash = Image.new("RGBA", (4096, 4096), (0, 0, 0, 0))
+        tile = tile_png("drive", 1024, rounded=True).resize((2560, 2560), Image.LANCZOS)
+        splash.alpha_composite(tile, ((4096 - 2560) // 2, (4096 - 2560) // 2))
+        splash.resize((1024, 1024), Image.LANCZOS).save(pd / "splash-icon.png")
+        tile_png("drive", 512, rounded=True).save(pd / "favicon.png")
+
+    # Drive raster icon set (reference: logo/e85b6f4c-4db8-42b3-aa1d-acfeaec6d4e2.webp)
+    drive_dir = ROOT / "logo" / "drive"
+    drive_dir.mkdir(parents=True, exist_ok=True)
+    tile_png("drive", 1024, rounded=True).save(drive_dir / "icon-1024.png")
+    tile_png("drive", 512, rounded=True).save(drive_dir / "icon-512.png")
+    tile_png("drive", 180).save(drive_dir / "apple-touch-icon.png")
+    fg_png("drive", 1024).save(drive_dir / "android-icon-foreground.png")
     print("POCK assets generated.")
 
 

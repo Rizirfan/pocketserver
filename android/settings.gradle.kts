@@ -23,5 +23,3 @@ rootProject.name = "PocketNode"
 include(":core-ui")
 include(":core-network")
 include(":agent")
-include(":client")
-include(":movies")

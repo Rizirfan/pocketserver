@@ -292,10 +292,9 @@ export function mapV1DriveFilesToRemoteItems(
       urlMode === 'folders-download'
         ? `${base}/api/v1/files/${encodedId}/download?inline=true`
         : `${base}/api/v1/files/${encodedId}/download`;
-    const downloadUrl =
-      urlMode === 'folders-download'
-        ? `${base}/api/v1/files/${encodedId}/download?inline=false`
-        : `${base}/api/v1/files/${encodedId}/download`;
+    // Always the full-size original (`inline=false`); `inline=true` and
+    // `/preview` above are display-only resized copies.
+    const downloadUrl = `${base}/api/v1/files/${encodedId}/download?inline=false`;
 
     out.push({
       id,

@@ -100,7 +100,7 @@ test('PocketNode URL builders construct v1 API routes safely', () => {
   ]);
   assert.equal(mapped.length, 1);
   assert.equal(mapped[0].thumbUrl, 'http://192.168.0.2:8443/api/v1/files/file_1/preview');
-  assert.equal(mapped[0].downloadUrl, 'http://192.168.0.2:8443/api/v1/files/file_1/download');
+  assert.equal(mapped[0].downloadUrl, 'http://192.168.0.2:8443/api/v1/files/file_1/download?inline=false');
   assert.equal(mapped[0].mediaType, 'photo');
   assert.equal(mapped[0].isFavorite, true);
 
