@@ -51,7 +51,7 @@ PocketNode Desktop combines the Android **Client** and **Movies** apps for your 
 | Client (Android) | **0.2.27** (versionCode 32) | Video buffering/retry improvements |
 | Agent (Android) | **0.2.24** (versionCode 29) | Jellyfin-compatible Movies API; manual-stop reconnect fix |
 | Movies (Android) | **0.1.0** (versionCode 1) | First release of the standalone Movies app |
-| **PocketGallery (Android — `pocketgallery` branch)** | **1.0.0** ([`pocketgallery-v1.0.0`](https://github.com/Rizirfan/pocketserver/releases/tag/pocketgallery-v1.0.0)) | Apple Photos–inspired offline-first gallery + PocketNode LAN/HTTPS sync (`16.50 MB` ARM64 APK) |
+| **PocketGallery (Android — `pocketgallery` branch)** | **1.0.0** ([`pocketgallery-v1.0.0`](https://github.com/Rizirfan/pocketserver/releases/tag/pocketgallery-v1.0.0)) | Apple Photos–inspired offline-first gallery + PocketNode LAN/HTTPS sync (`16.51 MB` ARM64 APK) |
 | Desktop (Windows/Linux) | **0.2.27** | First desktop release — Client + Movies in one app |
 | Web | **0.2.0** | Movies tab added |
 | Backend (Python/FastAPI) | 0.1.3 | Unchanged in this release |

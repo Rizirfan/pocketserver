@@ -47,3 +47,7 @@ yarn-error.*
 # Android build outputs
 *.apk
 *.aab
+**/build/
+
+# Local tooling state
+.claude/

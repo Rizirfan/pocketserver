@@ -9,7 +9,7 @@ All automated checks below were executed after the latest code updates:
 | **TypeScript strict check** | `npm run typecheck` (`tsc --noEmit`) | **Passed (`0` errors)** | All Expo Router screens, components, stores, services, and Kotlin bridge types |
 | **Node unit tests** | `npm test` (`node --experimental-strip-types --test tests/pocketgallery.test.mjs`) | **Passed (`6/6`)** | Formatters (`formatBytes`, `formatDuration`, `formatGroupHeader`), QR/JSON pairing parser, Tailscale detection, endpoint URL normalization, Drive file classification (`classifyDriveFileMediaType`), `/api/v1/folders` & `/api/v1/files` mappers, `extractAuthProfile`, theme & `48dp` tokens |
 | **Rust core unit & integration tests** | `cargo test` (`gallery/rust`) | **Passed (`5/5`)** | SQLite WAL schema, incremental upsert & reconciliation, search/sort/favorites, custom albums, 30-day trash auto-expiration (`trash_expires_automatically_after_thirty_days`), bounded LRU & thumbnail disk eviction, endpoint/fingerprint normalization |
-| **Android Release APK Build** | `.\gradlew.bat assembleRelease --no-daemon` | **Passed (`BUILD SUCCESSFUL`)** | `android/app/build/outputs/apk/release/app-release.apk` — **`17,305,706` bytes (`16.50 MB`)**, `arm64-v8a`, R8 + resource shrinking enabled |
+| **Android Release APK Build** | `.\gradlew.bat assembleRelease --no-daemon` | **Passed (`BUILD SUCCESSFUL`)** | `android/app/build/outputs/apk/release/app-release.apk` — **`17,309,778` bytes (`16.51 MB`)**, `arm64-v8a`, R8 + resource shrinking enabled |
 
 ---
 

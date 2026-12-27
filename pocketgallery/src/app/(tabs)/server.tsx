@@ -16,7 +16,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CategoryTabs, type CategoryFilter } from '@/components/CategoryTabs';
@@ -65,6 +66,7 @@ import {
   type UploadableMediaInput,
 } from '@/services/pocketnode';
 import { useGallery } from '@/store/galleryStore';
+import { useServerQuickActions } from '@/store/serverQuickActions';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { MIN_TOUCH_TARGET } from '@/theme/tokens';
 import type { ServerConnectionState } from '@/types/media';
@@ -73,6 +75,7 @@ import { formatBytes, formatDuration } from '@/utils/format';
 export default function ServerScreen() {
   const { theme } = useAppTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { mediaItems: localMediaItems, getThumbnailUri } = useGallery();
 
   const [config, setConfig] = useState<PairedServerConfig | null>(null);
@@ -89,6 +92,14 @@ export default function ServerScreen() {
   const [remoteStorage, setRemoteStorage] = useState<RemoteStorageSummary | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { open: fabOpen, setOpen: setFabOpen } = useServerQuickActions();
+
+  // Close the quick-actions menu whenever the user leaves the Server tab.
+  useFocusEffect(
+    useCallback(() => {
+      return () => setFabOpen(false);
+    }, [setFabOpen])
+  );
 
   const syncInFlightRef = useRef(false);
   const hasSyncedOnceRef = useRef(false);
@@ -397,6 +408,7 @@ export default function ServerScreen() {
             await clearPairedServer();
             hasSyncedOnceRef.current = false;
             setDropdownOpen(false);
+            setFabOpen(false);
             setLastSyncedAt(null);
             setConfig(null);
             setToken(null);
@@ -423,6 +435,56 @@ export default function ServerScreen() {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setDropdownOpen((prev) => !prev);
   };
+
+  const closeFab = () => setFabOpen(false);
+
+  const renderFabAction = (
+    label: string,
+    icon: React.ReactNode,
+    onPress: () => void,
+    disabled = false
+  ) => (
+    <View key={label} style={styles.fabActionRow}>
+      <View
+        style={[
+          styles.fabActionLabel,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            theme.typography.caption,
+            styles.crispText,
+            { color: theme.colors.textPrimary },
+          ]}
+        >
+          {label}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => {
+          closeFab();
+          onPress();
+        }}
+        style={({ pressed }) => [
+          styles.fabActionButton,
+          {
+            backgroundColor: theme.colors.accent,
+            opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        {icon}
+      </Pressable>
+    </View>
+  );
 
   const isSyncing = status === 'connecting' || status === 'reconnecting';
   const isEffectiveConnected =
@@ -1059,6 +1121,65 @@ export default function ServerScreen() {
         ) : null}
       </ScrollView>
 
+      {/* Quick-actions menu for the '+' nav button — rendered only on this Server screen. */}
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.fabHost,
+          { bottom: Math.max(insets.bottom, 12) + 72 },
+        ]}
+      >
+        {fabOpen ? (
+          <View style={styles.fabMenu}>
+            {config ? (
+              <>
+                {renderFabAction(
+                  'Sync Now',
+                  <RefreshIcon color="#FFFFFF" size={20} />,
+                  () => {
+                    connectAndSync(config, token, false).catch(() => {});
+                  },
+                  isSyncing
+                )}
+                {renderFabAction(
+                  'Upload from PocketGallery',
+                  <LibraryIcon color="#FFFFFF" size={20} />,
+                  () => {
+                    setPickedIds(new Set());
+                    setPickerFilter('all');
+                    setGalleryPickerOpen(true);
+                  },
+                  Boolean(uploadProgressText)
+                )}
+                {renderFabAction(
+                  'Upload from Device Gallery',
+                  <UploadIcon color="#FFFFFF" size={20} />,
+                  () => {
+                    handleUploadFromDeviceGallery().catch(() => {});
+                  },
+                  Boolean(uploadProgressText)
+                )}
+              </>
+            ) : (
+              <>
+                {renderFabAction(
+                  'Connect LAN / HTTPS',
+                  <LockIcon color="#FFFFFF" size={20} />,
+                  () => setManualModalOpen(true)
+                )}
+                {renderFabAction(
+                  'Pair via QR Code',
+                  <QrCodeIcon color="#FFFFFF" size={20} />,
+                  () => {
+                    openQrPairing().catch(() => {});
+                  }
+                )}
+              </>
+            )}
+          </View>
+        ) : null}
+      </View>
+
       <Modal
         visible={manualModalOpen}
         transparent
@@ -1612,6 +1733,46 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 9,
     fontWeight: '700',
+  },
+  fabHost: {
+    position: 'absolute',
+    right: 16,
+    alignItems: 'flex-end',
+    zIndex: 20,
+    elevation: 20,
+  },
+  fabMenu: {
+    alignItems: 'flex-end',
+    gap: 10,
+    marginBottom: 12,
+  },
+  fabActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  fabActionLabel: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 6,
+  },
+  fabActionButton: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
   },
   modalBackdrop: {
     flex: 1,
