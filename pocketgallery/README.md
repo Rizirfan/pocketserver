@@ -54,6 +54,7 @@
 - **Dual Upload Workflows**: Upload directly **From PocketGallery** (in-app multi-select modal with All / Photos / Videos tabs) or **From Device Gallery** (Android system `ACTION_OPEN_DOCUMENT` multi-picker for photos and videos) with chunked transfers and SHA-256 verification.
 
 ### 5. Apple Photos–Inspired Android UI
+- **Branded Opening & Loading Experience**: Animated launch screen (`LaunchSplashOverlay`) featuring the PocketGallery prism/aperture logo badge, wordmark, smooth progress indicator, and branded Library loading state that fades seamlessly into your photos.
 - **Floating Icon-Only Pill Navigation**: Animated spring pill tab bar (`Library`, `Albums`, `Storage`, `Server`) with crisp active highlights and Android predictive back navigation.
 - **Themes**: Light (`#F5F5F7`), Dark (`#171719`), and System Default themes with accessible >=48dp touch targets.
 - **Full-Screen Viewers**: Native hardware pinch-to-zoom (`PocketGalleryZoomImageView`), double-tap zoom, swipe navigation, EXIF metadata inspector, and native Android Media3 playback (`PocketGalleryVideoView`).

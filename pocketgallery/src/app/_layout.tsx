@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeProvider';
 import { GalleryProvider } from '@/store/galleryStore';
 import { AppAlertHost } from '@/components/AppAlert';
+import { LaunchSplashOverlay } from '@/components/LaunchSplashOverlay';
 
 function RootNavigator() {
   const { theme } = useAppTheme();
@@ -81,6 +82,7 @@ function RootNavigator() {
           }}
         />
       </Stack>
+      <LaunchSplashOverlay />
       <AppAlertHost />
     </>
   );
