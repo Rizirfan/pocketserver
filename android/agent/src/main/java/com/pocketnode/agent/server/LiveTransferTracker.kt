@@ -1,11 +1,10 @@
 package com.pocketnode.agent.server
 
+import com.pocketnode.agent.rust.NativeAgentBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONArray
+import org.json.JSONObject
 
 enum class TransferDirection { UPLOAD, DOWNLOAD }
 
@@ -45,135 +44,66 @@ data class LiveTransferSnapshot(
         get() = active + recent
 }
 
-/**
- * Thread-safe live transfer tracker for the embedded NAS server.
- *
- * Publishes real-time upload and download activity (progress, speed, user,
- * client IP, and recent history) so the Agent Dashboard can display a live
- * transfer monitor on the same screen.
- */
 object LiveTransferTracker {
-    private const val MAX_RECENT = 25
-
-    private val activeMap = ConcurrentHashMap<String, LiveTransferEntry>()
-    private val recentList = CopyOnWriteArrayList<LiveTransferEntry>()
-    private val totalUploaded = AtomicLong(0L)
-    private val totalDownloaded = AtomicLong(0L)
-    private val completedUploadsCount = AtomicLong(0L)
-    private val completedDownloadsCount = AtomicLong(0L)
-    private val lastEmitMs = AtomicLong(0L)
-
     private val _snapshot = MutableStateFlow(LiveTransferSnapshot())
     val snapshot: StateFlow<LiveTransferSnapshot> = _snapshot
 
-    fun start(
-        fileName: String,
-        direction: TransferDirection,
-        totalBytes: Long,
-        username: String = "user",
-        clientIp: String = "",
-        id: String = UUID.randomUUID().toString(),
-    ): String {
-        val now = System.currentTimeMillis()
-        activeMap[id] = LiveTransferEntry(
-            id = id,
-            fileName = fileName,
-            direction = direction,
-            username = username.ifBlank { "user" },
-            clientIp = clientIp,
-            bytesTransferred = 0L,
-            totalBytes = totalBytes.coerceAtLeast(0L),
-            speedBytesPerSec = 0L,
-            status = LiveTransferStatus.ACTIVE,
-            startedAtMs = now,
-            updatedAtMs = now,
-        )
-        emit(force = true)
-        return id
-    }
-
-    fun update(id: String, bytesTransferred: Long, totalBytes: Long? = null) {
-        val existing = activeMap[id] ?: return
-        val now = System.currentTimeMillis()
-        val elapsedMs = (now - existing.startedAtMs).coerceAtLeast(1L)
-        val clampedBytes = bytesTransferred.coerceAtLeast(0L)
-        val delta = (clampedBytes - existing.bytesTransferred).coerceAtLeast(0L)
-        if (delta > 0L) {
-            if (existing.direction == TransferDirection.UPLOAD) totalUploaded.addAndGet(delta)
-            else totalDownloaded.addAndGet(delta)
-        }
-        val speed = ((clampedBytes.toDouble() / elapsedMs.toDouble()) * 1000.0).toLong()
-        activeMap[id] = existing.copy(
-            bytesTransferred = clampedBytes,
-            totalBytes = totalBytes?.coerceAtLeast(0L) ?: existing.totalBytes,
-            speedBytesPerSec = speed,
-            updatedAtMs = now,
-        )
-        emit(force = false)
-    }
-
-    fun finish(
-        id: String,
-        status: LiveTransferStatus = LiveTransferStatus.COMPLETED,
-        finalBytes: Long? = null,
-        errorMessage: String? = null,
-    ) {
-        val existing = activeMap.remove(id) ?: return
-        val now = System.currentTimeMillis()
-        val bytes = finalBytes ?: if (status == LiveTransferStatus.COMPLETED && existing.totalBytes > 0L) {
-            existing.totalBytes
-        } else {
-            existing.bytesTransferred
-        }
-        val delta = (bytes - existing.bytesTransferred).coerceAtLeast(0L)
-        if (delta > 0L) {
-            if (existing.direction == TransferDirection.UPLOAD) totalUploaded.addAndGet(delta)
-            else totalDownloaded.addAndGet(delta)
-        }
-        if (status == LiveTransferStatus.COMPLETED) {
-            if (existing.direction == TransferDirection.UPLOAD) completedUploadsCount.incrementAndGet()
-            else completedDownloadsCount.incrementAndGet()
-        }
-        val elapsedMs = (now - existing.startedAtMs).coerceAtLeast(1L)
-        val avgSpeed = ((bytes.toDouble() / elapsedMs.toDouble()) * 1000.0).toLong()
-        val completed = existing.copy(
-            bytesTransferred = bytes,
-            totalBytes = maxOf(existing.totalBytes, bytes),
-            speedBytesPerSec = avgSpeed,
-            status = status,
-            updatedAtMs = now,
-            errorMessage = errorMessage,
-        )
-        recentList.add(0, completed)
-        while (recentList.size > MAX_RECENT) {
-            recentList.removeAt(recentList.lastIndex)
-        }
-        emit(force = true)
+    fun refreshFromRust(): LiveTransferSnapshot {
+        val snap = runCatching {
+            val raw = NativeAgentBridge.nativeGetLiveTransfers()
+            if (raw.isBlank() || raw == "{}") LiveTransferSnapshot() else parseSnapshot(JSONObject(raw))
+        }.getOrDefault(LiveTransferSnapshot())
+        _snapshot.value = snap
+        return snap
     }
 
     fun clearRecent() {
-        recentList.clear()
-        emit(force = true)
+        runCatching { NativeAgentBridge.nativeClearRecentTransfers() }
+        refreshFromRust()
     }
 
-    private fun emit(force: Boolean) {
-        val now = System.currentTimeMillis()
-        if (!force && now - lastEmitMs.get() < 150L) return
-        lastEmitMs.set(now)
-        val active = activeMap.values.sortedByDescending { it.updatedAtMs }
-        val activeUploads = active.filter { it.direction == TransferDirection.UPLOAD }
-        val activeDownloads = active.filter { it.direction == TransferDirection.DOWNLOAD }
-        _snapshot.value = LiveTransferSnapshot(
+    private fun parseSnapshot(obj: JSONObject): LiveTransferSnapshot {
+        val active = parseList(obj.optJSONArray("active"))
+        val recent = parseList(obj.optJSONArray("recent"))
+        return LiveTransferSnapshot(
             active = active,
-            recent = recentList.toList(),
-            activeUploads = activeUploads.size,
-            activeDownloads = activeDownloads.size,
-            uploadSpeedBps = activeUploads.sumOf { it.speedBytesPerSec },
-            downloadSpeedBps = activeDownloads.sumOf { it.speedBytesPerSec },
-            totalUploadedBytes = totalUploaded.get(),
-            totalDownloadedBytes = totalDownloaded.get(),
-            completedUploads = completedUploadsCount.get().toInt(),
-            completedDownloads = completedDownloadsCount.get().toInt(),
+            recent = recent,
+            activeUploads = obj.optInt("active_uploads", 0),
+            activeDownloads = obj.optInt("active_downloads", 0),
+            uploadSpeedBps = obj.optLong("upload_speed_bps", 0L),
+            downloadSpeedBps = obj.optLong("download_speed_bps", 0L),
+            totalUploadedBytes = obj.optLong("total_uploaded_bytes", 0L),
+            totalDownloadedBytes = obj.optLong("total_downloaded_bytes", 0L),
+            completedUploads = obj.optInt("completed_uploads", 0),
+            completedDownloads = obj.optInt("completed_downloads", 0),
         )
+    }
+
+    private fun parseList(arr: JSONArray?): List<LiveTransferEntry> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).map { i ->
+            val e = arr.getJSONObject(i)
+            val dir = if (e.optString("direction") == "DOWNLOAD") TransferDirection.DOWNLOAD else TransferDirection.UPLOAD
+            val st = when (e.optString("status")) {
+                "ACTIVE" -> LiveTransferStatus.ACTIVE
+                "FAILED" -> LiveTransferStatus.FAILED
+                "CANCELLED" -> LiveTransferStatus.CANCELLED
+                else -> LiveTransferStatus.COMPLETED
+            }
+            LiveTransferEntry(
+                id = e.optString("id"),
+                fileName = e.optString("file_name"),
+                direction = dir,
+                username = e.optString("username"),
+                clientIp = e.optString("client_ip"),
+                bytesTransferred = e.optLong("bytes_transferred", 0L),
+                totalBytes = e.optLong("total_bytes", 0L),
+                speedBytesPerSec = e.optLong("speed_bytes_per_sec", 0L),
+                status = st,
+                startedAtMs = e.optLong("started_at_ms", 0L),
+                updatedAtMs = e.optLong("updated_at_ms", 0L),
+                errorMessage = if (e.isNull("error_message")) null else e.optString("error_message"),
+            )
+        }
     }
 }

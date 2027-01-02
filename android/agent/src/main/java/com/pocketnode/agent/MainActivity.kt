@@ -1,5 +1,7 @@
 package com.pocketnode.agent
 
+import com.pocketnode.core.ui.components.PocketIcons
+
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -10,9 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pocketnode.agent.rust.NativeAgentBridge
 import com.pocketnode.agent.service.AgentSupervisorService
 import com.pocketnode.agent.ui.*
 import com.pocketnode.core.ui.components.PocketSnackbarHost
@@ -38,12 +38,12 @@ private enum class AgentTab(
     val icon: ImageVector,
     val filledIcon: ImageVector,
 ) {
-    DASHBOARD("Home", Icons.Outlined.SpaceDashboard, Icons.Filled.SpaceDashboard),
-    SERVER("Server", Icons.Outlined.Memory, Icons.Filled.Memory),
-    NETWORK("Network", Icons.Outlined.Router, Icons.Filled.Router),
-    STORAGE("Storage", Icons.Outlined.SdStorage, Icons.Filled.SdStorage),
-    FILES("Files", Icons.Outlined.FolderCopy, Icons.Filled.FolderCopy),
-    MORE("More", Icons.Outlined.Tune, Icons.Filled.Tune),
+    DASHBOARD("Home", PocketIcons.SpaceDashboard, PocketIcons.SpaceDashboard),
+    SERVER("Server", PocketIcons.Memory, PocketIcons.Memory),
+    NETWORK("Network", PocketIcons.Router, PocketIcons.Router),
+    STORAGE("Storage", PocketIcons.SdStorage, PocketIcons.SdStorage),
+    FILES("Files", PocketIcons.FolderCopy, PocketIcons.FolderCopy),
+    MORE("More", PocketIcons.Tune, PocketIcons.Tune),
 }
 
 class MainActivity : ComponentActivity() {
@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NativeAgentBridge.ensureInitialized(this)
         PocketThemeState.setMode(loadPocketThemeMode(this))
         requestTermuxPermission()
 

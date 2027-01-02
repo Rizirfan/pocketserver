@@ -1,15 +1,13 @@
 package com.pocketnode.core.ui.theme
 
+import com.pocketnode.core.ui.components.PocketIcons
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,9 +28,9 @@ enum class AppThemeMode(
     val label: String,
     val icon: ImageVector,
 ) {
-    DEFAULT("default", "Default", Icons.Outlined.BrightnessAuto),
-    LIGHT("light", "Light", Icons.Outlined.LightMode),
-    DARK("dark", "Dark", Icons.Outlined.DarkMode),
+    DEFAULT("default", "Default", PocketIcons.BrightnessAuto),
+    LIGHT("light", "Light", PocketIcons.LightMode),
+    DARK("dark", "Dark", PocketIcons.DarkMode),
     ;
 
     companion object {

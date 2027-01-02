@@ -10,8 +10,11 @@ import com.pocketnode.agent.service.AgentLogBuffer
 import com.pocketnode.agent.service.AgentSupervisorService
 import com.pocketnode.agent.service.DeviceTelemetry
 import com.pocketnode.agent.service.LocalDeviceTelemetry
+import com.pocketnode.agent.rust.NativeAgentBridge
 import com.pocketnode.agent.server.EmbeddedNasServer
+import com.pocketnode.agent.server.LiveTransferTracker
 import com.pocketnode.agent.server.NasServerAction
+import com.pocketnode.agent.server.NasStore
 import com.pocketnode.core.network.api.ApiErrors
 import com.pocketnode.core.network.api.PocketNodeClientFactory
 import com.pocketnode.core.network.api.ServerUrls
@@ -27,8 +30,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.net.URI
 
 data class DiagnosticReport(
@@ -132,6 +135,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
 
 
     init {
+        NativeAgentBridge.ensureInitialized(application)
         if (store.serverUrl.isBlank()) {
             store.serverUrl = "http://127.0.0.1:${store.configuredPort}"
         }
@@ -159,15 +163,17 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             // Create PocketNode/{Images,Videos,Audio,Documents,Others} wherever
             // writable right now — e.g. immediately after the user grants
             // All-files access in Settings and returns to the app.
-            com.pocketnode.agent.server.NasStore.ensureCategoryDirs(ctx)
+            NasStore.ensureCategoryDirs(ctx)
+            EmbeddedNasServer.syncState()
+            LiveTransferTracker.refreshFromRust()
             val connectUrl = NetworkInspector.preferredPairingUrl(net, store.configuredPort, store.serverUrl)
             _ui.value = _ui.value.copy(
                 localTelemetry = telemetry,
                 networkSnapshot = net,
                 connectUrl = connectUrl,
                 embeddedRunning = EmbeddedNasServer.state.value.running,
-                allFilesAccess = com.pocketnode.agent.server.NasStore.hasAllFilesAccess(ctx),
-                storageRootPath = com.pocketnode.agent.server.NasStore.primaryRoot(ctx).absolutePath,
+                allFilesAccess = NasStore.hasAllFilesAccess(ctx),
+                storageRootPath = NasStore.primaryRoot(ctx).absolutePath,
                 agentLogs = AgentLogBuffer.snapshot(),
             )
         }
@@ -306,15 +312,20 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             _ui.value = _ui.value.copy(recoveryBusy = true, errorMessage = null)
             try {
                 val accounts = withContext(Dispatchers.IO) {
-                    val store = com.pocketnode.agent.server.NasStore(ctx)
-                    val now = System.currentTimeMillis()
-                    store.listUsers().map { u ->
+                    NativeAgentBridge.ensureInitialized(ctx)
+                    val res = JSONObject(NativeAgentBridge.nativeGetRecoveryAccounts())
+                    if (!res.optBoolean("ok", false)) {
+                        throw IllegalStateException(res.optString("error", "Failed to load accounts"))
+                    }
+                    val arr = res.getJSONArray("accounts")
+                    (0 until arr.length()).map { i ->
+                        val u = arr.getJSONObject(i)
                         LocalRecoveryAccount(
-                            username = u.username,
-                            displayName = u.displayName,
-                            role = u.role,
-                            isActive = u.isActive,
-                            isLocked = store.lockedUntilMs(u.id) > now,
+                            username = u.optString("username"),
+                            displayName = u.optString("display_name"),
+                            role = u.optString("role"),
+                            isActive = u.optBoolean("is_active", true),
+                            isLocked = u.optBoolean("is_locked", false),
                         )
                     }
                 }
@@ -339,10 +350,9 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         val wasRunning = EmbeddedNasServer.state.value.running
         if (wasRunning) {
             AgentSupervisorService.controlServer(ctx, NasServerAction.STOP)
-            // Give the supervisor a moment to stop the HTTP server so no
-            // request is in flight while the store is mutated.
             repeat(10) {
                 kotlinx.coroutines.delay(200L)
+                EmbeddedNasServer.syncState()
                 if (!EmbeddedNasServer.state.value.running) return@repeat
             }
         }
@@ -363,13 +373,19 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 var updatedName: String? = null
                 withServerStopped {
-                    val store = com.pocketnode.agent.server.NasStore(getApplication())
-                    val updated = store.resetCredentialsLocal(
-                        currentUsername.trim(),
-                        newUsername?.trim()?.takeIf { it.isNotBlank() },
-                        newPassword,
+                    NativeAgentBridge.ensureInitialized(getApplication())
+                    val res = JSONObject(
+                        NativeAgentBridge.nativeLocalResetCredentials(
+                            currentUsername.trim(),
+                            newUsername?.trim().orEmpty(),
+                            newPassword,
+                        )
                     )
-                    updatedName = updated?.username
+                    if (res.optBoolean("ok", false)) {
+                        updatedName = res.optString("username")
+                    } else if (!res.optBoolean("not_found", false)) {
+                        throw IllegalArgumentException(res.optString("error", "Reset failed"))
+                    }
                 }
                 val name = updatedName
                 if (name == null) {
@@ -379,8 +395,6 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     return@launch
                 }
-                // If we just reset the signed-in account, its sessions were
-                // revoked server-side — drop the stale local session too.
                 val wasSignedInAsResetUser = _ui.value.isSignedIn &&
                     (_ui.value.currentUsername.equals(currentUsername.trim(), true) ||
                         _ui.value.currentUsername.equals(name, true))
@@ -413,12 +427,18 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 var createdName = ""
                 withServerStopped {
-                    val nasStore = com.pocketnode.agent.server.NasStore(getApplication())
-                    createdName = nasStore.factoryResetLocal(
-                        newUsername.trim(),
-                        displayName.trim(),
-                        newPassword,
-                    ).username
+                    NativeAgentBridge.ensureInitialized(getApplication())
+                    val res = JSONObject(
+                        NativeAgentBridge.nativeLocalFactoryReset(
+                            newUsername.trim(),
+                            displayName.trim(),
+                            newPassword,
+                        )
+                    )
+                    if (!res.optBoolean("ok", false)) {
+                        throw IllegalStateException(res.optString("error", "Factory reset failed"))
+                    }
+                    createdName = res.optString("username")
                 }
                 stopPolling()
                 store.clearSession()
@@ -588,7 +608,12 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             val uri = runCatching { URI(store.serverUrl) }.getOrNull()
             val host = uri?.host ?: "127.0.0.1"
             val port = if ((uri?.port ?: -1) > 0) uri!!.port else store.configuredPort
-            val (tcpOk, latency) = withContext(Dispatchers.IO) { NetworkInspector.tcpReachable(host, port) }
+            val (tcpOk, latency) = withContext(Dispatchers.IO) {
+                runCatching {
+                    val res = JSONObject(NativeAgentBridge.nativeDiagnoseTcp(host, port, 2500))
+                    res.optBoolean("ok", false) to res.optLong("latency_ms", 0L)
+                }.getOrElse { false to 0L }
+            }
             val (healthOk, detail) = withContext(Dispatchers.IO) {
                 try {
                     val h = factory.createApi().health()
@@ -881,11 +906,10 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                 val dir = File(ctx.cacheDir, "root-files").apply { mkdirs() }
                 val target = File(dir, entry.name)
                 withContext(Dispatchers.IO) {
-                    val resp = factory.createApi().downloadRootFile(entry.path, inline = true)
-                    if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code()}")
-                    resp.body()?.byteStream()?.use { input ->
-                        FileOutputStream(target).use { out -> input.copyTo(out) }
-                    } ?: throw IllegalStateException("Empty response")
+                    val res = JSONObject(NativeAgentBridge.nativeRootCopyFile(entry.path, target.absolutePath))
+                    if (!res.optBoolean("ok", false)) {
+                        throw IllegalStateException(res.optString("error", "Failed to read file"))
+                    }
                 }
                 _ui.value = _ui.value.copy(rootBusy = false, rootDownloadedFile = target)
             } catch (ex: Exception) {

@@ -1,0 +1,35 @@
+[package]
+name = "pocket_agent_core"
+version = "0.3.0"
+edition = "2021"
+description = "Pock Agent complete NAS engine, SQLite store, Jellyfin compat, QR encoder, and JNI runtime in Rust"
+
+[lib]
+name = "pocket_agent"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+flate2 = "1.1"
+rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

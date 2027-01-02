@@ -1,5 +1,7 @@
 package com.pocketnode.agent.ui
 
+import com.pocketnode.core.ui.components.PocketIcons
+
 import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -16,9 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -70,13 +69,13 @@ fun RootFilesScreen(
             Column(Modifier.weight(1f)) { Text("File Explorer", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp), color = AgentColors.Ink); Text(state.rootPath, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = AgentColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = onUp, enabled = state.rootParentPath != null && !state.rootBusy) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up one level")
+                    Icon(PocketIcons.ArrowBack, contentDescription = "Up one level")
                 }
                 IconButton(onClick = { onBrowse(state.rootPath) }, enabled = !state.rootBusy) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    Icon(PocketIcons.Refresh, contentDescription = "Refresh")
                 }
                 IconButton(onClick = { showMkdir = true }, enabled = !state.rootBusy) {
-                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
+                    Icon(PocketIcons.CreateNewFolder, contentDescription = "New folder")
                 }
             }
         }
@@ -94,7 +93,7 @@ fun RootFilesScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(18.dp))
+                Icon(PocketIcons.FolderOpen, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(18.dp))
                 Text(".. (Parent Directory)", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
             }
         }
@@ -245,7 +244,7 @@ private fun RootEntryRow(
         }
         Box {
             IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = "More actions for ${entry.name}")
+                Icon(PocketIcons.MoreVert, contentDescription = "More actions for ${entry.name}")
             }
             PocketDropdownCard(
                 expanded = menuOpen,
@@ -255,7 +254,7 @@ private fun RootEntryRow(
                 actions = listOf(
                     DropdownCardAction(
                         label = "Rename",
-                        icon = Icons.Outlined.Edit,
+                        icon = PocketIcons.Edit,
                         subtitle = "Change item name",
                         iconTint = androidx.compose.ui.graphics.Color(0xFF475569),
                         iconBg = androidx.compose.ui.graphics.Color(0xFFF1F4F9),
@@ -263,7 +262,7 @@ private fun RootEntryRow(
                     ),
                     DropdownCardAction(
                         label = "Delete",
-                        icon = Icons.Outlined.DeleteOutline,
+                        icon = PocketIcons.DeleteOutline,
                         subtitle = if (entry.isDir) "Delete folder" else "Remove permanently",
                         isDestructive = true,
                         dividerBefore = true,
@@ -277,16 +276,16 @@ private fun RootEntryRow(
 }
 
 private fun rootEntryIcon(entry: RootEntryDto): ImageVector {
-    if (entry.isDir) return Icons.Outlined.Folder
+    if (entry.isDir) return PocketIcons.Folder
     val mime = entry.mimeType.orEmpty()
     val ext = entry.name.substringAfterLast('.', "").lowercase()
     return when {
-        mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "gif", "webp", "heic") -> Icons.Outlined.Image
-        mime.startsWith("video/") || ext in setOf("mp4", "mkv", "webm", "mov", "3gp") -> Icons.Outlined.Movie
-        mime.startsWith("audio/") || ext in setOf("mp3", "wav", "flac", "m4a", "aac", "ogg") -> Icons.Outlined.MusicNote
-        mime.startsWith("text/") || ext in setOf("txt", "md", "json", "csv", "log") -> Icons.Outlined.Description
-        mime.contains("pdf") || ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx") -> Icons.Outlined.Description
-        else -> Icons.Outlined.InsertDriveFile
+        mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "gif", "webp", "heic") -> PocketIcons.Image
+        mime.startsWith("video/") || ext in setOf("mp4", "mkv", "webm", "mov", "3gp") -> PocketIcons.Movie
+        mime.startsWith("audio/") || ext in setOf("mp3", "wav", "flac", "m4a", "aac", "ogg") -> PocketIcons.MusicNote
+        mime.startsWith("text/") || ext in setOf("txt", "md", "json", "csv", "log") -> PocketIcons.Description
+        mime.contains("pdf") || ext in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx") -> PocketIcons.Description
+        else -> PocketIcons.InsertDriveFile
     }
 }
 

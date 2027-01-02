@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,6 +40,12 @@ fun DashboardScreen(
     onOpenServer: () -> Unit = {},
 ) {
     val liveTransfers by LiveTransferTracker.snapshot.collectAsState()
+    LaunchedEffect(Unit) {
+        while (true) {
+            LiveTransferTracker.refreshFromRust()
+            kotlinx.coroutines.delay(2000L)
+        }
+    }
     var transferFilter by remember { mutableStateOf(0) } // 0=All, 1=Uploads, 2=Downloads
     val up = state.health?.status == "healthy" || supervisor.backendReachable
     val warnings = state.monitor?.recentWarnings.orEmpty()
@@ -99,7 +103,7 @@ fun DashboardScreen(
                 )
             }
             IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink, modifier = Modifier.size(20.dp))
+                Icon(PocketIcons.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink, modifier = Modifier.size(20.dp))
             }
         }
 
@@ -123,7 +127,7 @@ fun DashboardScreen(
                     valueText = if (cpuPct > 0f) "${cpuPct.toInt()}%" else "${state.localTelemetry?.cpuCores ?: 0}c",
                     percent = if (cpuPct > 0f) cpuPct / 100f else 0.18f,
                     color = AgentColors.Action,
-                    icon = Icons.Outlined.Memory,
+                    icon = PocketIcons.Memory,
                     modifier = Modifier.weight(1f),
                 )
                 AgentCircularGauge(
@@ -131,7 +135,7 @@ fun DashboardScreen(
                     valueText = "${ramPct.toInt()}%",
                     percent = ramPct / 100f,
                     color = Color(0xFF3B82F6),
-                    icon = Icons.Outlined.Dns,
+                    icon = PocketIcons.Dns,
                     modifier = Modifier.weight(1f),
                 )
                 AgentCircularGauge(
@@ -139,7 +143,7 @@ fun DashboardScreen(
                     valueText = "${diskPct.toInt()}%",
                     percent = diskPct / 100f,
                     color = AgentColors.Accent,
-                    icon = Icons.Outlined.Storage,
+                    icon = PocketIcons.Storage,
                     modifier = Modifier.weight(1f),
                 )
                 AgentCircularGauge(
@@ -147,7 +151,7 @@ fun DashboardScreen(
                     valueText = if (liveCount > 0) "$liveCount live" else if (up) "Ready" else "Off",
                     percent = netPct,
                     color = AgentColors.Success,
-                    icon = Icons.Outlined.Hub,
+                    icon = PocketIcons.Hub,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -165,7 +169,7 @@ fun DashboardScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                if (warnings.isEmpty()) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
+                if (warnings.isEmpty()) PocketIcons.CheckCircle else PocketIcons.WarningAmber,
                 contentDescription = null,
                 tint = if (warnings.isEmpty()) AgentColors.Success else AgentColors.Warning,
                 modifier = Modifier.size(16.dp),
@@ -224,25 +228,25 @@ fun DashboardScreen(
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickActionButton(
-                    icon = Icons.Outlined.RestartAlt,
+                    icon = PocketIcons.RestartAlt,
                     label = if (up) "Restart" else "Start NAS",
                     onClick = { onServerAction(if (up) NasServerAction.RESTART else NasServerAction.START) },
                     modifier = Modifier.weight(1f),
                 )
                 QuickActionButton(
-                    icon = Icons.Outlined.QrCode2,
+                    icon = PocketIcons.QrCode2,
                     label = "Pair QR",
                     onClick = onOpenNetwork,
                     modifier = Modifier.weight(1f),
                 )
                 QuickActionButton(
-                    icon = Icons.Outlined.Storage,
+                    icon = PocketIcons.Storage,
                     label = "Backups",
                     onClick = onOpenStorage,
                     modifier = Modifier.weight(1f),
                 )
                 QuickActionButton(
-                    icon = Icons.Outlined.Terminal,
+                    icon = PocketIcons.Terminal,
                     label = "Logs",
                     onClick = onOpenServer,
                     modifier = Modifier.weight(1f),
@@ -471,7 +475,7 @@ private fun LiveTransfersDashboardSection(
         ) {
             TransferMetricBox(
                 title = "Uploads",
-                icon = Icons.Outlined.ArrowUpward,
+                icon = PocketIcons.ArrowUpward,
                 tint = AgentColors.Action,
                 softBg = AgentColors.ActionSoft,
                 speedBps = snapshot.uploadSpeedBps,
@@ -482,7 +486,7 @@ private fun LiveTransfersDashboardSection(
             )
             TransferMetricBox(
                 title = "Downloads",
-                icon = Icons.Outlined.ArrowDownward,
+                icon = PocketIcons.ArrowDownward,
                 tint = AgentColors.Accent,
                 softBg = AgentColors.AccentSoft,
                 speedBps = snapshot.downloadSpeedBps,
@@ -548,7 +552,7 @@ private fun LiveTransfersDashboardSection(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
-                    Icons.Outlined.SwapVert,
+                    PocketIcons.SwapVert,
                     contentDescription = null,
                     tint = AgentColors.TextMuted,
                     modifier = Modifier.size(22.dp),
@@ -639,7 +643,7 @@ private fun LiveTransferRow(entry: LiveTransferEntry) {
     val isUpload = entry.direction == TransferDirection.UPLOAD
     val accent = if (isUpload) AgentColors.Action else AgentColors.Accent
     val softBg = if (isUpload) AgentColors.ActionSoft else AgentColors.AccentSoft
-    val icon = if (isUpload) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward
+    val icon = if (isUpload) PocketIcons.ArrowUpward else PocketIcons.ArrowDownward
     val statusTone = when (entry.status) {
         LiveTransferStatus.ACTIVE -> if (isUpload) BadgeTone.INFO else BadgeTone.NEUTRAL
         LiveTransferStatus.COMPLETED -> BadgeTone.SUCCESS
@@ -766,7 +770,7 @@ fun ServerScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                AgentIconTile(icon = Icons.Outlined.Memory, tint = Color.White, backgroundColor = AgentColors.Action, size = 38.dp, iconSize = 20.dp)
+                AgentIconTile(icon = PocketIcons.Memory, tint = Color.White, backgroundColor = AgentColors.Action, size = 38.dp, iconSize = 20.dp)
                 Column {
                     Text("Server Node", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp), color = AgentColors.Ink)
                     Text("Port ${state.configuredPort} · ${state.localTelemetry?.cpuCores ?: 0} cores · Embedded NAS", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextSecondary)
@@ -780,13 +784,13 @@ fun ServerScreen(
             Text("Service Controls", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ServerActionTile(Icons.Outlined.PlayArrow, "Start NAS", AgentColors.Success, AgentColors.SuccessBg, Modifier.weight(1f)) { onServerAction(NasServerAction.START) }
-                ServerActionTile(Icons.Outlined.RestartAlt, "Restart", AgentColors.Action, AgentColors.ActionSoft, Modifier.weight(1f)) { onServerAction(NasServerAction.RESTART) }
+                ServerActionTile(PocketIcons.PlayArrow, "Start NAS", AgentColors.Success, AgentColors.SuccessBg, Modifier.weight(1f)) { onServerAction(NasServerAction.START) }
+                ServerActionTile(PocketIcons.RestartAlt, "Restart", AgentColors.Action, AgentColors.ActionSoft, Modifier.weight(1f)) { onServerAction(NasServerAction.RESTART) }
             }
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ServerActionTile(Icons.Outlined.StopCircle, "Stop NAS", AgentColors.Danger, AgentColors.DangerBg, Modifier.weight(1f)) { onServerAction(NasServerAction.STOP) }
-                ServerActionTile(Icons.Outlined.HealthAndSafety, "Health Check", AgentColors.Accent, AgentColors.AccentSoft, Modifier.weight(1f)) { onHealthCheck() }
+                ServerActionTile(PocketIcons.StopCircle, "Stop NAS", AgentColors.Danger, AgentColors.DangerBg, Modifier.weight(1f)) { onServerAction(NasServerAction.STOP) }
+                ServerActionTile(PocketIcons.HealthAndSafety, "Health Check", AgentColors.Accent, AgentColors.AccentSoft, Modifier.weight(1f)) { onHealthCheck() }
             }
         }
 
@@ -857,7 +861,7 @@ fun ServerScreen(
         AgentPanel(padding = 12.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Terminal, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(18.dp))
+                    Icon(PocketIcons.Terminal, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(18.dp))
                     Text("Live Console", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
                 }
                 Row(
@@ -974,7 +978,7 @@ fun AgentCopyBox(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.OpenInNew,
+                        PocketIcons.OpenInNew,
                         contentDescription = "Open $label",
                         tint = AgentColors.Ink,
                         modifier = Modifier.size(14.dp),
@@ -1001,7 +1005,7 @@ fun AgentCopyBox(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    if (copied) PocketIcons.Check else PocketIcons.ContentCopy,
                     contentDescription = if (copied) "Copied" else "Copy $label",
                     tint = if (copied) AgentColors.Success else AgentColors.Action,
                     modifier = Modifier.size(14.dp),
@@ -1057,14 +1061,14 @@ fun NetworkScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                AgentIconTile(icon = Icons.Outlined.Router, tint = Color.White, backgroundColor = AgentColors.Accent, size = 38.dp, iconSize = 20.dp)
+                AgentIconTile(icon = PocketIcons.Router, tint = Color.White, backgroundColor = AgentColors.Accent, size = 38.dp, iconSize = 20.dp)
                 Column {
                     Text("Network Interface", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp), color = AgentColors.Ink)
                     Text(net?.lanIp?.let { "Wi-Fi LAN · $it" } ?: "No Wi-Fi detected", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextSecondary)
                 }
             }
             IconButton(onClick = onRefreshNetwork, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink)
+                Icon(PocketIcons.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink)
             }
         }
 
@@ -1185,7 +1189,7 @@ fun NetworkScreen(
                         actions = state.users.filter { it.isActive }.map { u ->
                             DropdownCardAction(
                                 label = u.username,
-                                icon = Icons.Outlined.Person,
+                                icon = PocketIcons.Person,
                                 subtitle = u.role.replaceFirstChar { it.uppercase() },
                                 onClick = { selectedUserId = u.id },
                             )
@@ -1201,7 +1205,7 @@ fun NetworkScreen(
                 colors = agentPrimaryButtonColors(),
                 modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
-                Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(PocketIcons.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Generate Pairing QR", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
@@ -1287,7 +1291,7 @@ fun StorageScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                AgentIconTile(icon = Icons.Outlined.SdStorage, tint = Color.White, backgroundColor = AgentColors.Action, size = 38.dp, iconSize = 20.dp)
+                AgentIconTile(icon = PocketIcons.SdStorage, tint = Color.White, backgroundColor = AgentColors.Action, size = 38.dp, iconSize = 20.dp)
                 Column {
                     Text("Storage Volumes", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp), color = AgentColors.Ink)
                     Text(
@@ -1298,7 +1302,7 @@ fun StorageScreen(
                 }
             }
             IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink)
+                Icon(PocketIcons.Refresh, contentDescription = "Refresh", tint = AgentColors.Ink)
             }
         }
 
@@ -1335,7 +1339,7 @@ fun StorageScreen(
             AgentPanel(padding = 12.dp) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AgentIconTile(icon = Icons.Outlined.Storage, size = 30.dp, iconSize = 16.dp)
+                        AgentIconTile(icon = PocketIcons.Storage, size = 30.dp, iconSize = 16.dp)
                         Text(vol.label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
                     }
                     AgentBadge(

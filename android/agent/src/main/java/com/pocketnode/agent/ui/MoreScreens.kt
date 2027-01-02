@@ -15,8 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -109,7 +107,7 @@ private fun MoreMenu(
         AgentPanel(padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AgentIconTile(
-                    icon = Icons.Outlined.AdminPanelSettings,
+                    icon = PocketIcons.AdminPanelSettings,
                     tint = androidx.compose.ui.graphics.Color.White,
                     backgroundColor = AgentColors.Action,
                     size = 42.dp,
@@ -140,13 +138,13 @@ private fun MoreMenu(
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Group, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
+                Icon(PocketIcons.Group, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Users & Quotas", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
                     Text("Accounts, roles, quotas and access (${state.users.size})", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
+                Icon(PocketIcons.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
             HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
             Row(
@@ -156,13 +154,13 @@ private fun MoreMenu(
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Security, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
+                Icon(PocketIcons.Security, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Devices & Audit Logs", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
                     Text("Authorized devices and security events (${state.devices.size})", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
+                Icon(PocketIcons.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
             HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
             Row(
@@ -172,13 +170,13 @@ private fun MoreMenu(
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Widgets, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(20.dp))
+                Icon(PocketIcons.Widgets, contentDescription = null, tint = AgentColors.Action, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Home Screen Widgets", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
                     Text("Add dark 2×2 & 4×2 live telemetry widgets", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
+                Icon(PocketIcons.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
             HorizontalDivider(thickness = 1.dp, color = AgentColors.Divider)
             Row(
@@ -188,13 +186,13 @@ private fun MoreMenu(
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Tune, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
+                Icon(PocketIcons.Tune, contentDescription = null, tint = AgentColors.TextSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("NAS Settings", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Ink)
                     Text("Storage paths, security and battery optimization", style = MaterialTheme.typography.labelSmall, color = AgentColors.TextMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
+                Icon(PocketIcons.ChevronRight, contentDescription = null, tint = AgentColors.TextMuted, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -217,7 +215,7 @@ private fun MoreMenu(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Outlined.PowerSettingsNew, contentDescription = null, tint = AgentColors.Danger, modifier = Modifier.size(20.dp))
+                Icon(PocketIcons.PowerSettingsNew, contentDescription = null, tint = AgentColors.Danger, modifier = Modifier.size(20.dp))
                 Text("Sign Out of Agent", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AgentColors.Danger)
             }
         }
@@ -246,7 +244,7 @@ private fun UsersManagementScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                Icon(PocketIcons.ArrowBack, contentDescription = "Back")
             }
             Text("Users & Quotas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Button(onClick = { showCreate = true }) { Text("New User") }
@@ -433,7 +431,7 @@ private fun DevicesAndAuditScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBack) { Icon(PocketIcons.ArrowBack, contentDescription = "Back") }
             Text("Devices & Security Audit", style = MaterialTheme.typography.titleMedium)
         }
 
@@ -515,7 +513,7 @@ private fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBack) { Icon(PocketIcons.ArrowBack, contentDescription = "Back") }
             Text("NAS Settings", style = MaterialTheme.typography.titleMedium)
         }
 
@@ -644,7 +642,7 @@ private fun WidgetsGalleryScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = AgentColors.Ink)
+                Icon(PocketIcons.ArrowBack, contentDescription = "Back", tint = AgentColors.Ink)
             }
             AgentPageHeader("Home Screen Widgets")
         }
@@ -705,7 +703,7 @@ private fun WidgetsGalleryScreen(
             colors = agentPrimaryButtonColors(),
             modifier = Modifier.fillMaxWidth().height(40.dp),
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(PocketIcons.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Add 2×2 Widget to Home Screen", color = Color.White, fontWeight = FontWeight.SemiBold)
         }
@@ -773,7 +771,7 @@ private fun WidgetsGalleryScreen(
             colors = agentPrimaryButtonColors(),
             modifier = Modifier.fillMaxWidth().height(40.dp),
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(PocketIcons.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Add 4×2 Widget to Home Screen", color = Color.White, fontWeight = FontWeight.SemiBold)
         }
@@ -787,7 +785,7 @@ private fun WidgetsGalleryScreen(
             colors = agentOutlinedButtonColors(),
             modifier = Modifier.fillMaxWidth().height(40.dp),
         ) {
-            Icon(Icons.Outlined.Refresh, contentDescription = null, tint = AgentColors.Ink, modifier = Modifier.size(18.dp))
+            Icon(PocketIcons.Refresh, contentDescription = null, tint = AgentColors.Ink, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Refresh All Placed Widgets", color = AgentColors.Ink, fontWeight = FontWeight.SemiBold)
         }

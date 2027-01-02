@@ -1,5 +1,7 @@
 package com.pocketnode.core.ui.components
 
+import com.pocketnode.core.ui.components.PocketIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,16 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.SyncProblem
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,10 +69,10 @@ private data class AlertStyle(val surface: Color, val border: Color, val accent:
 
 private fun alertStyle(variant: PocketAlertVariant, iconOverride: ImageVector?): AlertStyle {
     val base = when (variant) {
-        PocketAlertVariant.CRITICAL -> AlertStyle(PocketAlertColors.CriticalSurface, PocketAlertColors.CriticalBorder, PocketAlertColors.CriticalRed, Icons.Outlined.Dns)
-        PocketAlertVariant.WARNING -> AlertStyle(PocketAlertColors.WarningSurface, PocketAlertColors.WarningBorder, PocketAlertColors.WarningAmber, Icons.Outlined.WarningAmber)
-        PocketAlertVariant.SUCCESS -> AlertStyle(PocketAlertColors.SuccessSurface, PocketAlertColors.SuccessBorder, PocketAlertColors.SuccessGreen, Icons.Outlined.CheckCircle)
-        PocketAlertVariant.INFO -> AlertStyle(PocketAlertColors.InfoSurface, PocketAlertColors.InfoBorder, PocketAlertColors.PrimaryBlue, Icons.Outlined.Info)
+        PocketAlertVariant.CRITICAL -> AlertStyle(PocketAlertColors.CriticalSurface, PocketAlertColors.CriticalBorder, PocketAlertColors.CriticalRed, PocketIcons.Dns)
+        PocketAlertVariant.WARNING -> AlertStyle(PocketAlertColors.WarningSurface, PocketAlertColors.WarningBorder, PocketAlertColors.WarningAmber, PocketIcons.WarningAmber)
+        PocketAlertVariant.SUCCESS -> AlertStyle(PocketAlertColors.SuccessSurface, PocketAlertColors.SuccessBorder, PocketAlertColors.SuccessGreen, PocketIcons.CheckCircle)
+        PocketAlertVariant.INFO -> AlertStyle(PocketAlertColors.InfoSurface, PocketAlertColors.InfoBorder, PocketAlertColors.PrimaryBlue, PocketIcons.Info)
     }
     return if (iconOverride != null) base.copy(icon = iconOverride) else base
 }
@@ -117,7 +109,7 @@ fun PocketAlertCard(
                 }
                 if (onDismiss != null) {
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = PocketAlertColors.TextSecondary, modifier = Modifier.size(20.dp))
+                        Icon(PocketIcons.Close, contentDescription = "Dismiss", tint = PocketAlertColors.TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -161,7 +153,7 @@ fun PocketActionCard(
     message: String,
     primaryAction: PocketAlertAction,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Outlined.CloudUpload,
+    icon: ImageVector = PocketIcons.CloudUpload,
     iconTint: Color = PocketAlertColors.PrimaryBlue,
     secondaryAction: PocketAlertAction? = null,
     primaryOutlined: Boolean = false,
@@ -256,7 +248,7 @@ fun ServerConnectionLostAlert(onRetry: () -> Unit, onNetworkDiagnostics: () -> U
         variant = PocketAlertVariant.CRITICAL,
         title = "Server Connection Lost",
         message = "POCK went offline at 17:42. Check your local network or power supply.",
-        icon = Icons.Outlined.Dns,
+        icon = PocketIcons.Dns,
         primaryAction = PocketAlertAction("Retry Connection", onRetry),
         secondaryAction = PocketAlertAction("Network Diagnostics", onNetworkDiagnostics),
         actionsStackedEnd = true,
@@ -270,7 +262,7 @@ fun StorageNearlyFullAlert(usedPercent: Int = 94, freeLabel: String = "4.2 GB le
         variant = PocketAlertVariant.WARNING,
         title = "Storage Nearly Full ($freeLabel)",
         message = "POCK server disk is reaching maximum capacity. Auto-backups may pause.",
-        icon = Icons.Outlined.WarningAmber,
+        icon = PocketIcons.WarningAmber,
         progress = usedPercent / 100f,
         progressLabel = "$usedPercent%",
         primaryAction = PocketAlertAction("Manage Storage", onManageStorage),
@@ -287,7 +279,7 @@ fun SyncInterruptedAlert(failedCount: Int, onRetryAll: () -> Unit, modifier: Mod
         variant = PocketAlertVariant.WARNING,
         title = "Sync Interrupted",
         message = "$failedCount files failed to transfer. Tap to view failed queue.",
-        icon = Icons.Outlined.SyncProblem,
+        icon = PocketIcons.SyncProblem,
         primaryAction = PocketAlertAction("Retry All", onRetryAll),
         primaryActionOutlined = false,
         actionsStackedEnd = false,
@@ -297,17 +289,17 @@ fun SyncInterruptedAlert(failedCount: Int, onRetryAll: () -> Unit, modifier: Mod
 
 @Composable
 fun AutoBackupActionCard(onTurnOn: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
-    PocketActionCard(title = "Auto-Backup Photos & Videos", message = "Instantly sync new camera media to your private cloud node over Wi-Fi.", icon = Icons.Outlined.CloudUpload, iconTint = PocketAlertColors.PrimaryBlue, primaryAction = PocketAlertAction("Turn On Auto-Backup", onTurnOn), secondaryAction = PocketAlertAction("Not Now", onNotNow), modifier = modifier)
+    PocketActionCard(title = "Auto-Backup Photos & Videos", message = "Instantly sync new camera media to your private cloud node over Wi-Fi.", icon = PocketIcons.CloudUpload, iconTint = PocketAlertColors.PrimaryBlue, primaryAction = PocketAlertAction("Turn On Auto-Backup", onTurnOn), secondaryAction = PocketAlertAction("Not Now", onNotNow), modifier = modifier)
 }
 
 @Composable
 fun NewNodeFoundActionCard(ip: String = "192.168.1.142", onConnect: () -> Unit, onIgnore: () -> Unit, modifier: Modifier = Modifier) {
-    PocketActionCard(title = "New POCK server found on Wi-Fi", message = "IP: $ip � Strong Signal", icon = Icons.Outlined.Router, iconTint = Color(0xFF0F766E), primaryAction = PocketAlertAction("Connect to Node", onConnect), secondaryAction = PocketAlertAction("Ignore", onIgnore), modifier = modifier)
+    PocketActionCard(title = "New POCK server found on Wi-Fi", message = "IP: $ip � Strong Signal", icon = PocketIcons.Router, iconTint = Color(0xFF0F766E), primaryAction = PocketAlertAction("Connect to Node", onConnect), secondaryAction = PocketAlertAction("Ignore", onIgnore), modifier = modifier)
 }
 
 @Composable
 fun FreeUpSpaceActionCard(spaceLabel: String = "4.8 GB", onFreeUp: () -> Unit, modifier: Modifier = Modifier) {
-    PocketActionCard(title = "$spaceLabel can be freed up", message = "These files are already safely backed up to your POCK server.", icon = Icons.Outlined.PhoneAndroid, iconTint = PocketAlertColors.TextSecondary, primaryAction = PocketAlertAction("Free Up Space", onFreeUp), primaryOutlined = true, modifier = modifier)
+    PocketActionCard(title = "$spaceLabel can be freed up", message = "These files are already safely backed up to your POCK server.", icon = PocketIcons.PhoneAndroid, iconTint = PocketAlertColors.TextSecondary, primaryAction = PocketAlertAction("Free Up Space", onFreeUp), primaryOutlined = true, modifier = modifier)
 }
 
 @Composable

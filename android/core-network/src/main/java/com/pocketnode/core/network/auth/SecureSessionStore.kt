@@ -2,26 +2,14 @@ package com.pocketnode.core.network.auth
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import com.pocketnode.core.network.api.ServerUrls
 import com.pocketnode.core.network.models.TokenResponseDto
 import java.util.UUID
 
 class SecureSessionStore(context: Context, prefsName: String = "pocketnode_secure_prefs") {
 
-    private val prefs: SharedPreferences = run {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            context,
-            prefsName,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    }
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     fun getOrCreateDeviceIdentifier(): String {
         val existing = prefs.getString(KEY_DEVICE_IDENTIFIER, null)
@@ -32,8 +20,6 @@ class SecureSessionStore(context: Context, prefsName: String = "pocketnode_secur
     }
 
     var serverUrl: String
-        // Blank until the user pastes/scans a server URL (User app) — the Agent
-        // app explicitly defaults itself to loopback. See AgentViewModel.
         get() = prefs.getString(KEY_SERVER_URL, "") ?: ""
         set(value) {
             prefs.edit().putString(KEY_SERVER_URL, ServerUrls.normalizeForStorage(value)).apply()

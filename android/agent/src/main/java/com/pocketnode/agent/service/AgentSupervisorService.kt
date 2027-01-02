@@ -22,6 +22,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.pocketnode.agent.MainActivity
+import com.pocketnode.agent.rust.NativeAgentBridge
 import com.pocketnode.agent.server.EmbeddedNasServer
 import com.pocketnode.agent.server.NasServerAction
 import com.pocketnode.core.network.api.PocketNodeClientFactory
@@ -98,6 +99,7 @@ class AgentSupervisorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        NativeAgentBridge.ensureInitialized(this)
         sessionStore = SecureSessionStore(this, "pocketnode_agent_prefs")
         stoppedManually = sessionStore.serverStoppedManually
         createNotificationChannel()
@@ -183,6 +185,7 @@ class AgentSupervisorService : Service() {
             override fun onAvailable(network: Network) {
                 val port = sessionStore.configuredPort
                 val freshUrl = lanUrlFor(port)
+                NativeAgentBridge.nativeSetLanIp(NetworkInspector.inspect().lanIp.orEmpty())
                 if (_state.value.embeddedRunning) {
                     _state.value = _state.value.copy(lanUrl = freshUrl)
                     registerNsdService(port)

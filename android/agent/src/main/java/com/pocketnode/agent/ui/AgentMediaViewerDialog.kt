@@ -8,13 +8,16 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.net.Uri
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
-import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,9 +36,6 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,14 +60,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
+import com.pocketnode.core.ui.components.PocketIcons
 import com.pocketnode.core.ui.components.formatBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -129,7 +122,6 @@ private fun openExternally(context: Context, file: File) {
     }
 }
 
-@OptIn(UnstableApi::class)
 @Composable
 fun AgentMediaViewerDialog(file: File, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -203,7 +195,7 @@ fun AgentMediaViewerDialog(file: File, onDismiss: () -> Unit) {
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
                     AgentMessageCard(
-                        icon = Icons.Outlined.InsertDriveFile,
+                        icon = PocketIcons.InsertDriveFile,
                         title = "Open in external app",
                         message = "This file type (${ext.uppercase(Locale.US).ifBlank { "FILE" }}) opens in your default viewer.",
                         actionLabel = "Open file",
@@ -313,7 +305,7 @@ private fun AgentImageViewer(
             }
             bitmap == null -> {
                 AgentMessageCard(
-                    icon = Icons.Outlined.BrokenImage,
+                    icon = PocketIcons.BrokenImage,
                     title = "Couldn't load image",
                     message = "Open it in your default gallery app instead.",
                     actionLabel = "Open in gallery",
@@ -372,9 +364,9 @@ private fun AgentImageViewer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                AgentPillAction(Icons.Outlined.OpenInNew, "Open", onOpenExternal)
+                AgentPillAction(PocketIcons.OpenInNew, "Open", onOpenExternal)
                 AgentPillAction(
-                    icon = if (targetScale > 1.2f) Icons.Outlined.ZoomOutMap else Icons.Outlined.ZoomIn,
+                    icon = if (targetScale > 1.2f) PocketIcons.ZoomOutMap else PocketIcons.ZoomIn,
                     label = if (targetScale > 1.2f) "Reset" else "Zoom",
                     onClick = {
                         if (targetScale > 1.2f) {
@@ -385,13 +377,12 @@ private fun AgentImageViewer(
                         }
                     },
                 )
-                AgentPillAction(Icons.Outlined.Info, "Info", onToggleInfo)
+                AgentPillAction(PocketIcons.Info, "Info", onToggleInfo)
             }
         }
     }
 }
 
-@OptIn(UnstableApi::class)
 @Composable
 private fun AgentVideoPlayer(
     file: File,
@@ -407,7 +398,6 @@ private fun AgentVideoPlayer(
     var errorMsg by remember(file.absolutePath) { mutableStateOf<String?>(null) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var positionMs by remember { mutableLongStateOf(0L) }
-    var bufferedMs by remember { mutableLongStateOf(0L) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekMs by remember { mutableLongStateOf(0L) }
     var isMuted by remember { mutableStateOf(false) }
@@ -415,6 +405,8 @@ private fun AgentVideoPlayer(
     var fillScreen by remember { mutableStateOf(false) }
     val speeds = remember { listOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f) }
     var speedIndex by remember { mutableIntStateOf(1) }
+    var videoWidth by remember { mutableIntStateOf(16) }
+    var videoHeight by remember { mutableIntStateOf(9) }
 
     var seekFeedback by remember { mutableStateOf<String?>(null) }
     var seekFeedbackRight by remember { mutableStateOf(true) }
@@ -422,42 +414,39 @@ private fun AgentVideoPlayer(
     var interactionNonce by remember { mutableIntStateOf(0) }
     var containerWidth by remember { mutableIntStateOf(1) }
 
-    val exoPlayer = remember(file.absolutePath) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            playWhenReady = true
-            prepare()
-        }
-    }
-
-    DisposableEffect(exoPlayer) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                isBuffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) {
-                    durationMs = exoPlayer.duration.coerceAtLeast(0L)
-                }
-            }
-            override fun onPlayerError(error: PlaybackException) {
-                errorMsg = error.localizedMessage ?: "Unsupported video format"
+    val mediaPlayer = remember(file.absolutePath) {
+        MediaPlayer().apply {
+            setOnPreparedListener { mp ->
                 isBuffering = false
+                durationMs = mp.duration.toLong().coerceAtLeast(0L)
+                videoWidth = mp.videoWidth.coerceAtLeast(1)
+                videoHeight = mp.videoHeight.coerceAtLeast(1)
+                mp.start()
+                isPlaying = true
             }
-        }
-        exoPlayer.addListener(listener)
-        onDispose {
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
+            setOnCompletionListener { isPlaying = false }
+            setOnErrorListener { _, what, _ ->
+                errorMsg = "Unsupported video format (error $what)"
+                isBuffering = false
+                true
+            }
         }
     }
 
-    LaunchedEffect(exoPlayer) {
+    DisposableEffect(mediaPlayer) {
+        onDispose {
+            runCatching { mediaPlayer.stop() }
+            runCatching { mediaPlayer.release() }
+        }
+    }
+
+    LaunchedEffect(mediaPlayer) {
         while (true) {
-            if (!isDraggingSeek) {
-                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
-                val d = exoPlayer.duration
-                if (d > 0) durationMs = d
+            if (!isDraggingSeek && errorMsg == null && !isBuffering) {
+                runCatching {
+                    positionMs = mediaPlayer.currentPosition.toLong().coerceAtLeast(0L)
+                    isPlaying = mediaPlayer.isPlaying
+                }
             }
             delay(250L)
         }
@@ -478,9 +467,10 @@ private fun AgentVideoPlayer(
     }
 
     fun seekBy(deltaMs: Long) {
-        val dur = exoPlayer.duration.coerceAtLeast(0L)
-        val target = (exoPlayer.currentPosition + deltaMs).coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
-        exoPlayer.seekTo(target)
+        val dur = durationMs.coerceAtLeast(0L)
+        val cur = runCatching { mediaPlayer.currentPosition.toLong() }.getOrDefault(positionMs)
+        val target = (cur + deltaMs).coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
+        runCatching { mediaPlayer.seekTo(target.toInt()) }
         positionMs = target
         seekFeedbackRight = deltaMs > 0
         seekFeedback = if (deltaMs > 0) "+10s" else "−10s"
@@ -489,11 +479,14 @@ private fun AgentVideoPlayer(
     }
 
     fun togglePlayPause() {
-        if (exoPlayer.playbackState == Player.STATE_ENDED) {
-            exoPlayer.seekTo(0L)
-            exoPlayer.playWhenReady = true
-        } else {
-            exoPlayer.playWhenReady = !exoPlayer.playWhenReady
+        runCatching {
+            if (mediaPlayer.isPlaying) {
+                mediaPlayer.pause()
+                isPlaying = false
+            } else {
+                mediaPlayer.start()
+                isPlaying = true
+            }
         }
         controlsVisible = true
         interactionNonce++
@@ -522,20 +515,32 @@ private fun AgentVideoPlayer(
     ) {
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
-                    player = exoPlayer
-                    useController = false
-                    resizeMode = if (fillScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                SurfaceView(ctx).apply {
                     keepScreenOn = true
+                    holder.addCallback(object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(holder: SurfaceHolder) {
+                            runCatching {
+                                mediaPlayer.reset()
+                                mediaPlayer.setDisplay(holder)
+                                mediaPlayer.setDataSource(ctx, Uri.fromFile(file))
+                                mediaPlayer.prepareAsync()
+                            }.onFailure {
+                                errorMsg = it.localizedMessage ?: "Couldn't open video"
+                                isBuffering = false
+                            }
+                        }
+                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {}
+                        override fun surfaceDestroyed(holder: SurfaceHolder) {
+                            runCatching { mediaPlayer.setDisplay(null) }
+                        }
+                    })
                 }
             },
-            update = { view ->
-                view.player = exoPlayer
-                view.resizeMode = if (fillScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            modifier = if (fillScreen) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.align(Alignment.Center).aspectRatio((videoWidth.toFloat() / videoHeight.toFloat()).coerceIn(0.3f, 3.5f))
             },
-            modifier = Modifier.fillMaxSize(),
         )
 
         AnimatedVisibility(
@@ -554,7 +559,7 @@ private fun AgentVideoPlayer(
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
                 Icon(
-                    if (seekFeedbackRight) Icons.Rounded.FastForward else Icons.Rounded.FastRewind,
+                    if (seekFeedbackRight) PocketIcons.FastForward else PocketIcons.FastRewind,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(24.dp),
@@ -565,7 +570,7 @@ private fun AgentVideoPlayer(
 
         if (errorMsg != null) {
             AgentMessageCard(
-                icon = Icons.Outlined.ErrorOutline,
+                icon = PocketIcons.ErrorOutline,
                 title = "Couldn't play video",
                 message = errorMsg.orEmpty(),
                 actionLabel = "Open in external player",
@@ -608,7 +613,7 @@ private fun AgentVideoPlayer(
                         onClick = { seekBy(-10_000L) },
                         modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0x66000000)),
                     ) {
-                        Icon(Icons.Rounded.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(28.dp))
+                        Icon(PocketIcons.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(28.dp))
                     }
                     Box(
                         modifier = Modifier
@@ -622,7 +627,7 @@ private fun AgentVideoPlayer(
                             CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
                         } else {
                             Icon(
-                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                if (isPlaying) PocketIcons.Pause else PocketIcons.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
                                 tint = Color.Black,
                                 modifier = Modifier.size(38.dp),
@@ -633,7 +638,7 @@ private fun AgentVideoPlayer(
                         onClick = { seekBy(10_000L) },
                         modifier = Modifier.size(50.dp).clip(CircleShape).background(Color(0x66000000)),
                     ) {
-                        Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(28.dp))
+                        Icon(PocketIcons.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(28.dp))
                     }
                 }
 
@@ -648,45 +653,27 @@ private fun AgentVideoPlayer(
                     val safeDuration = durationMs.coerceAtLeast(1L)
                     val shownPos = if (isDraggingSeek) dragSeekMs else positionMs
                     val progress = (shownPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
-                    val bufferedFraction = (bufferedMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(0x3DFFFFFF)),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(bufferedFraction)
-                                    .background(Color(0x66FFFFFF)),
-                            )
-                        }
-                        Slider(
-                            value = progress,
-                            onValueChange = { frac ->
-                                isDraggingSeek = true
-                                dragSeekMs = (frac * safeDuration).toLong()
-                                interactionNonce++
-                            },
-                            onValueChangeFinished = {
-                                exoPlayer.seekTo(dragSeekMs)
-                                positionMs = dragSeekMs
-                                isDraggingSeek = false
-                                interactionNonce++
-                            },
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = AViewerAccent,
-                                inactiveTrackColor = Color.Transparent,
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(28.dp),
-                        )
-                    }
+                    Slider(
+                        value = progress,
+                        onValueChange = { frac ->
+                            isDraggingSeek = true
+                            dragSeekMs = (frac * safeDuration).toLong()
+                            interactionNonce++
+                        },
+                        onValueChangeFinished = {
+                            runCatching { mediaPlayer.seekTo(dragSeekMs.toInt()) }
+                            positionMs = dragSeekMs
+                            isDraggingSeek = false
+                            interactionNonce++
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = AViewerAccent,
+                            inactiveTrackColor = Color(0x3DFFFFFF),
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(28.dp),
+                    )
 
                     Spacer(Modifier.height(2.dp))
 
@@ -713,7 +700,9 @@ private fun AgentVideoPlayer(
                                     .background(Color(0x33FFFFFF))
                                     .clickable {
                                         speedIndex = (speedIndex + 1) % speeds.size
-                                        exoPlayer.playbackParameters = PlaybackParameters(speeds[speedIndex])
+                                        runCatching {
+                                            mediaPlayer.playbackParams = PlaybackParams().setSpeed(speeds[speedIndex])
+                                        }
                                         interactionNonce++
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -728,13 +717,14 @@ private fun AgentVideoPlayer(
                             IconButton(
                                 onClick = {
                                     isMuted = !isMuted
-                                    exoPlayer.volume = if (isMuted) 0f else 1f
+                                    val vol = if (isMuted) 0f else 1f
+                                    runCatching { mediaPlayer.setVolume(vol, vol) }
                                     interactionNonce++
                                 },
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
-                                    if (isMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                    if (isMuted) PocketIcons.VolumeOff else PocketIcons.VolumeUp,
                                     contentDescription = if (isMuted) "Unmute" else "Mute",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
@@ -745,7 +735,7 @@ private fun AgentVideoPlayer(
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
-                                    if (fillScreen) Icons.Rounded.FitScreen else Icons.Rounded.AspectRatio,
+                                    if (fillScreen) PocketIcons.FitScreen else PocketIcons.AspectRatio,
                                     contentDescription = if (fillScreen) "Fit video" else "Fill screen",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
@@ -763,7 +753,7 @@ private fun AgentVideoPlayer(
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
-                                    if (isLandscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                    if (isLandscape) PocketIcons.FullscreenExit else PocketIcons.Fullscreen,
                                     contentDescription = if (isLandscape) "Exit fullscreen" else "Fullscreen",
                                     tint = Color.White,
                                     modifier = Modifier.size(22.dp),
@@ -785,37 +775,41 @@ private fun AgentAudioPlayer(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekMs by remember { mutableLongStateOf(0L) }
 
-    val exoPlayer = remember(file.absolutePath) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            playWhenReady = true
-            prepare()
-        }
-    }
-
-    DisposableEffect(exoPlayer) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) durationMs = exoPlayer.duration.coerceAtLeast(0L)
+    val mediaPlayer = remember(file.absolutePath) {
+        MediaPlayer().apply {
+            runCatching {
+                setDataSource(context, Uri.fromFile(file))
+                setOnPreparedListener { mp ->
+                    durationMs = mp.duration.toLong().coerceAtLeast(0L)
+                    mp.start()
+                    isPlaying = true
+                }
+                setOnCompletionListener { isPlaying = false }
+                prepareAsync()
             }
         }
-        exoPlayer.addListener(listener)
-        onDispose { exoPlayer.removeListener(listener); exoPlayer.release() }
     }
 
-    LaunchedEffect(exoPlayer) {
+    DisposableEffect(mediaPlayer) {
+        onDispose {
+            runCatching { mediaPlayer.stop() }
+            runCatching { mediaPlayer.release() }
+        }
+    }
+
+    LaunchedEffect(mediaPlayer) {
         while (true) {
             if (!isDraggingSeek) {
-                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                val d = exoPlayer.duration
-                if (d > 0) durationMs = d
+                runCatching {
+                    positionMs = mediaPlayer.currentPosition.toLong().coerceAtLeast(0L)
+                    isPlaying = mediaPlayer.isPlaying
+                }
             }
             delay(250L)
         }
@@ -848,7 +842,7 @@ private fun AgentAudioPlayer(
                     .border(1.dp, AViewerGlassBorder, RoundedCornerShape(32.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = AViewerAccent, modifier = Modifier.size(72.dp))
+                Icon(PocketIcons.MusicNote, contentDescription = null, tint = AViewerAccent, modifier = Modifier.size(72.dp))
             }
             Spacer(Modifier.height(24.dp))
             Text(file.name, color = AViewerTextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -858,7 +852,7 @@ private fun AgentAudioPlayer(
             Slider(
                 value = (shown.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f),
                 onValueChange = { isDraggingSeek = true; dragSeekMs = (it * safeDur).toLong() },
-                onValueChangeFinished = { exoPlayer.seekTo(dragSeekMs); positionMs = dragSeekMs; isDraggingSeek = false },
+                onValueChangeFinished = { runCatching { mediaPlayer.seekTo(dragSeekMs.toInt()) }; positionMs = dragSeekMs; isDraggingSeek = false },
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = AViewerAccent, inactiveTrackColor = Color(0x3DFFFFFF)),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -868,28 +862,41 @@ private fun AgentAudioPlayer(
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
-                    onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                    onClick = {
+                        val t = (positionMs - 10_000L).coerceAtLeast(0L)
+                        runCatching { mediaPlayer.seekTo(t.toInt()) }
+                        positionMs = t
+                    },
                     modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0x26FFFFFF)),
-                ) { Icon(Icons.Rounded.Replay10, contentDescription = "Back 10s", tint = Color.White) }
+                ) { Icon(PocketIcons.Replay10, contentDescription = "Back 10s", tint = Color.White) }
                 Box(
                     modifier = Modifier
                         .size(66.dp)
                         .clip(CircleShape)
                         .background(AViewerAccent)
-                        .clickable { exoPlayer.playWhenReady = !exoPlayer.playWhenReady },
+                        .clickable {
+                            runCatching {
+                                if (mediaPlayer.isPlaying) { mediaPlayer.pause(); isPlaying = false }
+                                else { mediaPlayer.start(); isPlaying = true }
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        if (isPlaying) PocketIcons.Pause else PocketIcons.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = Color.Black,
                         modifier = Modifier.size(36.dp),
                     )
                 }
                 IconButton(
-                    onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L) },
+                    onClick = {
+                        val t = (positionMs + 10_000L).coerceAtMost(durationMs.coerceAtLeast(0L))
+                        runCatching { mediaPlayer.seekTo(t.toInt()) }
+                        positionMs = t
+                    },
                     modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0x26FFFFFF)),
-                ) { Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10s", tint = Color.White) }
+                ) { Icon(PocketIcons.Forward10, contentDescription = "Forward 10s", tint = Color.White) }
             }
         }
     }
@@ -914,7 +921,7 @@ private fun AgentViewerTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onDismiss) {
-            Icon(Icons.Rounded.ArrowBackIosNew, contentDescription = "Close", tint = AViewerTextPrimary, modifier = Modifier.size(20.dp))
+            Icon(PocketIcons.ArrowBackIosNew, contentDescription = "Close", tint = AViewerTextPrimary, modifier = Modifier.size(20.dp))
         }
         Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(title, color = AViewerTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -933,10 +940,10 @@ private fun AgentViewerTopBar(
             }
         }
         IconButton(onClick = onToggleInfo) {
-            Icon(Icons.Outlined.Info, contentDescription = "File info", tint = AViewerTextPrimary)
+            Icon(PocketIcons.Info, contentDescription = "File info", tint = AViewerTextPrimary)
         }
         IconButton(onClick = onOpenExternal) {
-            Icon(Icons.Outlined.OpenInNew, contentDescription = "Open externally", tint = AViewerTextPrimary)
+            Icon(PocketIcons.OpenInNew, contentDescription = "Open externally", tint = AViewerTextPrimary)
         }
     }
 }
@@ -1025,7 +1032,7 @@ private fun AgentFileInfoSheet(file: File, onClose: () -> Unit) {
         ) {
             Text("File Details", color = AViewerTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close details", tint = AViewerTextMuted)
+                Icon(PocketIcons.Close, contentDescription = "Close details", tint = AViewerTextMuted)
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -1,14 +1,13 @@
 package com.pocketnode.core.ui.components
 
+import com.pocketnode.core.ui.components.PocketIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -43,7 +42,7 @@ fun PasswordEyeToggle(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+            imageVector = if (visible) PocketIcons.VisibilityOff else PocketIcons.Visibility,
             contentDescription = if (visible) "Hide password" else "Show password",
             tint = tint,
             modifier = Modifier.size(17.dp),

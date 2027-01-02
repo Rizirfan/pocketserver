@@ -1,2 +1,7 @@
--keepattributes Signature,InnerClasses,EnclosingMethod
--keep class com.pocketnode.core.network.models.** { *; }
+-keep class com.pocketnode.agent.rust.NativeAgentBridge {
+    *;
+}
+-keepclassmembers class com.pocketnode.agent.rust.NativeAgentBridge {
+    public static boolean extractMovieThumb(java.lang.String, java.lang.String);
+}
+-dontwarn kotlin.**
